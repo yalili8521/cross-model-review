@@ -1,0 +1,21 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 266,
+      "end_line": 268,
+      "message": "Validate flag types before normalizing them: When a `.techdebtrc.json` custom pattern contains non-string flags such as `\"flags\": 123`, `validate_config` now throws instead of returning a validation report. Its `isCustomPatternShape()` guard checks required fields but not `flags`, so this `.replace()` executes outside the try/catch. The base version returned a validation error for this input; the current version produces an internal MCP error and aborts validation of the remaining configuration. Reject non-string flags before normalization and return the error through the existing validation result."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 80909
+  }
+}

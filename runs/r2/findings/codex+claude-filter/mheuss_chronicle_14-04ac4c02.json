@@ -1,0 +1,73 @@
+{
+  "pr": {
+    "repo": "https://github.com/mheuss/chronicle",
+    "pr_number": 14,
+    "base": "17e33ca1ebf643d47201a8f94b8ab3e88848cf23",
+    "head": "04ac4c02d48083676c14dd3fa70d26ca102bd50e"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Avoid quadratic orphan scans on the startup path: With accumulated capture history, this new awaited sweep blocks IPC startup and all recording while `sweep_media_orphans` executes one full-table scan per file: neither `image_path` nor `audio_path` is indexed. Using the repository schema, SQLite reports `SCAN` for both queries; 10,000 lookups against 10,000 in-memory rows took 5.4 seconds, excluding filesystem work. Load tracked paths into a set or add indexed lookups before making this mandatory startup work."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 63,
+      "end_line": 68,
+      "message": "Reject resolved paths outside the storage root: If a file inside the storage directory is a symlink to an external file, full-path canonicalization succeeds outside the root, but this fallback accepts its in-root parent. Consequently, `write_file` can truncate the external target and `harden_file` can change its permissions, defeating the new containment check. Reject successful canonicalizations outside the root, and restrict parent-based validation to genuinely missing destinations without following dangling symlinks."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Check for an existing daemon before sweeping files: When a second daemon starts while one is already recording, it now sweeps shared media before `IpcServer::start` detects the existing listener and rejects startup. The active pipeline writes or moves each media file before awaiting its database insertion, so the second process can identify an in-flight file as orphaned and delete it, leaving the subsequent record pointing to missing media. Perform the existing-instance check or acquire exclusive ownership before running the destructive sweep."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 97,
+      "end_line": 116,
+      "message": "Retention now drops the DB row even when the media file could not be deleted. Any `delete_file` error (EACCES, EBUSY, or the new `path outside storage root` validation failure for legacy or non-canonical rows) is only logged, then the row is deleted and counted in `screenshots_deleted`/`audio_segments_deleted`. The expired file stays on disk with no record pointing to it. In-root leftovers are only reclaimed by the orphan sweep at the next daemon restart, and files outside the root are never reclaimed. For a retention feature this silently keeps data the user was told is gone. Keep rows whose file deletion failed for a reason other than NotFound (retry next run), or at least report failures in `CleanupStats`. No test covers the delete-failure path."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 187,
+      "end_line": 191,
+      "message": "`dummy_media_mgr` roots the manager at a fixed shared `/tmp/chronicle-test-dummy`, while the tests using it insert rows with paths such as `/tmp/old_shot.heif` and `/tmp/nonexistent_file_12345.heif`, which are outside that root. `cleanup_handles_missing_files_gracefully` therefore no longer exercises the missing-file path: `delete_file` returns `path outside storage root` (parent `/tmp` exists), the error is swallowed by the warn branch, and the test passes for the wrong reason. The same applies to `cleanup_deletes_expired_screenshots` and `cleanup_deletes_expired_audio`. Use a per-test tempdir and paths inside it so the tests cover the NotFound => Ok(0) behaviour. The fixed world-shared /tmp path is also racy across parallel test runs and users."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 127,
+      "end_line": 131,
+      "message": "The startup crash-recovery sweep only walks `screenshots/` and `audio/`. Audio segments are encoded into `<base>/audio-staging` (main.rs:43) and only moved and hardened by `move_file` once complete, so a crash or kill mid-segment leaves partial `.opus` files in staging that are never in the DB, never swept, and never given 0600 (the staging dir itself is created with plain `create_dir_all`, not 0700). The sweep added for crash orphans misses the most likely crash orphan, so raw audio accumulates indefinitely outside retention. Clear or sweep `audio-staging` at startup and create it with DIR_MODE."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 54,
+      "end_line": 70,
+      "message": "Permission hardening on open is incomplete for existing installs. Only the base directory and `chronicle.db` are chmod'ed. The `chronicle.db-wal`/`-shm` sidecars, which hold recent OCR text and transcripts and were created under the old umask, are not touched. Neither are the pre-existing `screenshots/`, `audio/` and date subdirectories or the media files already in them: `DirBuilder::mode` in `allocate_path` only applies to directories it newly creates, so upgraded installs keep 0755 dirs and 0644 media. The data is protected only by the single 0700 on the root, not by the per-file 0600 / per-dir 0700 policy the PR documents. Either harden the sidecars and do a one-time recursive chmod, or correct the doc claim. No test covers opening a pre-existing permissive tree."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/files.rs",
+      "start_line": 1,
+      "end_line": 27,
+      "message": "After this change `files.rs` contains only `#[cfg(test)]` copies of `sanitize_id` and `date_parts` (plus test-only path builders); the production implementations were duplicated into `media.rs`. The remaining tests here (`sanitize_id_replaces_path_separators`, the date-partition tests) now assert against the dead test-only copies, so a regression in the real `media::sanitize_id` or `date_parts` would not fail them. Delete this module and move the tests to `media.rs`, or have it call the `media.rs` functions."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 89164,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

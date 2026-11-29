@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "Serialize pull and push operations across all entry points: Invoking another menu action or shortcut while a synchronization is running now starts a second worker against the same repository files and Git working tree. Both operations independently read, merge, and overwrite the same state, while their scripts can concurrently pull, commit, or reset that working tree. This can lose updates or leave repository files inconsistent. Add a shared in-progress guard or serialized worker, keeping the operation protected until its final project update completes."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "Preserve project edits made during background synchronization: If a user adds or changes a rename or comment while a pre-pull or post-push script is running, the now-responsive GUI accepts that edit after `projectToLocalRepository` has captured the project state. This completion callback then calls `localRepositoryToProject`, which replaces both project collections with the older merged snapshot, silently discarding the intervening edit. Both pull and push have this problem. Reconcile edits made since the initial snapshot before applying the result, or prevent project edits for the duration of synchronization."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "pull()/push() now run on a bare kotlin.concurrent.thread with no top-level try/catch, so any uncaught exception silently kills the worker with no user feedback (previously they ran on the EDT via uiRun, which surfaces dispatch-thread exceptions). Concrete triggers: runScript's ProcessBuilder(command).start() throws IOException when the pre-pull/post-push script path is invalid or not executable; ConflictModal.init throws IllegalStateException on a rename/comment type mismatch (ConflictResolvers.kt:72); off-EDT model access can throw ConcurrentModificationException. In push(), an exception thrown after writeRemoteRepository() succeeds but before writeLocalRepository() leaves remote and local repositories inconsistent with no notification. Wrap the worker body in a try/catch that reports failures via showError and logs them."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 550,
+      "end_line": 550,
+      "message": "projectToLocalRepository(localRepository) (also at push line 589) now executes on the background worker thread and reads the jadx code model via getProjectRenames()/getProjectComments() -> context!!.args.codeData.renames/comments (line 124/135). Because the GUI is now responsive during synchronization, the EDT can mutate that same non-thread-safe model concurrently (e.g. the user triggering a rename), so iterating/mapping it off the EDT is an unsynchronized concurrent access that can throw ConcurrentModificationException or read a torn/inconsistent list. This is a crash/data-race hazard on the read side, distinct from the write-back loss in finding #1. Capture the project snapshot on the EDT (SwingUtilities.invokeAndWait or guiContext.uiRun) before doing background work."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 214315
+  }
+}

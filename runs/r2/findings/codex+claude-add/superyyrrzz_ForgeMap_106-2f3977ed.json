@@ -1,0 +1,59 @@
+{
+  "pr": {
+    "repo": "https://github.com/superyyrrzz/ForgeMap",
+    "pr_number": 106,
+    "base": "2ce83d91f981fc579ec53baf9bce4957fdc240fc",
+    "head": "2f3977edabcb8fdf5f947704e727d798a46fe96f"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 237,
+      "end_line": 239,
+      "message": "Update the highlighted code background with its text color: In light mode, DocFX applies `.hljs` to the inner `<code>` element and gives it a `#f5f5f5` background ([pinned highlighting stylesheet](https://github.com/dotnet/docfx/blob/v2.78.5/templates/modern/src/highlight.scss)). Changing only the outer `<pre>` background leaves that light surface intact, while this rule makes uncolored code text `#e0ddd8`, producing just 1.24:1 contrast. Identifiers and punctuation in examples such as Quick Start become difficult to read. Either preserve the light code palette or update the inner background and syntax-token colors together."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 30,
+      "end_line": 35,
+      "message": "Use a higher-contrast amber for light-mode text: In light mode, the new amber produces only 2.84:1 contrast for links against `--forge-white` and 2.65:1 for inline code against `--forge-ash`. Both are below the 4.5:1 threshold for normal-size text, reducing readability of navigation links and API names throughout the documentation, particularly for low-vision readers. Use a darker light-mode text color while retaining the brighter amber for decorative accents."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/docs.yml",
+      "start_line": 26,
+      "end_line": 27,
+      "message": "`cancel-in-progress: true` now also applies to pushes on `main`, where this same workflow runs the `deploy` job (`actions/deploy-pages`). Two docs-affecting merges in quick succession will cancel a run whose Pages deployment is already in flight; GitHub's Pages guidance is explicitly to NOT cancel in-progress production deployments, since an aborted deploy can leave the deployment stuck/failed and the site stale until the next run succeeds. The previous `group: \"pages\"` / `cancel-in-progress: false` protected against that. Keep cancellation for PR builds only, e.g. `cancel-in-progress: ${{ github.event_name == 'pull_request' }}` (or put the non-cancelling `pages` group on the deploy job)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 159,
+      "end_line": 170,
+      "message": "The header is hard-coded dark in both themes (`header.bg-body { background: var(--forge-anvil) }`, and `--forge-anvil` is #141a22 in both), but the search box is styled with palette variables that are inverted in dark mode. Under `[data-bs-theme=\"dark\"]`, `--forge-steel-light` becomes #c0bbb4, `--forge-graphite` #8a9099 and `--forge-ash` #1a1f28, so the search input renders as a bright light-grey slab inside the dark navbar, with the #6b7280 placeholder at roughly 2.5:1 against it. Light mode gets the intended dark input (#2c3642). Elements living on the always-dark header/footer should use fixed colours (as `.navbar-brand` and `thead th` already do with #f4f1ed) rather than theme-flipping variables."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 325,
+      "end_line": 344,
+      "message": "These sidebar rules probably never match. In the DocFX 2.78.5 `modern` template the TOC is rendered client-side as plain `.toc ul > li > a` anchors (active state is a class on the `<a>`/`<li>`), not Bootstrap `.nav-link` elements, so `.toc .nav-link`, its hover and `.active` variants are dead and the sidebar keeps the stock styling (the same selector is also listed in the transition and reduced-motion blocks). Please verify against the generated `_site` HTML and target the real markup (e.g. `.toc li > a` / `.toc a.active`), or drop the block."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 9,
+      "end_line": 9,
+      "message": "A CSS `@import` of three Google Fonts families adds a render-blocking, serial request chain to every page (main.css must download before the browser even discovers fonts.googleapis.com, which then points at fonts.gstatic.com), and makes the docs site send every visitor's IP to Google, a known GDPR problem for unconsented Google Fonts embeds. It also means the typography silently degrades for offline or firewalled readers. Prefer self-hosting the woff2 files under `templates/forgemap/public/` with `@font-face`, or at minimum load the fonts via `<link rel=\"preconnect\">` + `<link rel=\"stylesheet\">` in the template head instead of `@import`."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 55238,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

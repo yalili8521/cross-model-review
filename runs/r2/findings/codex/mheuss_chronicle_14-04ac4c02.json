@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/mheuss/chronicle",
+    "pr_number": 14,
+    "base": "17e33ca1ebf643d47201a8f94b8ab3e88848cf23",
+    "head": "04ac4c02d48083676c14dd3fa70d26ca102bd50e"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Avoid quadratic orphan scans on the startup path: With accumulated capture history, this new awaited sweep blocks IPC startup and all recording while `sweep_media_orphans` executes one full-table scan per file: neither `image_path` nor `audio_path` is indexed. Using the repository schema, SQLite reports `SCAN` for both queries; 10,000 lookups against 10,000 in-memory rows took 5.4 seconds, excluding filesystem work. Load tracked paths into a set or add indexed lookups before making this mandatory startup work."
+    },
+    {
+      "producer": "codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 63,
+      "end_line": 68,
+      "message": "Reject resolved paths outside the storage root: If a file inside the storage directory is a symlink to an external file, full-path canonicalization succeeds outside the root, but this fallback accepts its in-root parent. Consequently, `write_file` can truncate the external target and `harden_file` can change its permissions, defeating the new containment check. Reject successful canonicalizations outside the root, and restrict parent-based validation to genuinely missing destinations without following dangling symlinks."
+    },
+    {
+      "producer": "codex",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Check for an existing daemon before sweeping files: When a second daemon starts while one is already recording, it now sweeps shared media before `IpcServer::start` detects the existing listener and rejects startup. The active pipeline writes or moves each media file before awaiting its database insertion, so the second process can identify an in-flight file as orphaned and delete it, leaving the subsequent record pointing to missing media. Perform the existing-instance check or acquire exclusive ownership before running the destructive sweep."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 86293
+  }
+}

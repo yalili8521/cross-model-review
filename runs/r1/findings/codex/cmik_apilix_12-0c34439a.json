@@ -1,0 +1,126 @@
+{
+  "pr": {
+    "repo": "https://github.com/cmik/apilix",
+    "pr_number": 12,
+    "base": "4fe23e22e3937c38cb859a3b9c00b193bb309aa1",
+    "head": "0c34439aeebedc646d76d90db6b79a5c54b4cb8f"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 602,
+      "end_line": 605,
+      "message": "Confirm migration succeeds before deleting legacy data: In browser mode, migrating data that occupies more than roughly half the localStorage quota requires temporarily storing two copies. `lsWrite` silently ignores quota failures, so `writeWorkspace` can appear successful before this code deletes the only existing copy. An in-memory quota test reproduced an empty migrated workspace with the legacy data deleted. Propagate write failures and confirm workspace persistence before publishing the manifest or removing the legacy key."
+    },
+    {
+      "producer": "codex",
+      "file": "server/index.js",
+      "start_line": 1037,
+      "end_line": 1044,
+      "message": "Restrict Git storage to a server-controlled directory: These unauthenticated routes accept `dataDir` from the request, allowing any caller that can reach the API to choose where filesystem writes and Git operations occur, outside Electron's userData boundary. The subsequent prefix check cannot protect a caller-selected root and also accepts sibling paths such as `../workspaces-outside`. Use a server-controlled root and validate workspace IDs with a separator-aware containment check across all three routes."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 185,
+      "end_line": 190,
+      "message": "Encrypt sync credentials before persisting them: Saving any desktop sync configuration writes the raw token, password, or AWS secret directly into `sync-config.json` and the localStorage mirror. Neither `encryptValue` nor `decryptValue` is called anywhere in this flow, despite the documented encrypted-storage guarantee. Encrypt secret fields before either persistence operation and decrypt them only when loading credentials for use."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 666,
+      "end_line": 670,
+      "message": "Flush pending edits before changing workspaces: If a workspace changes within the 300 ms save window, this cleanup cancels the outgoing workspace's only pending write. The switch/create/duplicate handlers do not flush its current state, and the replacement timer saves only the new workspace. Consequently, even an explicitly saved request edit can disappear when switching back. Flush the outgoing workspace before transitions and preserve pending data on application exit."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 450,
+      "end_line": 458,
+      "message": "Isolate pending request results during workspace switches: Switching while a request is in flight replaces workspace data but leaves its completion handlers active. `RequestBuilder` subsequently dispatches `UPDATE_ACTIVE_ENV_VARS`, `UPDATE_GLOBAL_VARS`, and `UPSERT_DOMAIN_COOKIES` without an originating workspace ID, applying workspace A's response data to workspace B and persisting it there. Cancel pending requests, block switching, or route completion actions to their originating workspace."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 303,
+      "end_line": 307,
+      "message": "Reject stale pull completions after workspace changes: The modal can be closed while a pull is pending. If the user then switches or creates a workspace, this completion still hydrates using the old captured `state.workspaces` and active ID. It switches the app back unexpectedly and can remove newly created workspaces from the manifest when persistence runs. Apply downloaded data to its originating workspace without replacing current metadata, and guard both pull and one-time import against stale completions."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 27,
+      "end_line": 31,
+      "message": "Implement the Electron S3 presigning bridge: Neither `electron/preload.js` nor `electron/main.js` implements `getPresignedUrl`. Therefore every S3 push and pull fails this check even inside Electron, making the exposed S3 provider unusable regardless of credentials. Implement and expose the presigning IPC operation before offering this provider."
+    },
+    {
+      "producer": "codex",
+      "file": "server/index.js",
+      "start_line": 1053,
+      "end_line": 1057,
+      "message": "Push existing commits even when the working tree is clean: If committing succeeds but pushing fails, retrying with unchanged data takes this early return and reports success without invoking `git.push`. The same problem occurs when changing the remote after a successful commit. An in-memory route test reproduced a failed first push followed by a successful response with no second push attempt. Skip only the commit when clean; still push the branch."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 302,
+      "end_line": 306,
+      "message": "Persist and supply the conflict-detection baseline: Every UI-created `SyncConfig` omits `lastSynced`, and successful sync operations never persist it. Since `syncEngine.pull` requires both remote and local timestamps before raising `ConflictError`, the conflict banner is unreachable and pulling a newer remote silently replaces local edits. Persist the successful synchronization baseline and include it in subsequent pull configurations."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 539,
+      "end_line": 543,
+      "message": "Reconcile open request tabs when replacing workspace data: Restoring a snapshot replaces collections but retains `tabs` and `activeRequest` from the previous state; `HYDRATE_WORKSPACE`, used by pull/import, has the same issue. RequestBuilder therefore continues displaying and executing the old request, and saving that tab can overwrite the restored version. Clear or rebuild open tabs and their editor caches whenever replacing workspace contents."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 179,
+      "end_line": 185,
+      "message": "Merge existing browser sync configurations before saving: Without Electron, `store` remains empty because existing configurations are read only inside the `if (api)` branch. Saving workspace B therefore replaces `apilix_sync_config` with B's entry and deletes workspace A's connection settings. Initialize the merge from localStorage in browser mode and when falling back from a failed disk read."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/utils/snapshotEngine.ts",
+      "start_line": 43,
+      "end_line": 44,
+      "message": "Delete snapshot files evicted from the history index: The limit truncates only the index; every snapshot JSON file remains on disk indefinitely. Since each debounced save writes the entire workspace, ordinary editing causes unbounded disk growth while the UI exposes only 50 snapshots. An in-memory check produced 51 files with 50 index entries. Delete the snapshot files corresponding to evicted entries."
+    },
+    {
+      "producer": "codex",
+      "file": "server/index.js",
+      "start_line": 1037,
+      "end_line": 1039,
+      "message": "Provide a Git data directory for browser-mode startup: With the standard `npm start` or start scripts, Electron is absent, so the adapter sends `dataDir: null`; those startup paths also never set `APILIX_DATA_DIR`. Consequently all Git push/pull requests return 400, although Git sync is offered in browser mode. Configure a server-owned default directory for non-Electron startup rather than requiring a value only Electron supplies."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 467,
+      "end_line": 470,
+      "message": "Reconcile the running mock server before switching workspaces: Switching away from a workspace with a running mock server only sets this client flag to false; the server continues serving the previous workspace's routes. Opening the new workspace's Mock panel then discovers that server and copies its old port into the new workspace before syncing routes. Stop or explicitly reconfigure the real mock server during workspace transitions instead of resetting only its UI state."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/store.tsx",
+      "start_line": 658,
+      "end_line": 663,
+      "message": "Preserve request-tab sessions across application restarts: The previous persistence path saved tab references and reconstructed them on startup. The replacement workspace serialization and hydration omit `tabSession` entirely, so every reload now closes all request tabs, and migration discards existing saved sessions. Retain the tab references in workspace-local persistence and restore them against the loaded collection tree."
+    },
+    {
+      "producer": "codex",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 35,
+      "end_line": 36,
+      "message": "Match S3 credential keys to the configuration form: The Sync tab stores AWS credentials as `accessKeyId` and `secretAccessKey`, but this adapter reads `keyId` and `secret`. Thus the presigning request receives undefined credentials even when both form fields are populated; implementing the missing bridge alone will not make S3 work. Use consistent credential keys between the form, persisted configuration, and adapter."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 312190
+  }
+}

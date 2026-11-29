@@ -1,0 +1,52 @@
+{
+  "pr": {
+    "repo": "https://github.com/renedierking/LANdalf",
+    "pr_number": 88,
+    "base": "cc81fa3dc87a8a50654c1279b3bdb2761e94f832",
+    "head": "bc1698f4dbc3a99dee0a6dcf7629813f2027682a"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 173,
+      "end_line": 174,
+      "message": "Propagate cancellation instead of treating it as a failed ping: When shutdown cancels an in-flight ping, the newly supplied token causes `SendPingAsync` to throw `OperationCanceledException`, but the existing catch-all logs it as an unexpected error and returns `false`. This misinterprets cancellation as an offline result; if devices were already offline, `CheckAllDevicesAsync` even completes successfully instead of propagating cancellation. Add a cancellation-specific catch that rethrows before the generic exception handler so the existing cancellation handling in `ExecuteAsync` can run."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 176,
+      "end_line": 183,
+      "message": "The diagnostics are attached to the wrong exception and are effectively invisible. On Linux, a missing `ping` binary (and no raw-socket permission) surfaces from `SendPingAsync` as `PlatformNotSupportedException`, not `PingException` \u2014 yet that branch logs only the generic \"not supported on this platform or runtime\", while the actionable hint (install `iputils-ping` / CAP_NET_RAW) is put on the `PingException` branch, at Debug level, where it is emitted for every ordinary ping failure (unreachable host, etc.) and is off in production. Move the iputils-ping/CAP_NET_RAW hint into the `PlatformNotSupportedException` warning and keep the `PingException` message neutral."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 176,
+      "end_line": 180,
+      "message": "When ping is unsupported the method returns `false`, which `CheckDeviceAsync` treats as a definitive OFFLINE result: every online device gets `IsOnline=false`/`OnlineSince=null` persisted and broadcast over SignalR, even though the status is actually unknown. With the new once-only guard this now happens after a single Warning for the whole process lifetime (previously it was logged per ping), and the service keeps looping every interval, attempting a ping per device forever. Consider distinguishing \"unknown\" from \"offline\" (skip the status update) and/or stopping the monitoring loop with an Error-level log once the platform is known not to support ping."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/API/Dockerfile",
+      "start_line": 32,
+      "end_line": 34,
+      "message": "Installing `iputils-ping` may not be sufficient for the way this image runs: the entrypoint drops to non-root `appuser` via gosu, and the shipped compose files use `network_mode: host`. In host network mode Docker does not apply its own `net.ipv4.ping_group_range` default, so unprivileged ICMP depends on the host sysctl, and because the package is installed with `--no-install-recommends` (no `libcap2-bin`), whether `/usr/bin/ping` ends up with `cap_net_raw`/setuid depends on the package's postinst fallback. If neither holds, every ping fails and all devices are shown offline. Please verify `gosu appuser ping -c1 <host>` works in the built image under `network_mode: host`, and either set the capability explicitly (`setcap cap_net_raw+ep`) or document the required `cap_add`/sysctl. Note also that when the process falls back to the ping utility, each cycle spawns one `ping` process per device in parallel."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 165,
+      "end_line": 188,
+      "message": "No tests accompany the new behaviour (cancellation-token overload, `PlatformNotSupportedException` branch, log-once guard). `Ping` is constructed inline, so none of these paths can be exercised; the existing test only pings a real address. Consider injecting a small ping abstraction so the unsupported-platform, cancellation and failure branches can be unit-tested."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 48304,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

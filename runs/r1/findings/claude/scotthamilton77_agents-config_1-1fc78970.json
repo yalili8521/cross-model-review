@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 10,
+      "end_line": 11,
+      "message": "This Codex instruction file relies on `@INSTRUCTIONS.md` / `@CODEX-EXTENSIONS.md` references to pull in the shared laws/constraints/workflow that were removed from the inline AGENTS.md in this PR. The `@file` import mechanism is a Claude Code feature; the OpenAI Codex CLI does not expand `@`-imports in AGENTS.md (it only concatenates AGENTS.md files hierarchically). As a result, the core shared instructions (L0\u2013L3 laws, constraints, TDD workflow, orchestration) that previously lived inline will silently fail to load for Codex, so Codex runs with far weaker guidance than before. The same risk applies to the shared personas. Either inline the shared content for Codex or verify Codex actually resolves these references."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 555,
+      "end_line": 566,
+      "message": "The summary's 'not detected, skipped' section prints for every tool in ALL_TOOLS not present in TOOLS, including tools the user explicitly excluded via `--tools`. If the user runs `--tools=codex`, the output labels claude and gemini as '(not detected, skipped)', which is misleading \u2014 they were deliberately excluded, not undetected. The wording conflates auto-detect exclusion with explicit user selection."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 496,
+      "message": "Phases 2\u20133 copy the shared `skills/` and `agents/` trees into every detected tool's home dir, including `~/.codex/` and `~/.gemini/`. Neither the Codex CLI nor the Gemini CLI consumes a `skills/` or `agents/` directory (those are Claude Code concepts), so this installs inert content into those tools and, on subsequent runs, produces 'up to date' / orphan-warning noise for files those tools never read. Only genuinely tool-consumable shared content should be fanned out per tool."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 269313
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 254,
+      "end_line": 262,
+      "message": "The refactored installer manifest dropped the `PortableCommandAlias: figprint` field that the previous version had under NestedInstallerFiles (for both x64 and arm64). The commit message claims it defines `figprint` as the portable command alias, but it no longer does. Without PortableCommandAlias, winget derives the command name from the relative file path (`FIGPrint.exe`), so the intended lowercase `figprint` command the README/docs tell users to run is no longer explicitly guaranteed by the manifest."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figlet-nuget.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "The trigger path filter was narrowed from `FIGLet/**` to `FIGLet/**/*.cs`. The NuGet package version lives in FIGLet/FIGLet.csproj (and embedded assets like fonts/small.flf are non-.cs). A release PR that only bumps the version in the .csproj \u2014 the canonical publish trigger \u2014 will no longer match the path filter and the publish job will not run on merge."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figlet-ts.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "The trigger path filter was narrowed to `*.ts`/`*.tsx` only. The npm package version lives in FIGLet.TS/package.json, which is now excluded. A PR that bumps only the version in package.json will not trigger the npm publish on merge."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figlet-py.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "The trigger path filter was narrowed to `FIGLet.Python/**/*.py` only. The PyPI package version lives in FIGLet.Python/pyproject.toml, which is not a .py file and is now excluded. A version-only release PR will no longer trigger the PyPI publish on merge."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-vscode-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "The trigger path filter was narrowed to `*.ts`/`*.tsx` only. The VS Code extension version (used by vsce publish) lives in package.json, and bundled resources (fonts, webpack config, package.json command/config contributions) are also non-.ts. A version bump or resource change alone will no longer trigger the marketplace publish on merge."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/src/BannerUtils.ts",
+      "start_line": 74,
+      "end_line": 76,
+      "message": "insertBanner no longer honors an active selection. The previous code called editBuilder.replace(editor.selection, ...) when a selection was non-empty; the new code always inserts at column 0 of the current line and never replaces. Users who selected a placeholder/word intending the banner to replace it will now get the banner inserted above while the selected text is left intact \u2014 a silent behavioral regression."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 228352
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "run": "r2",
+  "set": "test (25 PRs)",
+  "started": "2026-11-25 21:58 PT",
+  "why_r2": "r1's Claude arm ran on claude-opus-4-8[1m], the unverified default of Claude Code 2.1.207. r2 pins the Claude model and re-runs every arm that involves Claude. Codex single-arm findings are copied from r1 unchanged (same model, same prompts).",
+  "codex": {
+    "cli": "codex-cli 0.172.0",
+    "model": "gpt-6-astra",
+    "effort": "high (harness -c override)",
+    "source": "copied from runs/r1/findings/codex (21 of 25 as of 11-26 00:10; remaining 4 appended when r1's --codex-only driver finishes)"
+  },
+  "claude": {
+    "cli": "2.1.332 (Claude Code)",
+    "model": "claude-fable-5-2 (pinned via TWOMODEL_CLAUDE_MODEL; also the CLI default on 2.1.332; chosen by iii 2026-11-26)",
+    "permission_mode": "dontAsk",
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ]
+  },
+  "judge": {
+    "primary": "google/gemini-4-hydrogen x3, majority vote; three-way disagreement = noise floor",
+    "control": "anthropic/claude-sonnet-5 x1 (ReviewBench leaderboard judge)",
+    "note": "primary judge model may move to gemini-4-argon if hydrogen free-tier limits bite; recorded per scoring file name"
+  },
+  "plan": "PLAN.md incl. Amendment 2026-11-25"
+}

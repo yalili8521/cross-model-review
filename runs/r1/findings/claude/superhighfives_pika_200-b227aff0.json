@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/superhighfives/pika",
+    "pr_number": 200,
+    "base": "bdda75cbeeb8cd72a2cb197f93623c3e197cf49c",
+    "head": "b227aff048155b8d2a8426b4d84bcec4504e7c01"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 289,
+      "end_line": 291,
+      "message": "deletePalette only resets activePaletteIndex when it becomes out of bounds, but never decrements it when a palette at a lower index is removed. Deleting a tab that sits before the currently-active tab shifts all later indices down by one, so activePaletteIndex now silently points at a different (neighbouring) palette than the one the user was viewing. E.g. with [auto,A,B,C] and active=2 (B), deleting A leaves [auto,B,C] with active still 2, now showing C."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 82,
+      "end_line": 102,
+      "message": "swap() calls pushUndo() (which snapshots and restores only autoHistory, i.e. palettes[0]) but then mutates palettes[activePaletteIndex]. When a named palette is active, the swap is written to that palette while the undo snapshot captures auto-history. undo() therefore cannot revert the swap and instead consumes a stack entry overwriting auto-history, leaving the named-palette swap irreversible and corrupting undo state."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/NavigationMenu.swift",
+      "start_line": 45,
+      "end_line": 45,
+      "message": "The compliance toggle icon uses the same symbol in both branches: `showCompliance ? \"checkmark.shield\" : \"checkmark.shield\"`. Unlike the adjacent preview/history toggles (eye/eye.slash, clock variants), the icon never changes to reflect the on/off state \u2014 only the tint changes \u2014 which is almost certainly an unintended copy/paste (likely meant a filled/slash variant)."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 236,
+      "end_line": 244,
+      "message": "applyEntry records into auto-history and calls recordHistory() \u2192 pushUndo() whenever the active palette is non-zero. Because navigatePrevious/navigateNext route through applyEntry, every left/right arrow press while browsing a named palette appends a new auto-history entry and clears the redo stack. Simply scrolling through a named palette floods history and silently destroys redo state."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 152,
+      "end_line": 152,
+      "message": "Palette/history export writes the file with `try?`, swallowing any error. If the write fails (permissions, disk, encoding), the save panel has already dismissed and the user gets no indication the export failed \u2014 they believe the file was saved when it was not."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Assets/en.lproj/Localizable.strings",
+      "start_line": 80,
+      "end_line": 108,
+      "message": "The new user-facing strings (palette.new/rename/delete/remove/name.prompt/name.placeholder/add/export, history.export, history.clear.confirm, compliance.toggle) and the changed history.toggle value were only added to en.lproj. The other 7 localizations (de, es, fr, hr, pl, zh-Hans, zh-Hant) lack these keys, so non-English users will see raw keys like \"palette.new\" / \"compliance.toggle\" in the UI."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 215444
+  }
+}

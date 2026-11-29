@@ -1,0 +1,63 @@
+{
+  "pr": {
+    "repo": "https://github.com/scottlz0310/Mcp-Docker",
+    "pr_number": 29,
+    "base": "63baf3dbbc10d271710706f56150dd8425dd4b4a",
+    "head": "e7705d269ea374d49e7999bdb8bc42e9480a6b37"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 90,
+      "end_line": 94,
+      "message": "PKCE is optional: code_challenge is only validated when present, and Authorize accepts requests with no code_challenge at all. Combined with the /token endpoint performing no client authentication (see the Token comment), an authorization code with no PKCE binding can be redeemed by anyone who obtains it (e.g. via redirect_uri interception/log leakage). OAuth 2.1 / the MCP authorization spec require PKCE for public clients; the Discovery doc advertises S256 support but the server never enforces it, enabling an authorization-code-injection downgrade."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 216,
+      "end_line": 250,
+      "message": "ValidateToken authorizes /mcp access by calling GitHub /user and accepting ANY token GitHub considers valid, and it never checks the token's granted scopes. The granted scope captured at /callback (Session.Scope) is discarded for access-control purposes. As a result GITHUB_OAUTH_SCOPES only influences what the facade requests \u2014 a token with fewer/different scopes, or any GitHub token issued by a completely different app, still passes auth. The OAuth/PKCE flow therefore provides no access-control benefit over 'present any GitHub-valid bearer', and the configured scope restriction is not enforced at the protected boundary."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 231,
+      "end_line": 236,
+      "message": "Invalid tokens are never negatively cached (CacheToken is only called on success). Every request to /mcp with an invalid/unknown bearer triggers a fresh outbound GitHub /user call. An unauthenticated attacker can send a flood of requests with bogus tokens, each forcing an upstream API round-trip, exhausting the server's GitHub API rate limit (api.github.com returns 401 and counts the attempt) and starving legitimate token validations \u2014 a cheap amplification/DoS vector."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 57,
+      "end_line": 65,
+      "message": "The sessions and codes maps grow without any size bound or rate limiting. /authorize is unauthenticated and SaveSession allocates a server-side session per request keyed by attacker-controlled state; entries live for SESSION_TTL (default 10 min) and the janitor only reclaims after expiry. An unauthenticated attacker issuing many /authorize requests with distinct state values can drive unbounded memory growth (memory-exhaustion DoS), especially given the 256M container memory limit."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 111,
+      "end_line": 118,
+      "message": "The facade reflects the client-supplied state verbatim as the GitHub OAuth state and also uses it as the sole session map key, instead of generating its own random state for the GitHub leg. There is no binding (e.g. a cookie) between the user-agent that began /authorize and the one that returns to /callback, so the facade cannot detect a cross-session/login-CSRF at the callback: an attacker who knows a victim's state value can drive the GitHub leg. Because PKCE is optional, nothing else compensates for this."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 91,
+      "end_line": 95,
+      "message": "The internal authorization code issued at /callback inherits the session's original ExpiresAt (set at /authorize to now+SESSION_TTL), rather than receiving a fresh short lifetime from the moment it is minted. If the user's GitHub login/consent takes a while, the code the client receives may already be near expiry or expired, causing legitimate /token exchanges to fail intermittently; conversely the code lifetime is coupled to and capped by the authorize-time clock rather than being an independent, short code TTL."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/cmd/server/main.go",
+      "start_line": 113,
+      "end_line": 120,
+      "message": "getEnvInt accepts any integer, including zero or negative values, for SESSION_TTL_MIN / TOKEN_CACHE_TTL_MIN. A misconfigured non-positive TTL makes every session/code expire at creation time (time.Now().After(ExpiresAt) is immediately true), silently breaking the entire OAuth flow with confusing 'invalid state' / 'code not found or expired' errors rather than failing fast at startup with a clear message."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 186650
+  }
+}

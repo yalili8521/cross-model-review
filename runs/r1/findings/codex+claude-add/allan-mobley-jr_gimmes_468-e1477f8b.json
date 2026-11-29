@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 83,
+      "message": "Exclude historical volume from the activity reset: When `volume_24h` is zero, `volume` falls back to lifetime volume, so a market with 500 historical trades and unchanged price/open interest now resets its stale count forever despite having no recent trading activity. Moreover, `filter_markets()` uses the same volume expression with a default minimum of 100, making this new check always true for default scanner candidates. A seven-cycle reproduction skips this inactive market on the base version but keeps it with count zero after this change. Preserve zero recent volume as inactivity, or use a cumulative-volume delta rather than its absolute historical total."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 91,
+      "end_line": 91,
+      "message": "The `volume` field of StalenessEntry is now vestigial state. The old logic read `entry[\"volume\"]` for the spike comparison; the new logic compares current volume against an absolute `volume_floor` and never reads the stored value (it only reads entry[\"price\"], entry[\"open_interest\"], entry[\"count\"]). The field is still written here and persisted to scan_staleness.json every cycle, misleadingly implying per-market volume history is tracked when it is not. Either drop the field (with a load-time migration/`.get` for old files, as was done for open_interest) or actually use it to compute a volume delta."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 168115
+  }
+}

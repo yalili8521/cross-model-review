@@ -1,0 +1,70 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "Pull/push are not serialized: every menu click or key press spawns a brand-new unmanaged `kotlin.concurrent.thread`, despite the PR title promising a \"shared background executor\". Nothing prevents re-entrancy (no single-thread executor, lock, or in-progress flag), and because the UI is no longer blocked the user can now trigger a second pull/push (or pull during push) while the first is still running scripts or waiting on the conflict dialog. The concurrent runs race on the same `.local` and remote repository files (read-modify-write, concurrent `writer()` truncation), run pre-pull/post-push scripts in parallel, and both later overwrite project code data, which can corrupt or lose repository state. Should use one single-threaded executor (or a guard that rejects/queues while an operation is running)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "Lost-update race introduced by moving the work off the EDT: the project's renames/comments are snapshotted at the start (projectToLocalRepository at line 550 / 589), then the background thread runs scripts, file I/O and possibly a conflict dialog while the UI stays live. The deferred `localRepositoryToProject(localRepository)` then calls setProjectRenames/setProjectComments, replacing the whole project lists with that stale snapshot merged with remote. Any rename or comment the user made in the meantime is silently wiped from the project (and on the next sync is treated as not present/deleted). Previously the EDT was blocked so the project could not change mid-operation. The same applies to push at lines 645-648. Needs UI blocking/progress modal, or a re-merge of current project state on the EDT before applying."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 550,
+      "end_line": 550,
+      "message": "`projectToLocalRepository` (and so getProjectRenames/getProjectComments reading `context.args.codeData`) now executes on the background thread while the EDT can concurrently mutate JadxCodeData's rename/comment lists (user renames, comments, jadx's own rename handling). These are plain non-thread-safe collections, so this is an unsynchronized cross-thread read that can throw ConcurrentModificationException or observe an inconsistent snapshot. Same at line 589 in push. The snapshot of project state should be taken on the EDT (e.g. before starting the thread or via invokeAndWait) and only the I/O/script work done in the background."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "No exception handling around the background `pull()`/`push()`. Anything that throws on the worker thread (e.g. `ProcessBuilder.start()` IOException when the pre-pull/post-push script path is wrong or not executable, InterruptedException from `waitFor`, a ClassCastException/NPE in the merge, `context!!`) just kills the anonymous thread via the default uncaught handler; the user gets neither a \"failed\" nor a \"completed\" dialog and the operation silently vanishes, possibly after the remote repository was already written. Likewise an exception from `localRepositoryToProject` inside the `uiRun` block skips the success message with no error shown. The thread body should be wrapped in try/catch that reports via showError and logs."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 509,
+      "end_line": 511,
+      "message": "With the operation moved to a background thread, there is no progress indication, cancellation or timeout: `runScript` calls `process.waitFor()` without a timeout (and never drains stdout/stderr, so a chatty script can block on a full pipe). Before, a hung script was at least visible as a frozen UI; now the non-daemon thread hangs forever invisibly, the user sees nothing happen, is likely to press Pull/Push again (stacking more concurrent runs), and the lingering non-daemon thread can keep the JVM alive. Consider a progress indicator/disabled actions and a waitFor timeout, and make the worker a daemon/managed executor thread."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt",
+      "start_line": 126,
+      "end_line": 146,
+      "message": "Tests were changed to call `plugin.pull()`/`plugin.push()` directly (requiring the methods to be widened from private to internal) instead of invoking the registered menu actions, so the new behaviour of this PR is entirely untested: the threaded dispatch from the menu/key-binding actions, the absence of serialization between concurrent operations, the deferred `uiRun` project update (the mock runs `uiRun` synchronously), and the new `dialogConflictResolver` EDT/invokeAndWait/exception paths. The `pull`/`push` Runnables still captured in PluginMockery (lines 32-47) are now dead code. The tests pass only because they bypass the asynchronous path; a test should drive the real action and wait for completion, and cover overlapping pull/push."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt",
+      "start_line": 175,
+      "end_line": 182,
+      "message": "All failure modes of the conflict dialog are collapsed into `null`, which is also the value returned when the user simply closes the dialog, so callers show a generic \"Conflict resolution failed\" with the real cause only in the log (the InterruptedException case does not even log the stack trace). More importantly, in push() a null here aborts after earlier loop iterations may have already merged, and in the InvocationTargetException case a deterministic failure (e.g. the reflective `getMainWindow` lookup breaking on a different jadx version, or the IllegalStateException thrown by ConflictModal for mismatched item types) will make every pull/push with a conflict fail forever with no actionable message to the user. The cause should be surfaced to the user (or rethrown) rather than swallowed as an ordinary cancel."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "The asynchronous operation can outlive its project. Start a pull with a slow pre-pull script, then close the project or open another project before it finishes. The worker still writes the merged .local repository and this callback updates the old context's codeData, then reports success. JADX closes the original decompiler when switching projects ([JadxWrapper](https://raw.githubusercontent.com/skylot/jadx/v1.5.0/jadx-gui/src/main/java/jadx/gui/JadxWrapper.java)); this worker has no lifecycle registration or validity check. Reopening the saved project therefore leaves its annotations behind the advanced .local baseline, and the next sync can interpret unapplied remote additions as local deletions. Push has the same problem at lines 645\u2013648. Coordinate project closure with the operation and validate the originating project before committing the local baseline and project update."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 98483
+  }
+}

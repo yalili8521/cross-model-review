@@ -1,0 +1,157 @@
+{
+  "pr": {
+    "repo": "https://github.com/gagneurlab/PROTRIDER",
+    "pr_number": 10,
+    "base": "22740c695315543a1064915930f806abf5b058ce",
+    "head": "b462b109b630dd1e1a9a78088b18429d2baaae9b"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 508,
+      "end_line": 510,
+      "message": "Track successful checkpoint loading before skipping training: When an existing checkpoint cannot be loaded, `load_model` returns `(None, None)` and the fallback initializes a new model and assigns `q`. This condition then incorrectly treats that model as loaded because the checkpoint still exists. Training is skipped and statistics are computed from untrained weights. Record whether loading actually succeeded before entering the initialization fallback."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/stats.py",
+      "start_line": 229,
+      "end_line": 229,
+      "message": "Refit location and scale when replacing fitted degrees of freedom: With `common_degrees_freedom=False`, a fitted degree of freedom below 3 is clamped, and a nonconverged fit receives a fallback value, but both retain the location and scale estimated for the original degree of freedom. Consequently, `get_pvals` evaluates a distribution that was never fitted to these residuals, potentially distorting outlier calls. Refit location and scale with the replacement degree of freedom fixed, as the common-df branch already does."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 76,
+      "end_line": 79,
+      "message": "Preserve centering state when reconstructing checkpoints: For models trained with `init_pca=False`, `init_model` supplies protein means, which disables the encoder's final bias and centers its inputs. Loading always supplies `prot_means=None`, creating a different architecture with an extra bias, so `load_state_dict` rejects these checkpoints. Persist and restore the centering state and corresponding architecture so non-PCA models can round-trip successfully."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 445,
+      "end_line": 448,
+      "message": "Preserve runs without an output directory: `ProtriderConfig.out_dir` remains optional and defaults to `None`. Previously, Python callers could run the pipeline without saving results, but this unconditional `Path(config.out_dir)` now raises `TypeError` when neither output directory nor checkpoint path is supplied. Leave checkpointing disabled in that case rather than requiring an output directory for in-memory runs."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 30,
+      "end_line": 32,
+      "message": "Update the plot reader to match the new grid-search output: After a grid-search run, this writer creates `grid_search_results.csv` with `enc_dim` and `auprc` columns, but `plots.plot_encoding_dim` still reads `grid_search.csv` and expects `encod_dim` and `aucpr`. Consequently, both the `encoding_dim` command and `plot all` fail for freshly generated grid-search results. Update the reader alongside the renamed file and columns, or preserve the previous format."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/stats.py",
+      "start_line": 221,
+      "end_line": 225,
+      "message": "Compute fallback degrees of freedom from all converged fits: With independent degrees of freedom, the fallback median is computed from the partially populated output array, including earlier fallback values, rather than all converged first-pass results. This makes a protein's p-values depend on column ordering: an isolated check with ten converged fits at df=30 gave the same nonconverged protein df=10 when first and df=30 when last. Compute the fallback once from all valid first-pass estimates before assigning per-protein values."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 73,
+      "end_line": 75,
+      "message": "Return a defined score for nonfinite training losses: If a grid-search or binary-search candidate produces a nonfinite training loss, this branch assigns `auc_prec_rec`, but the helper returns `auprc`, which was never assigned. The search therefore aborts with `UnboundLocalError` instead of handling the failed candidate. Return a defined failure score and exclude failed candidates from optimum selection."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 161,
+      "end_line": 161,
+      "message": "Select the best score across all evaluated binary-search candidates: `best_q` is updated only at the beginning of each iteration, so better candidates evaluated during the final iteration can be ignored. An isolated execution of this branch with initial q=100 and a smooth unimodal score peaking at 174 returned 175 despite evaluating 174 and recording its higher score. Select the best finite score from `enc2auprc` after the loop so the returned dimension matches the best evaluated candidate."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 445,
+      "end_line": 452,
+      "message": "Checkpoint reuse is not opt-in and is never validated against the run: Despite the PR title and the commented-out `checkpoint_path` in config.yaml, an unset `checkpoint_path` falls back to `<out_dir>/model.pt`, and any existing file there is loaded and training is skipped. Nothing ties the checkpoint to the data or config, so re-running into the same out_dir after changing `find_q_method`, `n_epochs`, `lr`, `seed`, or even the input intensities (as long as the protein/covariate counts match) silently reuses the old weights and old q. The run then writes a `config.yaml`/`additional_info.csv` describing hyperparameters that were never used, leaves `gs_result` as None, and writes no `train_losses.csv` (a stale one from the previous run stays, or `plot training_loss`/`plot all` fails). Make loading conditional on an explicitly set `checkpoint_path` (save-only by default), or store and compare a config/data fingerprint in the checkpoint. The comments in config.py:89 ('If None: train from scratch') and config.yaml ('model_fold_N.pt for CV') also do not describe the actual behaviour."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 62,
+      "end_line": 62,
+      "message": "Do not unpickle checkpoints with `weights_only=False`: The checkpoint is auto-discovered at `<out_dir>/model.pt` and loaded with full pickle, so any file at that path (shared output directory, downloaded results) executes arbitrary code on `protrider run`. `save_model` only stores a state dict plus ints/bools, so `weights_only=True` works and should be used."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 63,
+      "end_line": 79,
+      "message": "Loaded architecture mixes checkpoint metadata with the current config: `h_dim` is not saved and is taken from `config.h_dim`, while `presence_absence` comes from the checkpoint but the criterion at line 495 is built from `config.presence_absence`. If the config says `presence_absence=True` and the checkpoint was trained without it (or vice versa), `MSEBCELoss` indexes `x_hat[0]`/`x_hat[1]` on a plain (samples x proteins) output, i.e. treats two sample rows as intensity and presence predictions, and reports a meaningless loss without error. Save `h_dim` in the checkpoint and reject (or override) a config whose `presence_absence`/`n_layers` disagree with it."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 139,
+      "end_line": 159,
+      "message": "Binary search shifts the bracket even after shrinking: The 'shift toward the better side' block is a plain `if`/`else`, not an `elif`/`else` of the 'mid is best' branch. When M is the best point, L and R are moved inwards and then the code still falls through: unless the new fR beats fM, it executes `R, fR = M, fM; M = L + (M - L) // 2`, discarding the half to the right of M and moving the midpoint away from the current optimum. The search therefore drifts toward smaller q every iteration regardless of where the maximum is, and spends two extra trainings per iteration. Make the shift branch exclusive with the shrink branch."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 121,
+      "end_line": 124,
+      "message": "Binary-search candidates are not bounded by the data rank: `R = int(q * 3)` is used as-is (`k_max` is computed but never used, as is `tol`). When 3*q exceeds min(n_samples, n_proteins), `dataset.Vt[:latent_dim]` has fewer rows than `latent_dim`, so `initialize_wPCA` hits its dimension-mismatch guard and silently falls back to random initialisation (with a misleading 'h_dim is explicitly set' warning). That candidate is then scored under a different initialisation than the others and can be selected as the final q, after which the real model is also randomly initialised. If OHT returns 0, M=0 builds a zero-width latent layer. Clamp L/M/R to [1, min(n_samples, n_proteins)]."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/config.py",
+      "start_line": 60,
+      "end_line": 70,
+      "message": "Removing the CV fields breaks every existing config file: `load_config` does `ProtriderConfig(**config_dict)`, so unknown keys raise. The previously shipped `config.yaml` contained `cross_val: False`, and `config.save()` wrote `cross_val`, `n_folds`, `early_stopping_patience`, `early_stopping_min_delta` and `fit_every_fold` into every run's saved `config.yaml`. All of those files now fail with 'Invalid configuration: unexpected keyword argument cross_val', including configs saved for reproducibility. Accept and ignore (with a deprecation warning) the removed keys, or raise a clear error when `cross_val: True` is requested."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/config.py",
+      "start_line": 77,
+      "end_line": 77,
+      "message": "Default for `common_degrees_freedom` differs between the API and the shipped config: the dataclass default is `True`, while config.yaml sets `False`, so the README quickstart (CLI) and the README Python example produce different p-values and outlier calls on the same data. The inline comment 'more stable for small datasets' is attached to both opposite values. Pick one default; note that `False` changes the published method (common df) to per-protein df, the path with the unrefitted-clamp problems already flagged in stats.py."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model.py",
+      "start_line": 258,
+      "end_line": 270,
+      "message": "Early stopping and weight restore on training loss changes results for every run and can discard training: `train` now always restores `best_model_wts`, which is only updated when the epoch loss improves by more than the absolute `min_delta` (1e-4). For log-intensity MSE in the late phase, per-epoch gains are routinely below 1e-4, so the run stops after `patience` epochs, or completes `n_epochs` and is rolled back to the last epoch that cleared the threshold, dropping up to `patience - 1` epochs of real improvement. `train_losses.csv` and the returned `running_loss` then describe weights that were thrown away (the grid search logs this stale value as 'Final loss'). The snapshot is also taken after the epoch's optimizer steps while the loss was accumulated before them. With no validation set, the monitored loss decreases monotonically, so restore-best adds nothing; make early stopping optional (e.g. `patience=None`), use a relative tolerance, and keep the final weights. `ReduceLROnPlateau` is likewise applied unconditionally with no way to disable it."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/stats.py",
+      "start_line": 34,
+      "end_line": 36,
+      "message": "`fit_residuals` no longer accepts arrays, and `get_pv_t` no longer accepts a scalar df: `genes = np.array(res.columns)` raises `AttributeError` for the ndarray input this public function previously took (the old pipeline passed `df_res.values`). `get_pvals` now requires a `FitParameters` instead of `mu/sigma/df0`. In `get_pv_t` (line 256) the scalar case allowed by the `isinstance(df, (int, float))` check fails at `len(df)`, although a scalar df0 was the only supported form before. These are breaking changes to names exported in `__all__` with no compatibility path or tests; fall back to `np.arange(matrix.shape[1])` when `res` has no columns and handle scalar df with `np.ndim`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 113,
+      "end_line": 128,
+      "message": "`Result.save(format='long')` silently stops returning the summary: the `return df_res` (and the `Optional[pd.DataFrame]` annotation) were removed, but the docstring still says 'Returns: DataFrame if format=\"long\"'. Python callers that used the returned long-format table now get `None`. `run()` also changed from a 2-tuple to a 4-tuple, breaking `result, model_info = protrider.run(config)` with 'too many values to unpack'. Restore the return value or update the docstring, and call out the API break."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "SVD and OHT now run unconditionally at the top of `find_latent_dim`: this also happens when the user supplies a fixed integer q, where the result is discarded, and the `gs` branch repeats both calls at lines 92-93. For large matrices this adds a full SVD to runs that explicitly opted out of OHT. Compute it only for `OHT`, `gs` and `bs`. `_get_gs_params` (line 188) also has a leftover `print(data_shape)`, and its new `a = max(a, oht_q // 2)` gives a descending grid above `b` when `oht_q // 2 > min(shape) / 2`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "tests/test_model_save_load.py",
+      "start_line": 164,
+      "end_line": 181,
+      "message": "Tests do not cover the risky checkpoint paths or the new search: the default-checkpoint test only asserts that `model.pt` is created. Nothing exercises a second run in the same out_dir with a changed config or data, a checkpoint that fails to load (corrupt file, `init_pca=False`, different `h_dim`/`n_layers`), or that training is not skipped in that case. There is also no test for `find_q_method='bs'`, for early stopping/weight restore in `train`, or for `common_degrees_freedom=True` versus `False`. These are the paths where the defects in this PR sit."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 128410,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

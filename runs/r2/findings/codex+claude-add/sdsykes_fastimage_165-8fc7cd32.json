@@ -1,0 +1,87 @@
+{
+  "pr": {
+    "repo": "https://github.com/sdsykes/fastimage",
+    "pr_number": 165,
+    "base": "7a0dcf780e6d8cd7686520a3a1f57e7cd85b0b46",
+    "head": "8fc7cd32904240c2c841e70aef2ba5c3bb659ffd"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 19,
+      "end_line": 19,
+      "message": "Preserve compatibility with supported Ruby versions: The gemspec still permits Ruby >= 1.9.2, but keyword parameters require Ruby 2.0 and the new `&.` expressions in `jpeg.rb` require Ruby 2.3. Both files are loaded unconditionally, so requiring the gem now raises SyntaxError on previously supported runtimes, even for unrelated image formats. Use a positional options hash and ordinary nil checks to preserve the declared compatibility."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 94,
+      "end_line": 96,
+      "message": "Read resolution values at backward or shared offsets: Valid TIFF/Exif data can place rational values before the IFD or have XResolution and YResolution reference the same rational. This check silently discards earlier values; with a shared offset, reading X advances past the value and causes Y to be skipped. Both callers require both resolutions, so these images incorrectly return nil. Preserve access to earlier bytes and reuse values when offsets are shared rather than treating them as missing metadata."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 36,
+      "message": "Validate the JFIF payload length before indexing: An APP0 segment whose payload is only `JFIF\\0` passes the signature check but makes `data[7]` nil, causing NoMethodError. `fetch` does not rescue that exception, so malformed input escapes even with the default `raise_on_failure: false`, contrary to the documented nil-on-error behavior. Validate the required density fields before accessing them and raise CannotParseImage for a short payload."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 474,
+      "end_line": 489,
+      "message": "A missing resolution is treated as a parse failure: when the parser returns nil (PNG without pHYs, BMP core header, JPEG without JFIF/EXIF density, and every format using the ImageBase default such as GIF/WebP/SVG/HEIC), parse_packets raises CannotParseImage. With `raise_on_failure: true`, `FastImage.resolution` / `#resolution` therefore raises CannotParseImage for perfectly valid images, contradicting the documented \"Returns nil if the image does not contain resolution information\". `animated` avoids this because it returns false, not nil. The new tests never exercise raise_on_failure for resolution. Distinguish \"no resolution metadata\" from an unparseable image (e.g. set @resolution = nil without raising)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 258,
+      "end_line": 267,
+      "message": "A nil result is never memoized: because parse_packets raises instead of assigning, `@resolution` stays undefined when the image has no resolution, so `defined?(@resolution)` is false forever. Every subsequent `resolution` or `resolution_units` call re-runs `fetch` (a new HTTP request / file read) \u2014 e.g. `fi.resolution; fi.resolution_units` on a remote PNG without pHYs performs two downloads, and test_instance_resolution_returns_nil_for_format_without_resolution silently fetches twice. Also unlike `size`, `resolution` has no rescue, so the raise_on_failure behaviour differs between the two accessors. Assign @resolution/@resolution_units (to nil) after the first attempt."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 43,
+      "message": "JFIF APP0 unconditionally wins over EXIF: the method returns as soon as it sees a JFIF header, even when it carries units=0 (aspect ratio only, typically 1:1) or zero densities. Many JPEGs have a placeholder JFIF header of 1x1/no-units followed by an EXIF APP1 with the real XResolution/YResolution (e.g. 300 dpi); for these the result is `[[1, 1], :no_units]` and the real DPI is never read (the test3.jpg expectation looks like this case). Since APP0 must precede APP1, the EXIF branch is effectively reachable only for JFIF-less files. When JFIF units are 0 (or densities are 0), keep scanning and prefer an EXIF resolution if one is found, falling back to the JFIF aspect ratio otherwise."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 57,
+      "end_line": 57,
+      "message": "Inconsistent numeric types in the public return value: the JFIF path returns Integers (`[72, 72]`) while the EXIF path (and TIFF) returns Floats (`[72.0, 72.0]`) from `num.to_f / den`, so the same API yields different types for the same format depending on which segment the file happens to contain (the fixtures table encodes both `[[72, 72], :inches]` and `[[72.0, 72.0], :inches]` for JPEGs). Callers comparing with eql?/hash keys, serializing, or formatting get divergent results, and the README only shows integers. Normalize (e.g. return Integer when the rational is whole, or always Float/Rational) and document it."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/bmp.rb",
+      "start_line": 18,
+      "end_line": 25,
+      "message": "BMP resolution reads 46 bytes before checking the header size. A valid BITMAPCOREHEADER file can be smaller than 46 bytes (14 + 12 + a few pixel bytes, e.g. a 1x1 24bpp image is 30 bytes), so `@stream.read(46)` raises CannotParseImage on end of stream instead of returning nil for \"no resolution fields\". Read the 18 bytes needed for the header size first and only read the remainder when header_size >= 40. Additionally the fields are unpacked as signed and only the both-zero case is filtered, so a file with one zero or a negative value returns nonsensical resolutions such as `[[2835, 0], :meters]` or negative pixels-per-meter; treat non-positive values as absent."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 55,
+      "end_line": 76,
+      "message": "Resolution tags are only honoured when XResolution/YResolution are typed RATIONAL (5) and ResolutionUnit falls into the SHORT fallback branch. A ResolutionUnit written as LONG (type 4) is silently dropped by the DATA_TYPE_LONG branch, so the unit falls back to the :inches default and a centimetre image is reported as inches (wrong by 2.54x). The value count is also ignored (`@stream.read(4)`), and for non-resolution RATIONAL tags the branch still works only by accident. Handle TAG_RESOLUTION_UNIT in the LONG branch too (as is already done for width/height/orientation in both branches)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "test/test.rb",
+      "start_line": 66,
+      "end_line": 66,
+      "message": "Tests pin down missing behaviour instead of covering it: `test.dng` (a TIFF container that does carry XResolution/YResolution) is asserted to return nil, which locks in the parser's inability to read rationals stored before the IFD rather than flagging it. There are also no tests for the non-happy paths added by this PR: `raise_on_failure: true` on an image without resolution, a JPEG with only EXIF resolution in centimetres or no-units, JFIF with units 0 plus EXIF, truncated/malformed APP0/pHYs/EXIF data, or data-URI sources. The only centimetre/no-unit coverage is the PNG no-unit fixture."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 63438,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "pr": {
+    "repo": "https://github.com/AA-Factory/aafactory-prototype",
+    "pr_number": 17,
+    "base": "e7f558c7360abac335af2df22f4ed376992b30ab",
+    "head": "a1978cb75950a879df8805e4a5f373eb6678f6f9"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 5,
+      "end_line": 6,
+      "message": "Declare the pytest plugins required by the new test: A fresh `poetry install` does not install `pytest-mock` or `pytest-asyncio`; neither is declared in the development dependencies or installed package entries in the lockfile. Consequently, the `mocker` fixture is missing, and pytest lacks support for executing this async test. Add both plugins to the development dependencies and update the lockfile, or use the standard-library equivalents."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 33,
+      "end_line": 33,
+      "message": "Call the patched avatar loader through the module: Patching `aafactory.chat.interface._load_avatar_infos_for_chat` does not replace the function reference imported directly on line 2. This call therefore executes the real loader against the application database instead of returning the mocked avatar. With no saved avatar-page settings, it fails at `avatar_page_settings.get(\"avatar_name\")`. Call `chat_interface._load_avatar_infos_for_chat()` so the test uses the patched function and remains independent of local database state."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 35,
+      "end_line": 38,
+      "message": "Exercise the real chat handler rather than its mock: This invokes the `AsyncMock` configured above, not `send_request_to_llm`, so every asserted result\u2014including the history update\u2014is manufactured by the test itself. The test would still pass if the real chat handler stopped working entirely. Call `chat_interface.send_request_to_llm` with these arguments, make the OpenAI mock return response text, and mock the selected voice-generation dependency alongside video generation so the actual orchestration and history update are tested."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 14,
+      "end_line": 22,
+      "message": "The OpenAI mock does not match the real function's contract: `send_request_to_open_ai(messages)` takes one list of chat messages and returns the response text. Here it is called with ten avatar/voice arguments (lines 35-38), returns the `(\"\", history, video)` tuple that `send_request_to_llm` returns, and appends to `CHAT_HISTORY`, which the real fetcher never does. Because the patch is an un-specced `AsyncMock`, the wrong call signature is accepted silently. Make the mock return a plain string such as `\"Hi there!\"`, patch with `autospec=True`, and assert it was awaited with the expected system/user messages."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 6,
+      "end_line": 29,
+      "message": "The PR claims to cover an avatar interaction with ElevenLabs and Zonos, but neither `send_request_to_elevenlabs` nor `send_request_to_zonos` is patched or asserted, and the only voice model used is \"elevenlabs\". The Zonos branch (language, recording path and transcript forwarding) has no coverage, and once the real `send_request_to_llm` is called the unpatched ElevenLabs client would make a live network call. Patch both voice functions and parametrize the test over `voice_model` (\"elevenlabs\" and \"zonos\"), asserting the correct one is awaited with the right arguments and that its audio is passed to `send_request_to_generate_video`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "`CHAT_HISTORY` is a module-level list that is cleared only at the start of the test, so the `[\"Hello\", \"Hi there!\"]` entry stays in it afterwards. Any later test in the same session that calls `send_request_to_llm` then sees a non-empty history, which changes the prompt it builds (`CHAT_HISTORY[-1][0] + user_prompt`) and the returned history, making results order-dependent. Use a fixture that clears the list before and after the test, or `mocker.patch.object(chat_interface, \"CHAT_HISTORY\", [])`."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 32261,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

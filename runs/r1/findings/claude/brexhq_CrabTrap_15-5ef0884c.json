@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/brexhq/CrabTrap",
+    "pr_number": 15,
+    "base": "b29930e93765700608313c0f0d32c4818734e158",
+    "head": "5ef0884c59b3ee1d5a986dd02686a8232570c80f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 329,
+      "message": "handleAuditLog now hard-depends on a.reader.Count succeeding: any error (e.g. a slow/timed-out COUNT on a large audit_log) returns HTTP 500 and the entire audit list view becomes unavailable. Previously the list rendered without needing a count. A transient count failure should not take down the list; consider returning entries with total omitted/unknown instead of failing the whole request."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/pg_audit_reader.go",
+      "start_line": 424,
+      "end_line": 424,
+      "message": "The newly-added Count path issues an unbounded SELECT COUNT(*) FROM audit_log with the filter's WHERE clause on every list load AND on every loadMore pagination step (handleAuditLog calls Count unconditionally). On a large audit table this is an expensive full scan recomputed per page, roughly doubling DB work for the list endpoint; the previous implementation did no count at all. Consider caching/estimating the total or only counting on the first page."
+    },
+    {
+      "producer": "claude",
+      "file": "web/src/hooks/useAuditLog.ts",
+      "start_line": 102,
+      "end_line": 102,
+      "message": "The backend now returns has_more and it was added to the AuditResponse type, but useAuditLog ignores it and still derives hasMore as entries.length < total. Since the SSE handler (addEntry) prepends live entries without incrementing total, entries.length can exceed total and suppress the 'load more' control even when older unloaded entries exist. The newly-added has_more field is dead; the component should consume it (or track a separate loaded-count) rather than comparing a locally-inflated length against total."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 192330
+  }
+}

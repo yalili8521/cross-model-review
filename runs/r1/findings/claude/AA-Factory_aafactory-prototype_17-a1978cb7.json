@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/AA-Factory/aafactory-prototype",
+    "pr_number": 17,
+    "base": "e7f558c7360abac335af2df22f4ed376992b30ab",
+    "head": "a1978cb75950a879df8805e4a5f373eb6678f6f9"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 41,
+      "end_line": 51,
+      "message": "The test is named test_send_request_to_llm but never calls the production function send_request_to_llm. It mocks send_request_to_open_ai and then invokes that mock directly, asserting the mock's own side_effect return value. No production code is exercised, so the test passes regardless of any bug in send_request_to_llm (history concatenation, voice-model branching, video generation, CHAT_HISTORY append) and provides zero coverage despite its name."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 41,
+      "end_line": 43,
+      "message": "The mocked send_request_to_open_ai is called with 10 positional args and treated as returning a 3-tuple (\"\", history, video_path), but the real send_request_to_open_ai(messages) takes a single messages list and returns a plain string. The test's assumed signature and return shape do not match the real function, so even if the call path were real it would be wrong; the mock hides this mismatch entirely."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 31,
+      "end_line": 39,
+      "message": "The patch of _load_avatar_infos_for_chat is ineffective. The function is imported by name at module top (from aafactory.chat.interface import _load_avatar_infos_for_chat), so line 39 calls that local binding, which still points to the original function; mocker.patch only rebinds the attribute on the aafactory.chat.interface module. As a result line 39 executes the REAL _load_avatar_infos_for_chat, which opens TinyDB(DB_PATH) and reads live DB state, making the test depend on external data and likely raising AttributeError when avatar_page_settings_table.get(doc_id=1) returns None."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 59829
+  }
+}

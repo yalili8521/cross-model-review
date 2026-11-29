@@ -1,0 +1,1854 @@
+exit 1
+
+--- stdout/last message ---
+
+
+--- stderr ---
+OpenAI Codex v0.172.0
+--------
+workdir: C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a21a58-6dc0-7ba2-96f1-16dacfc2187e
+--------
+user
+You are the SECOND reviewer of pull request #3 of ardevd/jadx-collaboration: "perf: serialize pull/push on a shared background executor; guard invokeAndWait exceptions".
+The repository is checked out at the head commit 853179dcb73aed6afab52d11324ea3ff3eac8b8a. The change is `git diff a9627c7cd6695e2389a68033c3985a0809f2978e...853179dcb73aed6afab52d11324ea3ff3eac8b8a`
+(also saved at C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\pr\ardevd_jadx-collaboration_3-853179dc\diff.patch). Do not modify files.
+
+A first reviewer (a different AI model) already produced these findings (JSON, with an index):
+[
+ {
+  "index": 0,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+  "start_line": 44,
+  "end_line": 54,
+  "message": "Pull/push are not serialized: every menu click or key press spawns a brand-new unmanaged `kotlin.concurrent.thread`, despite the PR title promising a \"shared background executor\". Nothing prevents re-entrancy (no single-thread executor, lock, or in-progress flag), and because the UI is no longer blocked the user can now trigger a second pull/push (or pull during push) while the first is still running scripts or waiting on the conflict dialog. The concurrent runs race on the same `.local` and remote repository files (read-modify-write, concurrent `writer()` truncation), run pre-pull/post-push scripts in parallel, and both later overwrite project code data, which can corrupt or lose repository state. Should use one single-threaded executor (or a guard that rejects/queues while an operation is running)."
+ },
+ {
+  "index": 1,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+  "start_line": 572,
+  "end_line": 575,
+  "message": "Lost-update race introduced by moving the work off the EDT: the project's renames/comments are snapshotted at the start (projectToLocalRepository at line 550 / 589), then the background thread runs scripts, file I/O and possibly a conflict dialog while the UI stays live. The deferred `localRepositoryToProject(localRepository)` then calls setProjectRenames/setProjectComments, replacing the whole project lists with that stale snapshot merged with remote. Any rename or comment the user made in the meantime is silently wiped from the project (and on the next sync is treated as not present/deleted). Previously the EDT was blocked so the project could not change mid-operation. The same applies to push at lines 645-648. Needs UI blocking/progress modal, or a re-merge of current project state on the EDT before applying."
+ },
+ {
+  "index": 2,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+  "start_line": 550,
+  "end_line": 550,
+  "message": "`projectToLocalRepository` (and so getProjectRenames/getProjectComments reading `context.args.codeData`) now executes on the background thread while the EDT can concurrently mutate JadxCodeData's rename/comment lists (user renames, comments, jadx's own rename handling). These are plain non-thread-safe collections, so this is an unsynchronized cross-thread read that can throw ConcurrentModificationException or observe an inconsistent snapshot. Same at line 589 in push. The snapshot of project state should be taken on the EDT (e.g. before starting the thread or via invokeAndWait) and only the I/O/script work done in the background."
+ },
+ {
+  "index": 3,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+  "start_line": 44,
+  "end_line": 45,
+  "message": "No exception handling around the background `pull()`/`push()`. Anything that throws on the worker thread (e.g. `ProcessBuilder.start()` IOException when the pre-pull/post-push script path is wrong or not executable, InterruptedException from `waitFor`, a ClassCastException/NPE in the merge, `context!!`) just kills the anonymous thread via the default uncaught handler; the user gets neither a \"failed\" nor a \"completed\" dialog and the operation silently vanishes, possibly after the remote repository was already written. Likewise an exception from `localRepositoryToProject` inside the `uiRun` block skips the success message with no error shown. The thread body should be wrapped in try/catch that reports via showError and logs."
+ },
+ {
+  "index": 4,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+  "start_line": 509,
+  "end_line": 511,
+  "message": "With the operation moved to a background thread, there is no progress indication, cancellation or timeout: `runScript` calls `process.waitFor()` without a timeout (and never drains stdout/stderr, so a chatty script can block on a full pipe). Before, a hung script was at least visible as a frozen UI; now the non-daemon thread hangs forever invisibly, the user sees nothing happen, is likely to press Pull/Push again (stacking more concurrent runs), and the lingering non-daemon thread can keep the JVM alive. Consider a progress indicator/disabled actions and a waitFor timeout, and make the worker a daemon/managed executor thread."
+ },
+ {
+  "index": 5,
+  "file": "src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt",
+  "start_line": 126,
+  "end_line": 146,
+  "message": "Tests were changed to call `plugin.pull()`/`plugin.push()` directly (requiring the methods to be widened from private to internal) instead of invoking the registered menu actions, so the new behaviour of this PR is entirely untested: the threaded dispatch from the menu/key-binding actions, the absence of serialization between concurrent operations, the deferred `uiRun` project update (the mock runs `uiRun` synchronously), and the new `dialogConflictResolver` EDT/invokeAndWait/exception paths. The `pull`/`push` Runnables still captured in PluginMockery (lines 32-47) are now dead code. The tests pass only because they bypass the asynchronous path; a test should drive the real action and wait for completion, and cover overlapping pull/push."
+ },
+ {
+  "index": 6,
+  "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt",
+  "start_line": 175,
+  "end_line": 182,
+  "message": "All failure modes of the conflict dialog are collapsed into `null`, which is also the value returned when the user simply closes the dialog, so callers show a generic \"Conflict resolution failed\" with the real cause only in the log (the InterruptedException case does not even log the stack trace). More importantly, in push() a null here aborts after earlier loop iterations may have already merged, and in the InvocationTargetException case a deterministic failure (e.g. the reflective `getMainWindow` lookup breaking on a different jadx version, or the IllegalStateException thrown by ConflictModal for mismatched item types) will make every pull/push with a conflict fail forever with no actionable message to the user. The cause should be surfaced to the user (or rethrown) rather than swallowed as an ordinary cancel."
+ }
+]
+
+Your job, after reading the diff and whatever files you need:
+1. Find concrete problems the first reviewer MISSED (correctness, edge cases, security, reliability,
+   performance, missing tests, misleading docs, API design). Skip style nits. Do not restate theirs.
+2. Mark any first-reviewer finding you are confident is WRONG (not a real issue, or misreads the code).
+
+Your final answer must be only this, as structured output (or a single fenced ```json block if structured
+output is unavailable): an object with exactly two keys:
+  "additional": array of objects with keys file, start_line, end_line, message (same rules as the
+                first reviewer: repository-relative path, integer lines at head, specific message)
+  "reject":     array of integer indexes of first-reviewer findings you judge wrong
+No prose outside it.
+warning: `[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.
+warning: `[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.
+codex
+I’ll read the diff and surrounding sync and dialog code, looking for concrete issues the first review missed and checking which findings are supported. I won’t modify files.
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git diff a9627c7cd6695e2389a68033c3985a0809f2978e...853179dcb73aed6afab52d11324ea3ff3eac8b8a' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+ succeeded in 351ms:
+diff --git a/src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt b/src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt
+index 3e15d50..7735a85 100644
+--- a/src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt
++++ b/src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt
+@@ -1,14 +1,18 @@
+ package uk.oshawk.jadx.collaboration
+ 
++import io.github.oshai.kotlinlogging.KotlinLogging
+ import jadx.api.plugins.JadxPluginContext
+ import java.awt.event.ActionListener
+ import java.awt.GridLayout
++import java.lang.reflect.InvocationTargetException
+ import javax.swing.*
+ import javax.swing.text.SimpleAttributeSet
+ import javax.swing.text.StyleConstants
+ import kotlin.math.max
+ import kotlin.math.min
+ 
++private val LOG = KotlinLogging.logger {}
++
+ const val WRAP = 20
+ 
+ fun getMainWindow(context: JadxPluginContext): JFrame {
+@@ -160,6 +164,23 @@ class ConflictModal(parent: JFrame, remote: RepositoryItem, local: RepositoryIte
+ }
+ 
+ fun dialogConflictResolver(context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem): Boolean? {
+-    return ConflictModal(getMainWindow(context), remote, local).showModal()
++    var result: Boolean? = null
++    if (javax.swing.SwingUtilities.isEventDispatchThread()) {
++        result = ConflictModal(getMainWindow(context), remote, local).showModal()
++    } else {
++        try {
++            javax.swing.SwingUtilities.invokeAndWait {
++                result = ConflictModal(getMainWindow(context), remote, local).showModal()
++            }
++        } catch (e: InterruptedException) {
++            LOG.error { "Conflict dialog interrupted: ${e.message}" }
++            Thread.currentThread().interrupt()
++            return null
++        } catch (e: InvocationTargetException) {
++            LOG.error(e) { "Conflict dialog threw an exception" }
++            return null
++        }
++    }
++    return result
+ }
+ 
+diff --git a/src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt b/src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt
+index 252f123..caaa9af 100644
+--- a/src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt
++++ b/src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt
+@@ -41,17 +41,29 @@ class Plugin(
+ 
+         this.context?.registerOptions(options)
+ 
+-        this.context?.guiContext?.addMenuAction("Pull") { this.context?.guiContext?.uiRun(this::pull) }
+-        this.context?.guiContext?.addMenuAction("Push") { this.context?.guiContext?.uiRun(this::push) }
++        this.context?.guiContext?.addMenuAction("Pull") { kotlin.concurrent.thread { this.pull() } }
++        this.context?.guiContext?.addMenuAction("Push") { kotlin.concurrent.thread { this.push() } }
+ 
+         this.context?.guiContext?.registerGlobalKeyBinding(
+             "$ID.pull",
+             "ctrl BACK_SLASH"
+-        ) { this.context?.guiContext?.uiRun(this::pull) }
++        ) { kotlin.concurrent.thread { this.pull() } }
+         this.context?.guiContext?.registerGlobalKeyBinding(
+             "$ID.push",
+             "ctrl shift BACK_SLASH"
+-        ) { this.context?.guiContext?.uiRun(this::push) }
++        ) { kotlin.concurrent.thread { this.push() } }
++    }
++
++    private fun uiRun(action: () -> Unit) {
++        context?.guiContext?.uiRun(action) ?: javax.swing.SwingUtilities.invokeLater(action)
++    }
++
++    private fun showError(message: String, title: String = "JADX Collaboration") {
++        uiRun { JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE) }
++    }
++
++    private fun showInfo(message: String, title: String = "JADX Collaboration") {
++        uiRun { JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE) }
+     }
+ 
+     private fun <R> readRepository(suffix: String, default: R): R? {
+@@ -525,50 +537,52 @@ class Plugin(
+         return Unit
+     }
+ 
+-    private fun pull() {
++    internal fun pull() {
+         // Update local repository with project changes.
+         // Pull remote repository into local repository.
+         // Update project from local repository.
+ 
+         val localRepository = readLocalRepository() ?: run {
+-            JOptionPane.showMessageDialog(null, "Pull failed: Could not read local repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Pull failed: Could not read local repository.")
+             return
+         }
+ 
+         projectToLocalRepository(localRepository)
+ 
+         runPrePullScriptRepeat() ?: run {
+-            JOptionPane.showMessageDialog(null, "Pull failed: Pre-pull script failed.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Pull failed: Pre-pull script failed.")
+             return
+         }
+ 
+         val remoteRepository = readRemoteRepository() ?: run {
+-            JOptionPane.showMessageDialog(null, "Pull failed: Could not read remote repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Pull failed: Could not read remote repository.")
+             return
+         }
+ 
+         remoteRepositoryToLocalRepository(remoteRepository, localRepository) ?: run {
+-            JOptionPane.showMessageDialog(null, "Pull failed: Conflict resolution failed.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Pull failed: Conflict resolution failed.")
+             return
+         }
+ 
+         writeLocalRepository(localRepository) ?: run {
+-            JOptionPane.showMessageDialog(null, "Pull failed: Could not write local repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Pull failed: Could not write local repository.")
+             return
+         }
+ 
+-        localRepositoryToProject(localRepository)
+-        JOptionPane.showMessageDialog(null, "Pull completed successfully.", "JADX Collaboration", JOptionPane.INFORMATION_MESSAGE)
++        uiRun {
++            localRepositoryToProject(localRepository)
++            showInfo("Pull completed successfully.")
++        }
+     }
+ 
+-    private fun push() {
++    internal fun push() {
+         // Update local repository with project changes.
+         // Pull remote repository into local repository until there is no conflict.
+ 
+         var localRepository: LocalRepository? = null
+         for (i in 1..5) {
+             localRepository = readLocalRepository() ?: run {
+-                JOptionPane.showMessageDialog(null, "Push failed: Could not read local repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                showError("Push failed: Could not read local repository.")
+                 return
+             }
+ 
+@@ -578,18 +592,18 @@ class Plugin(
+             var remoteRepository: RemoteRepository
+             do {
+                 runPrePullScriptRepeat() ?: run {
+-                    JOptionPane.showMessageDialog(null, "Push failed: Pre-pull script failed.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                    showError("Push failed: Pre-pull script failed.")
+                     return
+                 }
+ 
+                 remoteRepository = readRemoteRepository() ?: run {
+-                    JOptionPane.showMessageDialog(null, "Push failed: Could not read remote repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                    showError("Push failed: Could not read remote repository.")
+                     return
+                 }
+ 
+                 val conflictResult = remoteRepositoryToLocalRepository(remoteRepository, localRepository)
+                 if (conflictResult == null) {
+-                    JOptionPane.showMessageDialog(null, "Push failed: Conflict resolution failed.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                    showError("Push failed: Conflict resolution failed.")
+                     return
+                 }
+                 val conflict = conflictResult
+@@ -598,7 +612,7 @@ class Plugin(
+             localRepositoryToRemoteRepository(localRepository, remoteRepository)
+ 
+             writeRemoteRepository(remoteRepository) ?: run {
+-                JOptionPane.showMessageDialog(null, "Push failed: Could not write remote repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                showError("Push failed: Could not write remote repository.")
+                 return
+             }
+ 
+@@ -607,7 +621,7 @@ class Plugin(
+                 1 -> {
+                     if (i == 5) {
+                         LOG.error { "Post-push script failed temporarily on try $i. Aborting." }
+-                        JOptionPane.showMessageDialog(null, "Push failed: Post-push script failed temporarily.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                        showError("Push failed: Post-push script failed temporarily.")
+                         return
+                     } else {
+                         LOG.warn { "Post-push script failed temporarily on try $i. Retrying." }
+@@ -616,7 +630,7 @@ class Plugin(
+ 
+                 else -> {
+                     LOG.error { "Post-push script failed permanently with exit code $exitCode on try number $i. Aborting," }
+-                    JOptionPane.showMessageDialog(null, "Push failed: Post-push script failed permanently.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++                    showError("Push failed: Post-push script failed permanently.")
+                     return
+                 }
+             }
+@@ -624,11 +638,13 @@ class Plugin(
+ 
+         // Think it is a good idea to do this after the script. If something goes wrong, the on-disk local repository should allow us to recover.
+         writeLocalRepository(localRepository!!) ?: run {
+-            JOptionPane.showMessageDialog(null, "Push failed: Could not write local repository.", "JADX Collaboration", JOptionPane.ERROR_MESSAGE)
++            showError("Push failed: Could not write local repository.")
+             return
+         }
+ 
+-        localRepositoryToProject(localRepository)
+-        JOptionPane.showMessageDialog(null, "Push completed successfully.", "JADX Collaboration", JOptionPane.INFORMATION_MESSAGE)
++        uiRun {
++            localRepositoryToProject(localRepository)
++            showInfo("Push completed successfully.")
++        }
+     }
+ }
+diff --git a/src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt b/src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt
+index 5299b21..009b0dd 100644
+--- a/src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt
++++ b/src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt
+@@ -125,23 +125,23 @@ class RepositoryMockery(
+ 
+     fun leftPull() {
+         remoteToLeft()
+-        leftPlugin.pull!!.run()
++        leftPlugin.plugin.pull()
+     }
+ 
+     fun rightPull() {
+         remoteToRight()
+-        rightPlugin.pull!!.run()
++        rightPlugin.plugin.pull()
+     }
+ 
+     fun leftPush() {
+         remoteToLeft()
+-        leftPlugin.push!!.run()
++        leftPlugin.plugin.push()
+         leftToRemote()
+     }
+ 
+     fun rightPush() {
+         remoteToRight()
+-        rightPlugin.push!!.run()
++        rightPlugin.plugin.push()
+         rightToRemote()
+     }
+ }
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "rg --files -g AGENTS.md -g '*gradle*' -g '*README*' -g '*Conflict*' -g '*Plugin*'" in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+ succeeded in 317ms:
+gradlew.bat
+gradlew
+gradle.properties
+README.md
+settings.gradle.kts
+build.gradle.kts
+gradle\wrapper\gradle-wrapper.properties
+gradle\wrapper\gradle-wrapper.jar
+src\test\kotlin\uk\oshawk\jadx\collaboration\PluginTest.kt
+src\main\resources\META-INF\services\jadx.api.plugins.JadxPlugin
+src\main\kotlin\uk\oshawk\jadx\collaboration\Plugin.kt
+src\main\kotlin\uk\oshawk\jadx\collaboration\ConflictResolvers.kt
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$n=0; Get-Content src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt | ForEach-Object { $n++; '"'{0,4}: {1}' -f "'$n, $_ }' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$n=0; Get-Content src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt | ForEach-Object { $n++; '"'{0,4}: {1}' -f "'$n, $_ }; Get-Content build.gradle.kts; Get-Content README.md; Get-Content src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt -TotalCount 160' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+ succeeded in 529ms:
+   1: package uk.oshawk.jadx.collaboration
+   2: 
+   3: import com.google.gson.Gson
+   4: import com.google.gson.GsonBuilder
+   5: import io.github.oshai.kotlinlogging.KotlinLogging
+   6: import jadx.api.JavaClass
+   7: import jadx.api.JavaNode
+   8: import jadx.api.data.ICodeRename
+   9: import jadx.api.data.IJavaNodeRef
+  10: import jadx.api.data.impl.JadxCodeData
+  11: import jadx.api.plugins.JadxPlugin
+  12: import jadx.api.plugins.JadxPluginContext
+  13: import jadx.api.plugins.JadxPluginInfo
+  14: import jadx.api.plugins.events.types.NodeRenamedByUser
+  15: import jadx.gui.treemodel.JRenameNode
+  16: import jadx.gui.ui.MainWindow
+  17: import java.io.File
+  18: import java.io.FileNotFoundException
+  19: import java.util.*
+  20: import javax.swing.Icon
+  21: import javax.swing.JOptionPane
+  22: import kotlin.math.max
+  23: 
+  24: class Plugin(
+  25:     // Use remote? Pluggable for testing.
+  26:     val conflictResolver: (context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem) -> Boolean? = ::dialogConflictResolver,
+  27: ) : JadxPlugin {
+  28:     companion object {
+  29:         const val ID = "jadx-collaboration"
+  30:         val LOG = KotlinLogging.logger(ID)
+  31:         val GSON: Gson = GsonBuilder().serializeNulls().setPrettyPrinting().create()
+  32:     }
+  33: 
+  34:     private val options = Options()
+  35:     private var context: JadxPluginContext? = null
+  36: 
+  37:     override fun getPluginInfo() = JadxPluginInfo(ID, "JADX Collaboration", "Collaboration support for JADX")
+  38: 
+  39:     override fun init(context: JadxPluginContext?) {
+  40:         this.context = context
+  41: 
+  42:         this.context?.registerOptions(options)
+  43: 
+  44:         this.context?.guiContext?.addMenuAction("Pull") { kotlin.concurrent.thread { this.pull() } }
+  45:         this.context?.guiContext?.addMenuAction("Push") { kotlin.concurrent.thread { this.push() } }
+  46: 
+  47:         this.context?.guiContext?.registerGlobalKeyBinding(
+  48:             "$ID.pull",
+  49:             "ctrl BACK_SLASH"
+  50:         ) { kotlin.concurrent.thread { this.pull() } }
+  51:         this.context?.guiContext?.registerGlobalKeyBinding(
+  52:             "$ID.push",
+  53:             "ctrl shift BACK_SLASH"
+  54:         ) { kotlin.concurrent.thread { this.push() } }
+  55:     }
+  56: 
+  57:     private fun uiRun(action: () -> Unit) {
+  58:         context?.guiContext?.uiRun(action) ?: javax.swing.SwingUtilities.invokeLater(action)
+  59:     }
+  60: 
+  61:     private fun showError(message: String, title: String = "JADX Collaboration") {
+  62:         uiRun { JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE) }
+  63:     }
+  64: 
+  65:     private fun showInfo(message: String, title: String = "JADX Collaboration") {
+  66:         uiRun { JOptionPane.showMessageDialog(null, message, title, JOptionPane.INFORMATION_MESSAGE) }
+  67:     }
+  68: 
+  69:     private fun <R> readRepository(suffix: String, default: R): R? {
+  70:         if (options.repository.isEmpty()) {
+  71:             LOG.error { "No repository file is set. Configure it in settings." }
+  72:             return null
+  73:         }
+  74: 
+  75:         val repositoryFile = File("${options.repository}$suffix")
+  76:         return try {
+  77:             val repository = repositoryFile.reader().use {
+  78:                 GSON.fromJson(it, default!!::class.java) ?: default
+  79:             }
+  80: 
+  81:             LOG.info { "readRepository: read ${options.repository}$suffix" }
+  82: 
+  83:             repository
+  84:         } catch (_: FileNotFoundException) {
+  85:             LOG.info { "readRepository: using empty ${options.repository}$suffix" }
+  86:             default
+  87:         } catch (e: Exception) {
+  88:             LOG.info { e }
+  89:             LOG.error { "Repository file (${options.repository}$suffix) corrupt. Requires manual fixing." }
+  90:             null
+  91:         }
+  92:     }
+  93: 
+  94:     private fun readLocalRepository() = readRepository(".local", LocalRepository())
+  95:     private fun readRemoteRepository() = readRepository("", RemoteRepository())
+  96: 
+  97:     private fun <R> writeRepository(suffix: String, repository: R): Unit? {
+  98:         if (options.repository.isEmpty()) {
+  99:             LOG.error { "No repository file is set. Configure it in settings." }
+ 100:             return null
+ 101:         }
+ 102: 
+ 103:         val repositoryFile = File("${options.repository}$suffix")
+ 104:         return try {
+ 105:             repositoryFile.writer().use {
+ 106:                 GSON.toJson(repository, it)
+ 107:             }
+ 108: 
+ 109:             LOG.info { "writeRepository: written ${options.repository}$suffix" }
+ 110:         } catch (_: FileNotFoundException) {
+ 111:             LOG.error { "Repository file (${options.repository}$suffix) invalid path." }
+ 112:             null
+ 113:         } catch (e: Exception) {
+ 114:             LOG.info { e }
+ 115:             LOG.error { "Repository file (${options.repository}$suffix) corrupt. Requires manual fixing." }
+ 116:             null
+ 117:         }
+ 118:     }
+ 119: 
+ 120:     private fun writeLocalRepository(repository: LocalRepository) = writeRepository(".local", repository)
+ 121:     private fun writeRemoteRepository(repository: RemoteRepository) = writeRepository("", repository)
+ 122: 
+ 123:     private fun getProjectRenames(): List<ProjectRename> {
+ 124:         return this.context!!.args.codeData.renames
+ 125:             .map { ProjectRename(it) }
+ 126:             .sortedBy { it.identifier }
+ 127:     }
+ 128: 
+ 129:     private fun setProjectRenames(projectRenames: List<ProjectRename>) {
+ 130:         (this.context!!.args.codeData as JadxCodeData).renames =
+ 131:             projectRenames.map { it.convert() }  // The convert is needed due to interface replacement. I wish it wasn't.
+ 132:     }
+ 133: 
+ 134:     private fun getProjectComments(): List<ProjectComment> {
+ 135:         return this.context!!.args.codeData.comments
+ 136:             .map { ProjectComment(it) }
+ 137:             .sortedBy { it.identifier }
+ 138:     }
+ 139: 
+ 140:     private fun setProjectComments(projectComments: List<ProjectComment>) {
+ 141:         (this.context!!.args.codeData as JadxCodeData).comments =
+ 142:             projectComments.map { it.convert() }  // The convert is needed due to interface replacement. I wish it wasn't.
+ 143:     }
+ 144: 
+ 145:     private fun projectToLocalRepositoryInternal(
+ 146:         localRepositoryUuid: UUID,
+ 147:         projectItems: List<ProjectItem>,
+ 148:         oldLocalRepositoryItems: List<RepositoryItem>
+ 149:     ): List<RepositoryItem> {
+ 150:         var projectItemsIndex = 0
+ 151:         var oldLocalRepositoryItemsIndex = 0
+ 152:         val newLocalRepositoryItems = mutableListOf<RepositoryItem>()
+ 153: 
+ 154:         while (projectItemsIndex != projectItems.size || oldLocalRepositoryItemsIndex != oldLocalRepositoryItems.size) {
+ 155:             val projectItem = projectItems.getOrNull(projectItemsIndex)
+ 156:             val oldLocalRepositoryItem = oldLocalRepositoryItems.getOrNull(oldLocalRepositoryItemsIndex)
+ 157: 
+ 158:             // We will need this in all but one case. Not the most efficient (especially with the clone), but this is not going to be the bottleneck.
+ 159:             val updatedVersionVector = oldLocalRepositoryItem?.versionVector?.toMutableMap() ?: mutableMapOf()
+ 160:             updatedVersionVector.merge(localRepositoryUuid, 1L, Long::plus)
+ 161: 
+ 162:             newLocalRepositoryItems.add(
+ 163:                 when {
+ 164:                     projectItem == null || (oldLocalRepositoryItem != null && projectItem.identifier > oldLocalRepositoryItem.identifier) -> {
+ 165:                         // Local repository item not present in project. Must have been deleted.
+ 166:                         oldLocalRepositoryItemsIndex++
+ 167:                         oldLocalRepositoryItem!!.deleted(updatedVersionVector)
+ 168:                     }
+ 169: 
+ 170:                     oldLocalRepositoryItem == null || (projectItem != null && projectItem.identifier < oldLocalRepositoryItem.identifier) -> {
+ 171:                         // Project item not present in local repository. Add it.
+ 172:                         projectItemsIndex++
+ 173:                         projectItem.repositoryItem(updatedVersionVector)
+ 174:                     }
+ 175: 
+ 176:                     else -> {
+ 177:                         projectItemsIndex++
+ 178:                         oldLocalRepositoryItemsIndex++
+ 179: 
+ 180:                         if (projectItem.matches(oldLocalRepositoryItem)) {
+ 181:                             // No change. Keep the local repository item (no version vector change).
+ 182:                             oldLocalRepositoryItem
+ 183:                         } else {
+ 184:                             // Change. Replace with the project item.
+ 185:                             projectItem.repositoryItem(updatedVersionVector)
+ 186:                         }
+ 187:                     }
+ 188:                 }
+ 189:             )
+ 190:         }
+ 191: 
+ 192:         return newLocalRepositoryItems
+ 193:     }
+ 194: 
+ 195:     private fun projectToLocalRepository(localRepository: LocalRepository) {
+ 196:         val projectRenames = getProjectRenames()
+ 197:         LOG.info { "projectToLocalRepository: ${projectRenames.size} project renames" }
+ 198:         LOG.info { "projectToLocalRepository: ${localRepository.renames.size} old local repository renames" }
+ 199: 
+ 200:         localRepository.renames =
+ 201:             projectToLocalRepositoryInternal(localRepository.uuid, projectRenames, localRepository.renames)
+ 202:                 .map { it as RepositoryRename }
+ 203:                 .toMutableList()
+ 204: 
+ 205:         LOG.info { "projectToLocalRepository: ${localRepository.renames.size} new local repository renames" }
+ 206: 
+ 207:         val projectComments = getProjectComments()
+ 208:         LOG.info { "projectToLocalRepository: ${projectComments.size} project comments" }
+ 209: 
+ 210:         LOG.info { "projectToLocalRepository: ${localRepository.comments.size} old local repository comments" }
+ 211: 
+ 212:         localRepository.comments =
+ 213:             projectToLocalRepositoryInternal(localRepository.uuid, projectComments, localRepository.comments)
+ 214:                 .map { it as RepositoryComment }
+ 215:                 .toMutableList()
+ 216: 
+ 217:         LOG.info { "projectToLocalRepository: ${localRepository.comments.size} new local repository comments" }
+ 218:     }
+ 219: 
+ 220:     private fun remoteRepositoryToLocalRepositoryInternal(
+ 221:         remoteRepositoryItems: List<RepositoryItem>,
+ 222:         oldLocalRepositoryItems: List<RepositoryItem>
+ 223:     ): Pair<List<RepositoryItem>, Boolean>? {
+ 224:         var remoteRepositoryItemsIndex = 0
+ 225:         var oldLocalRepositoryItemsIndex = 0
+ 226:         val newLocalRepositoryItems = mutableListOf<RepositoryItem>()
+ 227:         var conflict = false
+ 228: 
+ 229:         while (remoteRepositoryItemsIndex != remoteRepositoryItems.size || oldLocalRepositoryItemsIndex != oldLocalRepositoryItems.size) {
+ 230:             val remoteRepositoryItem = remoteRepositoryItems.getOrNull(remoteRepositoryItemsIndex)
+ 231:             val oldLocalRepositoryItem = oldLocalRepositoryItems.getOrNull(oldLocalRepositoryItemsIndex)
+ 232: 
+ 233:             newLocalRepositoryItems.add(when {
+ 234:                 remoteRepositoryItem == null || (oldLocalRepositoryItem != null && remoteRepositoryItem.identifier > oldLocalRepositoryItem.identifier) -> {
+ 235:                     // Local repository item not present in remote repository. Keep it as is.
+ 236:                     oldLocalRepositoryItemsIndex++
+ 237:                     assert(oldLocalRepositoryItem!!.versionVector.size == 1) // If an item was deleted on remote, an entry should still be present, but with a null new name.
+ 238:                     oldLocalRepositoryItem
+ 239:                 }
+ 240: 
+ 241:                 oldLocalRepositoryItem == null || (remoteRepositoryItem != null && remoteRepositoryItem.identifier < oldLocalRepositoryItem.identifier) -> {
+ 242:                     // Remote repository item not present in local repository. Add it (again, deletions would be explicit),
+ 243:                     remoteRepositoryItemsIndex++
+ 244:                     remoteRepositoryItem
+ 245:                 }
+ 246: 
+ 247:                 else -> {
+ 248:                     remoteRepositoryItemsIndex++
+ 249:                     oldLocalRepositoryItemsIndex++
+ 250: 
+ 251:                     // Compare version vectors and calculate the new one.
+ 252:                     var remoteRepositoryGreater = 0
+ 253:                     var oldLocalRepositoryGreater = 0
+ 254:                     val updatedVersionVector = mutableMapOf<UUID, Long>()
+ 255:                     for (key in remoteRepositoryItem.versionVector.keys.union(oldLocalRepositoryItem.versionVector.keys)) {
+ 256:                         val remoteRepositoryValue = remoteRepositoryItem.versionVector.getOrDefault(key, 0L)
+ 257:                         val oldLocalRepositoryValue = oldLocalRepositoryItem.versionVector.getOrDefault(key, 0L)
+ 258: 
+ 259:                         if (remoteRepositoryValue > oldLocalRepositoryValue) {
+ 260:                             remoteRepositoryGreater++
+ 261:                         }
+ 262: 
+ 263:                         if (oldLocalRepositoryValue > remoteRepositoryValue) {
+ 264:                             oldLocalRepositoryGreater++
+ 265:                         }
+ 266: 
+ 267:                         updatedVersionVector[key] = max(remoteRepositoryValue, oldLocalRepositoryValue)
+ 268:                     }
+ 269: 
+ 270:                     when {
+ 271:                         (remoteRepositoryGreater == 0 && oldLocalRepositoryGreater == 0)
+ 272:                                 || remoteRepositoryItem.matches(oldLocalRepositoryItem) -> {
+ 273:                             // Equal in version vector or value. Use remote (including vector) since our version effectively hasn't updated.
+ 274:                             assert(remoteRepositoryItem.matches(oldLocalRepositoryItem))
+ 275:                             remoteRepositoryItem
+ 276:                         }
+ 277: 
+ 278:                         remoteRepositoryGreater == 0 -> {
+ 279:                             // Local supersedes remote. Use local. Local vector equals updated vector.
+ 280:                             oldLocalRepositoryItem
+ 281:                         }
+ 282: 
+ 283:                         oldLocalRepositoryGreater == 0 -> {
+ 284:                             // Remote supersedes local. Use remote. Remote vector equals updated vector.
+ 285:                             remoteRepositoryItem
+ 286:                         }
+ 287: 
+ 288:                         else -> {
+ 289:                             // Conflict. Try and resolve
+ 290:                             conflict = true
+ 291:                             when (conflictResolver(context!!, remoteRepositoryItem, oldLocalRepositoryItem)) {
+ 292:                                 true -> remoteRepositoryItem  // Use remote (including vector) since our version effectively hasn't updated.
+ 293:                                 false -> oldLocalRepositoryItem.updated(updatedVersionVector)  // Use local with updated vector.
+ 294:                                 null -> {
+ 295:                                     LOG.error { "Conflict resolution failed." }
+ 296:                                     return null
+ 297:                                 }
+ 298:                             }
+ 299:                         }
+ 300:                     }
+ 301:                 }
+ 302:             })
+ 303:         }
+ 304: 
+ 305:         return Pair(newLocalRepositoryItems, conflict)
+ 306:     }
+ 307: 
+ 308:     private fun remoteRepositoryToLocalRepository(
+ 309:         remoteRepository: RemoteRepository,
+ 310:         localRepository: LocalRepository
+ 311:     ): Boolean? {
+ 312:         var conflict = false
+ 313: 
+ 314:         LOG.info { "remoteRepositoryToLocalRepository: ${remoteRepository.renames.size} remote repository renames" }
+ 315:         LOG.info { "remoteRepositoryToLocalRepository: ${localRepository.renames.size} old local repository renames" }
+ 316: 
+ 317:         val renamesResult = remoteRepositoryToLocalRepositoryInternal(remoteRepository.renames, localRepository.renames)
+ 318:         if (renamesResult == null) {
+ 319:             return null
+ 320:         } else {
+ 321:             val (renames, newConflict) = renamesResult
+ 322:             localRepository.renames = renames
+ 323:                 .map { it as RepositoryRename }
+ 324:                 .toMutableList()
+ 325:             conflict = conflict or newConflict
+ 326:         }
+ 327: 
+ 328:         LOG.info { "remoteRepositoryToLocalRepository: ${localRepository.renames.size} new local repository renames" }
+ 329: 
+ 330:         LOG.info { "remoteRepositoryToLocalRepository: ${remoteRepository.comments.size} remote repository comments" }
+ 331:         LOG.info { "remoteRepositoryToLocalRepository: ${localRepository.comments.size} old local repository comments" }
+ 332: 
+ 333:         val commentsResult =
+ 334:             remoteRepositoryToLocalRepositoryInternal(remoteRepository.comments, localRepository.comments)
+ 335:         if (commentsResult == null) {
+ 336:             return null
+ 337:         } else {
+ 338:             val (comments, newConflict) = commentsResult
+ 339:             localRepository.comments = comments
+ 340:                 .map { it as RepositoryComment }
+ 341:                 .toMutableList()
+ 342:             conflict = conflict or newConflict
+ 343:         }
+ 344: 
+ 345:         LOG.info { "remoteRepositoryToLocalRepository: ${localRepository.comments.size} new local repository comments" }
+ 346: 
+ 347:         return conflict
+ 348:     }
+ 349: 
+ 350:     private fun localRepositoryToProjectInternal(
+ 351:         oldProjectItems: List<ProjectItem>,
+ 352:         newProjectItems: List<ProjectItem>
+ 353:     ): Set<String> {
+ 354:         val classNamesDelta = mutableSetOf<String>()
+ 355:         var oldProjectItemsIndex = 0
+ 356:         var newProjectItemsIndex = 0
+ 357:         while (oldProjectItemsIndex != oldProjectItems.size || newProjectItemsIndex != newProjectItems.size) {
+ 358:             val oldProjectItem = oldProjectItems.getOrNull(oldProjectItemsIndex)
+ 359:             val newProjectItem = newProjectItems.getOrNull(newProjectItemsIndex)
+ 360: 
+ 361:             when {
+ 362:                 (oldProjectItem == null || (newProjectItem != null && oldProjectItem.identifier > newProjectItem.identifier)) -> {
+ 363:                     classNamesDelta.add(newProjectItem!!.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 364:                     newProjectItemsIndex++
+ 365:                 }
+ 366: 
+ 367:                 (newProjectItem == null || (oldProjectItem != null && oldProjectItem.identifier < newProjectItem.identifier)) -> {
+ 368:                     classNamesDelta.add(oldProjectItem.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 369:                     oldProjectItemsIndex++
+ 370:                 }
+ 371: 
+ 372:                 else -> {
+ 373:                     if (!oldProjectItem.matches(newProjectItem)) {
+ 374:                         classNamesDelta.add(oldProjectItem.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 375:                     }
+ 376: 
+ 377:                     oldProjectItemsIndex++
+ 378:                     newProjectItemsIndex++
+ 379:                 }
+ 380:             }
+ 381:         }
+ 382: 
+ 383:         return classNamesDelta
+ 384:     }
+ 385: 
+ 386:     private fun shouldUpdate(query: String, delta: String): Boolean {
+ 387:         return query == delta
+ 388:                 || query.startsWith("$delta.")  // Delta is a parent package of query.
+ 389:                 || query.startsWith("$delta$")  // Delta is a parent class of query.
+ 390:     }
+ 391: 
+ 392:     private fun localRepositoryToProject(localRepository: LocalRepository) {
+ 393:         val oldProjectRenames = getProjectRenames()
+ 394:         LOG.info { "localRepositoryToProject: ${localRepository.renames.size} local repository renames" }
+ 395:         LOG.info { "localRepositoryToProject: ${oldProjectRenames.size} old project renames" }
+ 396: 
+ 397:         val newProjectRenames = localRepository.renames.mapNotNull { it.convert() }
+ 398:         setProjectRenames(newProjectRenames)
+ 399:         LOG.info { "localRepositoryToProject: ${newProjectRenames.size} new project renames" }
+ 400: 
+ 401:         val oldProjectComments = getProjectComments()
+ 402:         LOG.info { "localRepositoryToProject: ${localRepository.comments.size} local repository comments" }
+ 403:         LOG.info { "localRepositoryToProject: ${oldProjectComments.size} old project comments" }
+ 404: 
+ 405:         val newProjectComments = localRepository.comments.mapNotNull { it.convert() }
+ 406:         setProjectComments(newProjectComments)
+ 407:         LOG.info { "localRepositoryToProject: ${newProjectComments.size} new project comments" }
+ 408: 
+ 409:         val classNamesDelta = mutableSetOf<String>()
+ 410:         classNamesDelta.addAll(localRepositoryToProjectInternal(oldProjectRenames, newProjectRenames))
+ 411:         classNamesDelta.addAll(localRepositoryToProjectInternal(oldProjectComments, newProjectComments))
+ 412: 
+ 413:         LOG.info { "localRepositoryToProject: ${classNamesDelta.size} classes changed" }
+ 414: 
+ 415:         val classesToUpdate = mutableListOf<JavaClass>()
+ 416:         for (clazz in context!!.decompiler.classes) {
+ 417:             if (classNamesDelta.any { classNameDelta -> shouldUpdate(clazz.rawName, classNameDelta) } || clazz.dependencies.any { subClass ->
+ 418:                     classNamesDelta.any { classNameDelta -> shouldUpdate(subClass.rawName, classNameDelta) } }) {
+ 419:                 classesToUpdate.add(clazz)
+ 420:                 clazz.unload()
+ 421:             }
+ 422:         }
+ 423: 
+ 424:         LOG.info { "localRepositoryToProject: ${classesToUpdate.size} classes to update" }
+ 425: 
+ 426:         // A crafted rename node, with just enough implemented to get the classes we want to change to the rename service.
+ 427:         val renameNode = object : JRenameNode {
+ 428:             override fun getJavaNode(): JavaNode {
+ 429:                 throw NotImplementedError()
+ 430:             }
+ 431: 
+ 432:             override fun getTitle(): String {
+ 433:                 throw NotImplementedError()
+ 434:             }
+ 435: 
+ 436:             override fun getName(): String {
+ 437:                 throw NotImplementedError()
+ 438:             }
+ 439: 
+ 440:             override fun getIcon(): Icon {
+ 441:                 throw NotImplementedError()
+ 442:             }
+ 443: 
+ 444:             override fun canRename(): Boolean {
+ 445:                 throw NotImplementedError()
+ 446:             }
+ 447: 
+ 448:             // A rename that should be impossible under normal circumstances, so it does not break the list of renames.
+ 449:             override fun buildCodeRename(newName: String, renames: MutableSet<ICodeRename>) =
+ 450:                 ProjectRename(Identifier(NodeRef(IJavaNodeRef.RefType.PKG, "#", "#"), null), "").convert()
+ 451: 
+ 452:             override fun isValidName(newName: String): Boolean {
+ 453:                 throw NotImplementedError()
+ 454:             }
+ 455: 
+ 456:             override fun removeAlias() {}
+ 457: 
+ 458:             override fun addUpdateNodes(toUpdate: MutableList<JavaNode>) {
+ 459:                 toUpdate.addAll(classesToUpdate)
+ 460:             }
+ 461: 
+ 462:             override fun reload(mainWindow: MainWindow) {
+ 463:                 mainWindow.rebuildPackagesTree()
+ 464:                 mainWindow.reloadTree()
+ 465:             }
+ 466:         }
+ 467: 
+ 468:         val event = NodeRenamedByUser(null, "", "")
+ 469:         event.renameNode = renameNode
+ 470:         event.isResetName = true  // This will cause the rename not to be added to the list of renames.
+ 471: 
+ 472:         context!!.events().send(event)
+ 473:     }
+ 474: 
+ 475:     private fun localRepositoryToRemoteRepository(
+ 476:         localRepository: LocalRepository,
+ 477:         remoteRepository: RemoteRepository
+ 478:     ) {
+ 479:         // Overwrite the remote repository with the remote repository (remote should have been merged into local beforehand).
+ 480: 
+ 481:         LOG.info { "localRepositoryToRemoteRepository: ${localRepository.renames.size} local repository renames" }
+ 482:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.renames.size} old remote repository renames" }
+ 483: 
+ 484:         remoteRepository.renames = localRepository.renames
+ 485: 
+ 486:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.renames.size} new remote repository renames" }
+ 487: 
+ 488:         LOG.info { "localRepositoryToRemoteRepository: ${localRepository.comments.size} local repository comments" }
+ 489:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.comments.size} old remote repository comments" }
+ 490: 
+ 491:         remoteRepository.comments = localRepository.comments
+ 492: 
+ 493:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.comments.size} new remote repository comments" }
+ 494:     }
+ 495: 
+ 496:     private fun runScript(script: String): Int {
+ 497:         if (script.isEmpty()) return 0
+ 498: 
+ 499:         val command = mutableListOf<String>()
+ 500: 
+ 501:         if (System.getProperty("os.name").lowercase(Locale.getDefault()).contains("win")) {
+ 502:             command.add(0, "powershell.exe")
+ 503:             command.add(1, "-File")
+ 504:         }
+ 505: 
+ 506:         command.add(script)
+ 507:         command.add(options.repository)
+ 508: 
+ 509:         val process = ProcessBuilder(command).start()
+ 510:         process.waitFor()
+ 511:         return process.exitValue()
+ 512:     }
+ 513: 
+ 514:     private fun runPrePullScript() = runScript(this.options.prePull)
+ 515:     private fun runPostPushScript() = runScript(this.options.postPush)
+ 516: 
+ 517:     private fun runPrePullScriptRepeat(): Unit? {
+ 518:         for (i in 1..5) {
+ 519:             when (val exitCode = runPrePullScript()) {
+ 520:                 0 -> break
+ 521:                 1 -> {
+ 522:                     if (i == 5) {
+ 523:                         LOG.error { "Pre-pull script failed temporarily on try $i. Aborting." }
+ 524:                         return null
+ 525:                     } else {
+ 526:                         LOG.warn { "Pre-pull script failed temporarily on try $i. Retrying." }
+ 527:                     }
+ 528:                 }
+ 529: 
+ 530:                 else -> {
+ 531:                     LOG.error { "Pre-pull script failed permanently with exit code $exitCode on try number $i. Aborting," }
+ 532:                     return null
+ 533:                 }
+ 534:             }
+ 535:         }
+ 536: 
+ 537:         return Unit
+ 538:     }
+ 539: 
+ 540:     internal fun pull() {
+ 541:         // Update local repository with project changes.
+ 542:         // Pull remote repository into local repository.
+ 543:         // Update project from local repository.
+ 544: 
+ 545:         val localRepository = readLocalRepository() ?: run {
+ 546:             showError("Pull failed: Could not read local repository.")
+ 547:             return
+ 548:         }
+ 549: 
+ 550:         projectToLocalRepository(localRepository)
+ 551: 
+ 552:         runPrePullScriptRepeat() ?: run {
+ 553:             showError("Pull failed: Pre-pull script failed.")
+ 554:             return
+ 555:         }
+ 556: 
+ 557:         val remoteRepository = readRemoteRepository() ?: run {
+ 558:             showError("Pull failed: Could not read remote repository.")
+ 559:             return
+ 560:         }
+ 561: 
+ 562:         remoteRepositoryToLocalRepository(remoteRepository, localRepository) ?: run {
+ 563:             showError("Pull failed: Conflict resolution failed.")
+ 564:             return
+ 565:         }
+ 566: 
+ 567:         writeLocalRepository(localRepository) ?: run {
+ 568:             showError("Pull failed: Could not write local repository.")
+ 569:             return
+ 570:         }
+ 571: 
+ 572:         uiRun {
+ 573:             localRepositoryToProject(localRepository)
+ 574:             showInfo("Pull completed successfully.")
+ 575:         }
+ 576:     }
+ 577: 
+ 578:     internal fun push() {
+ 579:         // Update local repository with project changes.
+ 580:         // Pull remote repository into local repository until there is no conflict.
+ 581: 
+ 582:         var localRepository: LocalRepository? = null
+ 583:         for (i in 1..5) {
+ 584:             localRepository = readLocalRepository() ?: run {
+ 585:                 showError("Push failed: Could not read local repository.")
+ 586:                 return
+ 587:             }
+ 588: 
+ 589:             projectToLocalRepository(localRepository)
+ 590: 
+ 591:             // Repeat if there is a conflict. Should limit the chance of race conditions, since the user may take time to resolve conflicts.
+ 592:             var remoteRepository: RemoteRepository
+ 593:             do {
+ 594:                 runPrePullScriptRepeat() ?: run {
+ 595:                     showError("Push failed: Pre-pull script failed.")
+ 596:                     return
+ 597:                 }
+ 598: 
+ 599:                 remoteRepository = readRemoteRepository() ?: run {
+ 600:                     showError("Push failed: Could not read remote repository.")
+ 601:                     return
+ 602:                 }
+ 603: 
+ 604:                 val conflictResult = remoteRepositoryToLocalRepository(remoteRepository, localRepository)
+ 605:                 if (conflictResult == null) {
+ 606:                     showError("Push failed: Conflict resolution failed.")
+ 607:                     return
+ 608:                 }
+ 609:                 val conflict = conflictResult
+ 610:             } while (conflict)
+ 611: 
+ 612:             localRepositoryToRemoteRepository(localRepository, remoteRepository)
+ 613: 
+ 614:             writeRemoteRepository(remoteRepository) ?: run {
+ 615:                 showError("Push failed: Could not write remote repository.")
+ 616:                 return
+ 617:             }
+ 618: 
+ 619:             when (val exitCode = runPostPushScript()) {
+ 620:                 0 -> break
+ 621:                 1 -> {
+ 622:                     if (i == 5) {
+ 623:                         LOG.error { "Post-push script failed temporarily on try $i. Aborting." }
+ 624:                         showError("Push failed: Post-push script failed temporarily.")
+ 625:                         return
+ 626:                     } else {
+ 627:                         LOG.warn { "Post-push script failed temporarily on try $i. Retrying." }
+ 628:                     }
+ 629:                 }
+ 630: 
+ 631:                 else -> {
+ 632:                     LOG.error { "Post-push script failed permanently with exit code $exitCode on try number $i. Aborting," }
+ 633:                     showError("Push failed: Post-push script failed permanently.")
+ 634:                     return
+ 635:                 }
+ 636:             }
+ 637:         }
+ 638: 
+ 639:         // Think it is a good idea to do this after the script. If something goes wrong, the on-disk local repository should allow us to recover.
+ 640:         writeLocalRepository(localRepository!!) ?: run {
+ 641:             showError("Push failed: Could not write local repository.")
+ 642:             return
+ 643:         }
+ 644: 
+ 645:         uiRun {
+ 646:             localRepositoryToProject(localRepository)
+ 647:             showInfo("Push completed successfully.")
+ 648:         }
+ 649:     }
+ 650: }
+
+ succeeded in 503ms:
+   1: package uk.oshawk.jadx.collaboration
+   2: 
+   3: import io.github.oshai.kotlinlogging.KotlinLogging
+   4: import jadx.api.plugins.JadxPluginContext
+   5: import java.awt.event.ActionListener
+   6: import java.awt.GridLayout
+   7: import java.lang.reflect.InvocationTargetException
+   8: import javax.swing.*
+   9: import javax.swing.text.SimpleAttributeSet
+  10: import javax.swing.text.StyleConstants
+  11: import kotlin.math.max
+  12: import kotlin.math.min
+  13: 
+  14: private val LOG = KotlinLogging.logger {}
+  15: 
+  16: const val WRAP = 20
+  17: 
+  18: fun getMainWindow(context: JadxPluginContext): JFrame {
+  19:     // TODO: This needs to be replaced. It is a travesty.
+  20: 
+  21:     val commonContextField =
+  22:         Class.forName("jadx.gui.plugins.context.GuiPluginContext").getDeclaredField("commonContext")
+  23:     commonContextField.isAccessible = true
+  24:     val commonContext = commonContextField.get(context.guiContext)
+  25: 
+  26:     val mainWindowField =
+  27:         Class.forName("jadx.gui.plugins.context.CommonGuiPluginsContext").getDeclaredField("mainWindow")
+  28:     mainWindowField.isAccessible = true
+  29:     val mainWindow = mainWindowField.get(commonContext) as JFrame
+  30: 
+  31:     return mainWindow
+  32: }
+  33: 
+  34: fun useLocalConflictResolver(context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem): Boolean {
+  35:     return false
+  36: }
+  37: 
+  38: class ConflictModal(parent: JFrame, remote: RepositoryItem, local: RepositoryItem) :
+  39:     JDialog(parent, "Conflict!", true) {
+  40:     var result: Boolean? = null
+  41: 
+  42:     init {
+  43:         defaultCloseOperation = DISPOSE_ON_CLOSE
+  44: 
+  45:         contentPane = Box.createVerticalBox()
+  46: 
+  47:         val boldFont = SimpleAttributeSet()
+  48:         StyleConstants.setFontFamily(boldFont, "Monospaced")
+  49:         StyleConstants.setBold(boldFont, true)
+  50: 
+  51:         val normalFont = SimpleAttributeSet()
+  52:         StyleConstants.setFontFamily(normalFont, "Monospaced")
+  53:         StyleConstants.setBold(normalFont, false)
+  54: 
+  55:         val remoteChanges = mutableListOf<Pair<String, String>>()
+  56:         val localChanges = mutableListOf<Pair<String, String>>()
+  57:         when {
+  58:             remote is RepositoryRename && local is RepositoryRename -> {
+  59:                 remoteChanges.add(Pair("New Name:", "${remote.newName}"))
+  60:                 localChanges.add(Pair("New Name:", "${local.newName}"))
+  61:             }
+  62: 
+  63:             remote is RepositoryComment && local is RepositoryComment -> {
+  64:                 remoteChanges.add(Pair("Comment:", "${remote.comment}"))
+  65:                 localChanges.add(Pair("Comment:", "${local.comment}"))
+  66: 
+  67:                 remoteChanges.add(Pair("Style:", "${remote.style}"))
+  68:                 localChanges.add(Pair("Style:", "${local.style}"))
+  69:             }
+  70: 
+  71:             else -> {
+  72:                 throw IllegalStateException("Unexpected conflict type: remote=${remote::class.simpleName}, local=${local::class.simpleName}")
+  73:             }
+  74:         }
+  75: 
+  76:         var width = 0
+  77:         width = max(width, remote.identifier.nodeRef.declaringClass.length)
+  78:         width = max(width, remote.identifier.nodeRef.shortId?.length ?: 4)
+  79:         for ((key, value) in remoteChanges + localChanges) {
+  80:             width = max(width, key.length * 2 + 3)
+  81:             width = max(width, min(value.length, WRAP) * 2 + 3) // Wrap after WRAP characters.
+  82:         }
+  83:         width = width or 1  // Make odd for equal width columns.
+  84: 
+  85:         val text = JTextPane()
+  86: 
+  87:         text.document.insertString(text.document.length, "Type:\n", boldFont)
+  88:         text.document.insertString(text.document.length, "${remote.identifier.nodeRef.type}\n", normalFont)
+  89:         text.document.insertString(text.document.length, "Declaring Class:\n", boldFont)
+  90:         text.document.insertString(text.document.length, "${remote.identifier.nodeRef.declaringClass}\n", normalFont)
+  91:         text.document.insertString(text.document.length, "Short ID:\n", boldFont)
+  92:         text.document.insertString(text.document.length, "${remote.identifier.nodeRef.shortId}\n", normalFont)
+  93:         text.document.insertString(text.document.length, "Attach Type:\n", boldFont)
+  94:         text.document.insertString(text.document.length, "${remote.identifier.codeRef?.attachType}\n", normalFont)
+  95:         text.document.insertString(text.document.length, "Index:\n", boldFont)
+  96:         text.document.insertString(text.document.length, "${remote.identifier.codeRef?.index}\n", normalFont)
+  97: 
+  98:         text.document.insertString(text.document.length, "-".repeat(width) + "\n", normalFont)
+  99:         text.document.insertString(text.document.length, "REMOTE", boldFont)
+ 100:         text.document.insertString(
+ 101:             text.document.length,
+ 102:             " ".repeat(maxOf(0, width / 2 - 6)) + "| ",
+ 103:             normalFont
+ 104:         )
+ 105:         text.document.insertString(text.document.length, "LOCAL\n", boldFont)
+ 106:         text.document.insertString(text.document.length, "-".repeat(width) + "\n", normalFont)
+ 107: 
+ 108:         for ((remoteChange, localChange) in remoteChanges zip localChanges) {
+ 109:             val (remoteKey, remoteValue) = remoteChange
+ 110:             val (localKey, localValue) = localChange
+ 111: 
+ 112:             text.document.insertString(text.document.length, remoteKey, boldFont)
+ 113:             text.document.insertString(
+ 114:                 text.document.length,
+ 115:                 " ".repeat(maxOf(0, width / 2 - remoteKey.length)) + "| ",
+ 116:                 normalFont
+ 117:             )
+ 118:             text.document.insertString(text.document.length, "${localKey}\n", boldFont)
+ 119: 
+ 120:             var remainingRemoteValue = remoteValue
+ 121:             var remainingLocalValue = localValue
+ 122:             while (remainingRemoteValue.isNotEmpty() || remainingLocalValue.isNotEmpty()) {
+ 123:                 val currentRemoteValue = remainingRemoteValue.take(WRAP)
+ 124:                 val currentLocalValue = remainingLocalValue.take(WRAP)
+ 125:                 remainingRemoteValue = remainingRemoteValue.drop(WRAP)
+ 126:                 remainingLocalValue = remainingLocalValue.drop(WRAP)
+ 127:                 text.document.insertString(
+ 128:                     text.document.length,
+ 129:                     currentRemoteValue + " ".repeat(maxOf(0, width / 2 - currentRemoteValue.length)) + "| $currentLocalValue\n",
+ 130:                     normalFont
+ 131:                 )
+ 132:             }
+ 133: 
+ 134:         }
+ 135: 
+ 136:         add(text)
+ 137: 
+ 138:         val remoteButton = JButton("Accept Remote")
+ 139:         remoteButton.addActionListener(ActionListener {
+ 140:             result = true
+ 141:             dispose()
+ 142:         })
+ 143: 
+ 144:         val localButton = JButton("Accept Local")
+ 145:         localButton.addActionListener(ActionListener {
+ 146:             result = false
+ 147:             dispose()
+ 148:         })
+ 149: 
+ 150:         val buttons = JPanel(GridLayout(1, 2))
+ 151:         buttons.add(remoteButton)
+ 152:         buttons.add(localButton)
+ 153:         add(buttons)
+ 154: 
+ 155:         pack()
+ 156: 
+ 157:         setLocationRelativeTo(parent)
+ 158:     }
+ 159: 
+ 160:     fun showModal(): Boolean? {
+ 161:         isVisible = true
+ 162:         return result
+ 163:     }
+ 164: }
+ 165: 
+ 166: fun dialogConflictResolver(context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem): Boolean? {
+ 167:     var result: Boolean? = null
+ 168:     if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+ 169:         result = ConflictModal(getMainWindow(context), remote, local).showModal()
+ 170:     } else {
+ 171:         try {
+ 172:             javax.swing.SwingUtilities.invokeAndWait {
+ 173:                 result = ConflictModal(getMainWindow(context), remote, local).showModal()
+ 174:             }
+ 175:         } catch (e: InterruptedException) {
+ 176:             LOG.error { "Conflict dialog interrupted: ${e.message}" }
+ 177:             Thread.currentThread().interrupt()
+ 178:             return null
+ 179:         } catch (e: InvocationTargetException) {
+ 180:             LOG.error(e) { "Conflict dialog threw an exception" }
+ 181:             return null
+ 182:         }
+ 183:     }
+ 184:     return result
+ 185: }
+ 186: 
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+
+plugins {
+	kotlin("jvm") version "2.1.0"
+	kotlin("plugin.noarg") version "2.1.0"
+
+	`java-library`
+
+	id("com.github.johnrengelman.shadow") version "8.1.1"
+
+	// auto update dependencies with 'useLatestVersions' task
+	id("se.patrikerdes.use-latest-versions") version "0.2.18"
+	id("com.github.ben-manes.versions") version "0.50.0"
+}
+
+repositories {
+	mavenCentral()
+	maven(url = "https://s01.oss.sonatype.org/content/repositories/snapshots/")
+	google()
+}
+
+dependencies {
+	compileOnly(files("jadx.jar"))
+
+	implementation("io.github.oshai:kotlin-logging-jvm:5.1.0")
+	implementation("com.google.code.gson:gson:2.10.1")
+
+	testImplementation("org.junit.jupiter:junit-jupiter:5.9.2")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+	testImplementation(files("jadx.jar"))
+
+	testImplementation("org.slf4j:slf4j-simple:2.0.11")
+	testImplementation("org.mockito.kotlin:mockito-kotlin:5.2.1")
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_11
+	targetCompatibility = JavaVersion.VERSION_11
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
+	kotlinOptions {
+		jvmTarget = "11"
+		freeCompilerArgs += "-Xskip-metadata-version-check"
+	}
+}
+
+noArg {
+	annotation("uk.oshawk.jadx.collaboration.NoArgs")
+	invokeInitializers = true
+}
+
+version = System.getenv("VERSION") ?: "dev"
+
+tasks {
+	withType(Test::class) {
+		useJUnitPlatform()
+	}
+	val shadowJar = withType(ShadowJar::class) {
+		archiveClassifier.set("") // remove '-all' suffix
+	}
+
+	// copy result jar into "build/dist" directory
+	register<Copy>("dist") {
+		dependsOn(shadowJar)
+		dependsOn(withType(Jar::class))
+
+		from(shadowJar)
+		into(layout.buildDirectory.dir("dist"))
+	}
+}
+## JADX Collaboration
+
+A plugin to enable users to collaborate on a JADX-GUI project.
+
+## Installation
+
+This plugin requires [JADX](https://github.com/skylot/jadx) 1.5.0 or greater.
+
+In JADX-GUI:
+
+- Navigate to `File > Preferences > Plugins`.
+- Click `Install plugin`.
+- Enter `github:interruptlabs:jadx-collaboration` as the `Location id`.
+- Click `Install` and `Save`.
+- If there is a project open, use `File > Reload files`.
+
+## Setup
+
+Start by creating a remote git repository that you and your collaborators will have access to. *If you already have a remote repository for JADX collaboration, this step can be skipped.*
+
+Clone the remote repository to create a local version. If the repository has no commits, create one and push it (`git commit --allow-empty -m 'Initial commit' && git push`). *If you already have a local repository for JADX collaboration, this step can be skipped.*
+
+Download a pair of `pull` and `push` scripts from [here](/scripts) (`.ps1` for Windows and `.sh` for Mac or Linux). If you are using Windows, you may need to run `Set-ExecutionPolicy Bypass` in an administrative terminal. If you are using Mac or Linux, ensure the scripts are executable (`chmod +x pull.sh push.sh`). *If you already have pre-pull and post-push scripts downloaded, this step can be skipped.*
+
+Now, in JADX-GUI:
+
+- Open the file you want to collaborate on.
+- Save the JADX project (the location doesn't matter).
+- Navigate to `File > Preferences > Plugins > JADX Collaboration`.
+- In `Path to the repository file` enter the absolute path to a file in the root of your local repository (it does not have to exist). This file will be used to share changes between collaborators.
+- In `Path to the pre-pull script` enter the absolute path to the `pull` script you downloaded earlier.
+- In `Path to the post-push script` enter the absolute path to the `push` script you downloaded earlier.
+- Click `Save` and use `File > Reload files` to apply the changes.
+
+It is important that all collaborators:
+
+- Work on the exact same Java file (distribution of Java files is not handled by the plugin).
+- Set `Path to the repository file` to the same file (but in their own local repository).
+
+## Usage
+
+To pull changes from the remote repository, use `Plugins > Pull` or `CTRL + \`.
+
+To push changes to the remote repository (will also pull), use `Plugins > Push` or `CTRL + SHIFT + \`.
+
+## Advanced Setup
+
+If you want to use a distribution mechanism other than git, then you will have to write your own pre-pull and post-push scripts. This guidance, along with the git scripts should hopefully enable you to do so.
+
+### Purposes
+
+The purpose of the pre-pull script is to copy the repository file from a remote location to a local location.
+
+The purpose of the post-push script is to copy the repository file from a local location to the remote location.
+
+The main challenge is dealing with conflicts, which will be covered later.
+
+### Arguments
+
+Both scripts will be given a single argument, the path to the repository file (in the local location).
+
+### Exit Codes
+
+The exit codes of your scripts are important:
+
+- Zero represents success.
+- One represents temporary failure.
+- Any other number represents permanent failure.
+
+This is the flow of the pull operation:
+
+```mermaid
+flowchart TD
+	a([Start])
+	b[Run pre-pull script]
+	a --> b
+	b -- Temporary failure --> b
+	c[Do pull processing]
+	b -- Success --> c
+	d([End])
+	b -- Permanent failure --> d
+	c --> d
+```
+
+This is the flow of a push operation:
+
+```mermaid
+flowchart TD
+	a([Start])
+	b[Run pre-pull script]
+	a --> b
+	b -- Temporary failure --> b
+	c[Do pull processing]
+	b -- Success --> c
+	d[Do push processing]
+	c --> d
+	e[Run post-push script]
+	d --> e
+	e -- Temporary failure --> b
+	f([End])
+	b -- Permanent failure --> f
+	e -- Success --> f
+	e -- Permanent failure --> f
+```
+
+### Conflict
+
+A conflict occurs when the destination repository file is newer than the source repository file:
+
+- For the pre-pull script, this would mean that the repository file in the local location is newer than the repository file in the remote location. This should never occur, so the script should return a permanent failure error.
+- For the post-push script, this would mean that the repository file in the remote location is newer than the repository file in the local location. This could occur under normal circumstances so the script should:
+  - Restore the repository file in the local location to the state it was at the start of the operation.
+  - Return a temporary failure error.
+
+### General Notes
+
+- Along with the repository file, this plugin also uses the repository file with a `.local` suffix. This file should be ignored by your scripts and not copied to the remote location.
+
+# Building
+
+Building requires a full `jadx.jar` in the root of the project.
+
+Use `./gradlew dist` or `./gradlew.bat dist` to build.
+package uk.oshawk.jadx.collaboration
+
+import jadx.api.JadxArgs
+import jadx.api.JadxDecompiler
+import jadx.api.data.IJavaNodeRef
+import jadx.api.data.impl.JadxCodeData
+import jadx.api.plugins.JadxPluginContext
+import jadx.api.plugins.events.IJadxEvents
+import jadx.api.plugins.gui.JadxGuiContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.mockito.kotlin.*
+import java.nio.file.Path
+import kotlin.io.path.*
+
+class PluginMockery(conflictResolver: (context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem) -> Boolean?) {
+    val jadxCodeData = JadxCodeData()
+    val jadxArgs = mock<JadxArgs> {
+        on { codeData } doReturn jadxCodeData
+    }
+
+    val jadxDecompiler = mock<JadxDecompiler> {
+        on { classes } doReturn listOf()
+    }
+
+    val iJadxEvents = mock<IJadxEvents> {
+        doNothing().on { send(any()) }  // Don't like that this has a different syntax.
+    }
+
+    var pull: Runnable? = null
+    var push: Runnable? = null
+    val jadxGuiContext = mock<JadxGuiContext> {
+        on { addMenuAction(any(), any()) } doAnswer {
+            val name = it.getArgument<String>(0)
+            val action = it.getArgument<Runnable>(1)
+            when (name) {
+                "Pull" -> {
+                    pull = action
+                }
+
+                "Push" -> {
+                    push = action
+                }
+            }
+        }
+        on { uiRun(any()) } doAnswer { it.getArgument<Runnable>(0).run() }
+    }
+
+    var options: Options? = null
+    val jadxPluginContext = mock<JadxPluginContext> {
+        on { args } doReturn jadxArgs
+        on { decompiler } doReturn jadxDecompiler
+        on { events() } doReturn iJadxEvents
+        on { guiContext } doReturn jadxGuiContext
+        on { registerOptions(any()) } doAnswer { options = it.getArgument<Options>(0) }
+    }
+
+    val plugin = Plugin(conflictResolver)
+
+    init {
+        plugin.init(jadxPluginContext)
+    }
+
+    var renames: List<ProjectRename>
+        get() = jadxArgs.codeData.renames
+            .map { ProjectRename(it) }
+            .sortedBy { it.identifier }  // For comparison.
+        set(value) {
+            (jadxArgs.codeData as JadxCodeData).renames = value.map { it.convert() }
+        }
+}
+
+class RepositoryMockery(
+    conflictResolver: (context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem) -> Boolean? = { _, _, _ ->
+        fail(
+            "Conflict!"
+        )
+    }
+) {
+    val leftDirectory = createTempDirectory("left")
+    val leftRemote = Path(leftDirectory.toString(), "repository")
+    val leftLocal = Path(leftDirectory.toString(), "repository.local")
+
+    val rightDirectory = createTempDirectory("right")
+    val rightRemote = Path(rightDirectory.toString(), "repository")
+    val rightLocal = Path(rightDirectory.toString(), "repository.local")
+
+    val remoteDirectory = createTempDirectory("remote")
+    val remote = Path(remoteDirectory.toString(), "repository")
+
+    val leftPlugin = PluginMockery(conflictResolver)
+    val rightPlugin = PluginMockery(conflictResolver)
+
+    init {
+        // On some platforms, directories seem to be reused.
+        leftRemote.deleteIfExists()
+        leftLocal.deleteIfExists()
+        rightRemote.deleteIfExists()
+        rightLocal.deleteIfExists()
+        remote.deleteIfExists()
+    }
+
+    init {
+        leftPlugin.options!!.repository = leftRemote.toString()
+        rightPlugin.options!!.repository = rightRemote.toString()
+    }
+
+    private fun copy(from: Path, to: Path) {
+        Plugin.LOG.info { "copy: $from to $to" }
+
+        if (from.exists()) {
+            from.copyTo(to, true)
+        } else {
+            to.deleteIfExists()
+        }
+    }
+
+    fun leftToRemote() = copy(leftRemote, remote)
+    fun rightToRemote() = copy(rightRemote, remote)
+
+    fun remoteToLeft() = copy(remote, leftRemote)
+    fun remoteToRight() = copy(remote, rightRemote)
+
+    fun leftPull() {
+        remoteToLeft()
+        leftPlugin.plugin.pull()
+    }
+
+    fun rightPull() {
+        remoteToRight()
+        rightPlugin.plugin.pull()
+    }
+
+    fun leftPush() {
+        remoteToLeft()
+        leftPlugin.plugin.push()
+        leftToRemote()
+    }
+
+    fun rightPush() {
+        remoteToRight()
+        rightPlugin.plugin.push()
+        rightToRemote()
+    }
+}
+
+class PluginTest {
+    fun genRename(i: Int) = ProjectRename(Identifier(NodeRef(IJavaNodeRef.RefType.CLASS, "a$i", "b$i"), null), "c$i")
+
+    fun modRename(rename: ProjectRename) = ProjectRename(rename.identifier, "${rename.newName}m")
+
+    fun assertProjectRenamesEqual(left: Iterable<ProjectRename>, right: Iterable<ProjectRename>) {
+        val leftIterator = left.iterator()
+        val rightIterator = right.iterator()
+        while (leftIterator.hasNext() && rightIterator.hasNext()) {
+            val leftNext = leftIterator.next()
+            val rightNext = rightIterator.next()
+            assertEquals(0, leftNext.identifier.compareTo(rightNext.identifier), "Element mismatch in iterator.")
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$n=349; Get-Content src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt | Select-Object -Skip 349 -First 190 | ForEach-Object { $n++; '"'{0,4}: {1}' -f "'$n, $_ }; Get-Content src/main/kotlin/uk/oshawk/jadx/collaboration/ConflictResolvers.kt -TotalCount 48; Get-Content src/main/kotlin/uk/oshawk/jadx/collaboration/Options.kt' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "Get-ChildItem -Force | Select-Object Name,Length; git status --short; Get-Command java,javap -ErrorAction SilentlyContinue | Select-Object Name,Source; rg --files C:/Users/yalil/.gradle -g '*jadx*' -g '*sources.jar'" in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\ardevd_jadx-collaboration
+ succeeded in 515ms:
+ 350:     private fun localRepositoryToProjectInternal(
+ 351:         oldProjectItems: List<ProjectItem>,
+ 352:         newProjectItems: List<ProjectItem>
+ 353:     ): Set<String> {
+ 354:         val classNamesDelta = mutableSetOf<String>()
+ 355:         var oldProjectItemsIndex = 0
+ 356:         var newProjectItemsIndex = 0
+ 357:         while (oldProjectItemsIndex != oldProjectItems.size || newProjectItemsIndex != newProjectItems.size) {
+ 358:             val oldProjectItem = oldProjectItems.getOrNull(oldProjectItemsIndex)
+ 359:             val newProjectItem = newProjectItems.getOrNull(newProjectItemsIndex)
+ 360: 
+ 361:             when {
+ 362:                 (oldProjectItem == null || (newProjectItem != null && oldProjectItem.identifier > newProjectItem.identifier)) -> {
+ 363:                     classNamesDelta.add(newProjectItem!!.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 364:                     newProjectItemsIndex++
+ 365:                 }
+ 366: 
+ 367:                 (newProjectItem == null || (oldProjectItem != null && oldProjectItem.identifier < newProjectItem.identifier)) -> {
+ 368:                     classNamesDelta.add(oldProjectItem.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 369:                     oldProjectItemsIndex++
+ 370:                 }
+ 371: 
+ 372:                 else -> {
+ 373:                     if (!oldProjectItem.matches(newProjectItem)) {
+ 374:                         classNamesDelta.add(oldProjectItem.identifier.nodeRef.declaringClass.substringBefore("$"))
+ 375:                     }
+ 376: 
+ 377:                     oldProjectItemsIndex++
+ 378:                     newProjectItemsIndex++
+ 379:                 }
+ 380:             }
+ 381:         }
+ 382: 
+ 383:         return classNamesDelta
+ 384:     }
+ 385: 
+ 386:     private fun shouldUpdate(query: String, delta: String): Boolean {
+ 387:         return query == delta
+ 388:                 || query.startsWith("$delta.")  // Delta is a parent package of query.
+ 389:                 || query.startsWith("$delta$")  // Delta is a parent class of query.
+ 390:     }
+ 391: 
+ 392:     private fun localRepositoryToProject(localRepository: LocalRepository) {
+ 393:         val oldProjectRenames = getProjectRenames()
+ 394:         LOG.info { "localRepositoryToProject: ${localRepository.renames.size} local repository renames" }
+ 395:         LOG.info { "localRepositoryToProject: ${oldProjectRenames.size} old project renames" }
+ 396: 
+ 397:         val newProjectRenames = localRepository.renames.mapNotNull { it.convert() }
+ 398:         setProjectRenames(newProjectRenames)
+ 399:         LOG.info { "localRepositoryToProject: ${newProjectRenames.size} new project renames" }
+ 400: 
+ 401:         val oldProjectComments = getProjectComments()
+ 402:         LOG.info { "localRepositoryToProject: ${localRepository.comments.size} local repository comments" }
+ 403:         LOG.info { "localRepositoryToProject: ${oldProjectComments.size} old project comments" }
+ 404: 
+ 405:         val newProjectComments = localRepository.comments.mapNotNull { it.convert() }
+ 406:         setProjectComments(newProjectComments)
+ 407:         LOG.info { "localRepositoryToProject: ${newProjectComments.size} new project comments" }
+ 408: 
+ 409:         val classNamesDelta = mutableSetOf<String>()
+ 410:         classNamesDelta.addAll(localRepositoryToProjectInternal(oldProjectRenames, newProjectRenames))
+ 411:         classNamesDelta.addAll(localRepositoryToProjectInternal(oldProjectComments, newProjectComments))
+ 412: 
+ 413:         LOG.info { "localRepositoryToProject: ${classNamesDelta.size} classes changed" }
+ 414: 
+ 415:         val classesToUpdate = mutableListOf<JavaClass>()
+ 416:         for (clazz in context!!.decompiler.classes) {
+ 417:             if (classNamesDelta.any { classNameDelta -> shouldUpdate(clazz.rawName, classNameDelta) } || clazz.dependencies.any { subClass ->
+ 418:                     classNamesDelta.any { classNameDelta -> shouldUpdate(subClass.rawName, classNameDelta) } }) {
+ 419:                 classesToUpdate.add(clazz)
+ 420:                 clazz.unload()
+ 421:             }
+ 422:         }
+ 423: 
+ 424:         LOG.info { "localRepositoryToProject: ${classesToUpdate.size} classes to update" }
+ 425: 
+ 426:         // A crafted rename node, with just enough implemented to get the classes we want to change to the rename service.
+ 427:         val renameNode = object : JRenameNode {
+ 428:             override fun getJavaNode(): JavaNode {
+ 429:                 throw NotImplementedError()
+ 430:             }
+ 431: 
+ 432:             override fun getTitle(): String {
+ 433:                 throw NotImplementedError()
+ 434:             }
+ 435: 
+ 436:             override fun getName(): String {
+ 437:                 throw NotImplementedError()
+ 438:             }
+ 439: 
+ 440:             override fun getIcon(): Icon {
+ 441:                 throw NotImplementedError()
+ 442:             }
+ 443: 
+ 444:             override fun canRename(): Boolean {
+ 445:                 throw NotImplementedError()
+ 446:             }
+ 447: 
+ 448:             // A rename that should be impossible under normal circumstances, so it does not break the list of renames.
+ 449:             override fun buildCodeRename(newName: String, renames: MutableSet<ICodeRename>) =
+ 450:                 ProjectRename(Identifier(NodeRef(IJavaNodeRef.RefType.PKG, "#", "#"), null), "").convert()
+ 451: 
+ 452:             override fun isValidName(newName: String): Boolean {
+ 453:                 throw NotImplementedError()
+ 454:             }
+ 455: 
+ 456:             override fun removeAlias() {}
+ 457: 
+ 458:             override fun addUpdateNodes(toUpdate: MutableList<JavaNode>) {
+ 459:                 toUpdate.addAll(classesToUpdate)
+ 460:             }
+ 461: 
+ 462:             override fun reload(mainWindow: MainWindow) {
+ 463:                 mainWindow.rebuildPackagesTree()
+ 464:                 mainWindow.reloadTree()
+ 465:             }
+ 466:         }
+ 467: 
+ 468:         val event = NodeRenamedByUser(null, "", "")
+ 469:         event.renameNode = renameNode
+ 470:         event.isResetName = true  // This will cause the rename not to be added to the list of renames.
+ 471: 
+ 472:         context!!.events().send(event)
+ 473:     }
+ 474: 
+ 475:     private fun localRepositoryToRemoteRepository(
+ 476:         localRepository: LocalRepository,
+ 477:         remoteRepository: RemoteRepository
+ 478:     ) {
+ 479:         // Overwrite the remote repository with the remote repository (remote should have been merged into local beforehand).
+ 480: 
+ 481:         LOG.info { "localRepositoryToRemoteRepository: ${localRepository.renames.size} local repository renames" }
+ 482:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.renames.size} old remote repository renames" }
+ 483: 
+ 484:         remoteRepository.renames = localRepository.renames
+ 485: 
+ 486:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.renames.size} new remote repository renames" }
+ 487: 
+ 488:         LOG.info { "localRepositoryToRemoteRepository: ${localRepository.comments.size} local repository comments" }
+ 489:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.comments.size} old remote repository comments" }
+ 490: 
+ 491:         remoteRepository.comments = localRepository.comments
+ 492: 
+ 493:         LOG.info { "localRepositoryToRemoteRepository: ${remoteRepository.comments.size} new remote repository comments" }
+ 494:     }
+ 495: 
+ 496:     private fun runScript(script: String): Int {
+ 497:         if (script.isEmpty()) return 0
+ 498: 
+ 499:         val command = mutableListOf<String>()
+ 500: 
+ 501:         if (System.getProperty("os.name").lowercase(Locale.getDefault()).contains("win")) {
+ 502:             command.add(0, "powershell.exe")
+ 503:             command.add(1, "-File")
+ 504:         }
+ 505: 
+ 506:         command.add(script)
+ 507:         command.add(options.repository)
+ 508: 
+ 509:         val process = ProcessBuilder(command).start()
+ 510:         process.waitFor()
+ 511:         return process.exitValue()
+ 512:     }
+ 513: 
+ 514:     private fun runPrePullScript() = runScript(this.options.prePull)
+ 515:     private fun runPostPushScript() = runScript(this.options.postPush)
+ 516: 
+ 517:     private fun runPrePullScriptRepeat(): Unit? {
+ 518:         for (i in 1..5) {
+ 519:             when (val exitCode = runPrePullScript()) {
+ 520:                 0 -> break
+ 521:                 1 -> {
+ 522:                     if (i == 5) {
+ 523:                         LOG.error { "Pre-pull script failed temporarily on try $i. Aborting." }
+ 524:                         return null
+ 525:                     } else {
+ 526:                         LOG.warn { "Pre-pull script failed temporarily on try $i. Retrying." }
+ 527:                     }
+ 528:                 }
+ 529: 
+ 530:                 else -> {
+ 531:                     LOG.error { "Pre-pull script failed permanently with exit code $exitCode on try number $i. Aborting," }
+ 532:                     return null
+ 533:                 }
+ 534:             }
+ 535:         }
+ 536: 
+ 537:         return Unit
+ 538:     }
+ 539: 
+package uk.oshawk.jadx.collaboration
+
+import io.github.oshai.kotlinlogging.KotlinLogging
+import jadx.api.plugins.JadxPluginContext
+import java.awt.event.ActionListener
+import java.awt.GridLayout
+import java.lang.reflect.InvocationTargetException
+import javax.swing.*
+import javax.swing.text.SimpleAttributeSet
+import javax.swing.text.StyleConstants
+import kotlin.math.max
+import kotlin.math.min
+
+private val LOG = KotlinLogging.logger {}
+
+const val WRAP = 20
+
+fun getMainWindow(context: JadxPluginContext): JFrame {
+    // TODO: This needs to be replaced. It is a travesty.
+
+    val commonContextField =
+        Class.forName("jadx.gui.plugins.context.GuiPluginContext").getDeclaredField("commonContext")
+    commonContextField.isAccessible = true
+    val commonContext = commonContextField.get(context.guiContext)
+
+    val mainWindowField =
+        Class.forName("jadx.gui.plugins.context.CommonGuiPluginsContext").getDeclaredField("mainWindow")
+    mainWindowField.isAccessible = true
+    val mainWindow = mainWindowField.get(commonContext) as JFrame
+
+    return mainWindow
+}
+
+fun useLocalConflictResolver(context: JadxPluginContext, remote: RepositoryItem, local: RepositoryItem): Boolean {
+    return false
+}
+
+class ConflictModal(parent: JFrame, remote: RepositoryItem, local: RepositoryItem) :
+    JDialog(parent, "Conflict!", true) {
+    var result: Boolean? = null
+
+    init {
+        defaultCloseOperation = DISPOSE_ON_CLOSE
+
+        contentPane = Box.createVerticalBox()
+
+        val boldFont = SimpleAttributeSet()
+        StyleConstants.setFontFamily(boldFont, "Monospaced")
+package uk.oshawk.jadx.collaboration
+
+import jadx.api.plugins.options.OptionFlag
+import jadx.api.plugins.options.impl.BasePluginOptionsBuilder
+
+class Options : BasePluginOptionsBuilder() {
+    var repository = ""
+    var prePull = ""
+    var postPush = ""
+
+    override fun registerOptions() {
+        strOption("${Plugin.ID}.repository")
+            .description("Path to the repository file.")
+            .defaultValue("")
+            .setter { v -> repository = v }
+            .flags(OptionFlag.PER_PROJECT, OptionFlag.NOT_CHANGING_CODE)
+        strOption("${Plugin.ID}.pre-pull")
+            .description("Path to the pre-pull script.")
+            .defaultValue("")
+            .setter { v -> prePull = v }
+            .flags(OptionFlag.PER_PROJECT, OptionFlag.NOT_CHANGING_CODE)
+        strOption("${Plugin.ID}.post-push")
+            .description("Path to the post-push script.")
+            .defaultValue("")
+            .setter { v -> postPush = v }
+            .flags(OptionFlag.PER_PROJECT, OptionFlag.NOT_CHANGING_CODE)
+    }
+}
+
+ exited 1 in 1790ms:
+
+warning: unable to access 'C:\Users\yalil/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\yalil/.config/git/ignore': Permission denied
+rg: C:/Users/yalil/.gradle: IO error for operation on C:/Users/yalil/.gradle: The system cannot find the file specified. (os error 2)
+Name                Length
+----                ------
+.git                
+.github             
+gradle              
+scripts             
+src                 
+.gitignore          281
+build.gradle.kts    1789
+gradle.properties   80
+gradlew             8941
+gradlew.bat         2868
+LICENSE             1084
+README.md           4988
+settings.gradle.kts 41
+
+
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 9:05 PM.
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 9:05 PM.
+tokens used
+18,898

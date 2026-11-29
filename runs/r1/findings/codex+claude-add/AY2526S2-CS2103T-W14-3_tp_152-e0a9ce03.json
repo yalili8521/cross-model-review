@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/AY2526S2-CS2103T-W14-3/tp",
+    "pr_number": 152,
+    "base": "a27b3e40d94f92f229b9301a8a9d5207d9a5b0bb",
+    "head": "e0a9ce03c8c1cc839eaf409e2677b9abf2017b1f"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "docs/UserGuide.md",
+      "start_line": 360,
+      "end_line": 360,
+      "message": "This PR makes `note` undoable: NoteCommand.isStateMutating() now returns true and LogicManager saves/commits state for it, and model.setNote persists the note. This UG line still claims '`note` is not undoable yet because it currently validates input and shows a confirmation message without persisting data', which is now false and contradicts the new behavior. The undo/redo sections' lists of undoable commands should also be updated to include `note`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docs/UserGuide.md",
+      "start_line": 335,
+      "end_line": 335,
+      "message": "The `note` description still says notes 'will be persisted in future milestones. Currently, it validates syntax via CLI and confirms receipt.' This PR actually persists the note (model.setNote -> addressBook.setNote, serialized by JsonSerializableAddressBook). The doc is now stale/misleading about the feature being deferred."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docs/UserGuide.md",
+      "start_line": 342,
+      "end_line": 349,
+      "message": "The UG documents a `note d-/DATE` delete command (and the command-summary 'Delete Note' row), but no such command is implemented: NoteCommandParser requires both n/ and d/ prefixes, so `note d-/2026-03-24` is rejected with an invalid-format ParseException. This PR even removed the delete format from NoteCommand.MESSAGE_USAGE, confirming delete is unsupported, yet the UG still presents it as a working feature. AddressBook.removeNote exists but is unreachable from any command."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 189829
+  }
+}

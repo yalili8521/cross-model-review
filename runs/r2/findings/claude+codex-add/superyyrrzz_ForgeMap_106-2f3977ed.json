@@ -1,0 +1,112 @@
+{
+  "pr": {
+    "repo": "https://github.com/superyyrrzz/ForgeMap",
+    "pr_number": 106,
+    "base": "2ce83d91f981fc579ec53baf9bce4957fdc240fc",
+    "head": "2f3977edabcb8fdf5f947704e727d798a46fe96f"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": ".github/workflows/docs.yml",
+      "start_line": 25,
+      "end_line": 27,
+      "message": "Concurrency now sets cancel-in-progress: true for the group that also contains the GitHub Pages deploy job. Two quick pushes to main will cancel a run whose `deploy-pages` step is mid-flight; GitHub's Pages guidance is explicitly to NOT cancel in-progress production deployments (queue them instead), since a cancelled deployment can leave Pages in a failed/stuck deployment state or leave the site un-updated. Cancellation should be limited to PR builds (e.g. `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`) or the deploy job should get its own non-cancelling `pages` concurrency group."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 159,
+      "end_line": 170,
+      "message": "The header is forced to the fixed dark `--forge-anvil` background in both themes, but the search box is styled with theme-dependent variables that invert in dark mode: `--forge-steel-light` becomes #c0bbb4 (light grey background) and `--forge-ash` becomes #1a1f28 (dark text), with placeholder `--forge-smoke` #6b7280. In dark mode the search input therefore renders as a bright light-grey box inside the dark navbar, with a low-contrast placeholder, the opposite of the intended look. Elements on always-dark surfaces need fixed colours (or non-inverting variables), not the theme-swapped palette."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 232,
+      "end_line": 239,
+      "message": "In light mode code blocks are forced to a dark background (#1e2530 !important) and only the base `pre code` text colour is overridden. DocFX's modern template still loads the light highlight.js theme when data-bs-theme=light, so syntax-token spans (.hljs-keyword, .hljs-string, .hljs-title, comments etc.) keep their dark-on-light colours (dark navy/red/purple/grey) and are rendered on a dark background, making highlighted C#/bash code poorly legible. The hljs token colours need overriding for light mode too (or use the dark hljs palette inside pre)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 124,
+      "end_line": 145,
+      "message": "Navbar links, header buttons/toggles (and footer text) use `--forge-smoke` on the always-dark #141a22 header. In dark mode `--forge-smoke` is redefined to #6b7280, giving roughly 3.6:1 contrast against #141a22, below WCAG AA 4.5:1 for the 0.875rem nav text; the header gets dimmer in dark mode even though its background does not change. Same root cause as the search box: theme-inverting variables used on a surface that does not invert (footer border `--forge-graphite` is affected too)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 15,
+      "end_line": 35,
+      "message": "Light-theme link and inline-code colour is `--forge-ember` #e8760a on the #faf9f7 body background (and on #f4f1ed for inline code), about 2.9:1 contrast, which fails WCAG AA (4.5:1) for body-size text. Combined with `a { text-decoration: none }` below, links in article text are distinguished only by a low-contrast colour. The same colour is used for landing h3 headings, active TOC entries and bold table cells."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 9,
+      "end_line": 9,
+      "message": "Fonts are pulled in with a CSS `@import` from fonts.googleapis.com inside main.css. An @import in a stylesheet is render-blocking and discovered late (serial chain: docfx css -> main.css -> Google CSS -> font files), delaying first paint; it adds a hard third-party runtime dependency (docs fall back/flash when offline or where Google is blocked) and leaks visitor IPs to Google (GDPR concern) with no preconnect or self-hosting. Three families with many weights/italics are loaded. Prefer self-hosting the fonts in the template or a <link rel=preconnect/preload> in the head partial."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 222,
+      "end_line": 255,
+      "message": "`pre` is made `position: relative; overflow: auto` and the accent bar is an absolutely positioned `pre::before` with left:0/right:0. An absolutely positioned child of a scroll container scrolls with its content and is only as wide as the visible padding box, so on any code block that scrolls horizontally (or vertically) the ember bar slides out of view / is cut off part-way across the content. Also, forcing `overflow: auto` and `position: relative` on every `pre` can interfere with the modern template's own code-block wrapper and copy-button positioning. The decoration should be on a non-scrolling wrapper or done with border-top / background."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 279,
+      "end_line": 312,
+      "message": "Table styling uses bare element selectors (`table`, `thead th`, `tbody td`, `tbody tr:hover`, `td strong`) with !important, so it applies to every table on the site including generated API reference tables and any layout tables, not just article content. `overflow: hidden` + `width: 100%` on the table clips wide content (long type names/signatures, benchmark tables) instead of letting DocFX's responsive wrapper scroll it, especially on mobile; and `td strong` recolours all bold text in any cell to low-contrast orange, although the comment says it is meant only for benchmark winners."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 365,
+      "end_line": 376,
+      "message": "Global `a { color; text-decoration: none }` and `a:hover { text-decoration: underline }` rules apply to every anchor on the site, not just article links: navbar brand, nav links, TOC entries, breadcrumb, 'in this article' links, buttons rendered as <a>, heading anchor links and footer all get an underline on hover and have their colour overridden unless another rule happens to win. Removing underlines from in-content links also leaves colour as the only link indicator (WCAG 1.4.1). These rules should be scoped to `article a`."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 184,
+      "end_line": 193,
+      "message": "The landing h1 is rendered with `-webkit-text-fill-color: transparent` over a background-clip gradient, with no fallback. In forced-colors / Windows High Contrast mode (backgrounds are removed) and when printing with background graphics disabled, the gradient disappears but the text fill stays transparent, making the page title invisible. Needs a `@media (forced-colors: active)` / `@media print` reset or an `@supports (background-clip: text)` guard with a solid colour fallback."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 422,
+      "end_line": 431,
+      "message": "The 'smooth theme transitions' rule sets `transition` on pre, code, table, footer and `.toc .nav-link` after the earlier component rules, so it overrides `.toc .nav-link { transition: all 0.15s }` (hover timing silently changes to 0.2s) and makes every `code` element (including each inline code span and every highlighted block) animate colour on theme switch. Additionally the prefers-reduced-motion block below does not cover everything that was given a transition: the global `a { transition: color 0.15s }` is not reset, so reduced-motion users still get animated link/TOC colour changes; the override list is incomplete and fragile compared to a blanket `*, ::before, ::after { transition: none !important }` reset."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 115,
+      "end_line": 120,
+      "message": "Hard-coded light-theme ember RGB values (`rgba(232, 118, 10, \u2026)`) are used for the logo glow, the search focus ring (line 174) and `::selection` (line 413) instead of `rgba(var(--bs-primary-rgb), \u2026)`. In dark mode the palette switches to 240,144,48 but these stay at the light value, so the theme is inconsistent and future palette changes must be made in several places."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 237,
+      "end_line": 239,
+      "message": "In light mode, this makes uncolored code text nearly invisible: DocFX 2.78.5 applies a #f5f5f5 background to the inner code.hljs element, which covers the dark pre background. The new #e0ddd8 foreground therefore renders identifiers and punctuation pale-on-pale, including in the landing-page examples. Keep the light foreground/background pair or apply a complete dark highlighting theme to the inner code element. See [DocFX's pinned highlighting stylesheet](https://github.com/dotnet/docfx/blob/v2.78.5/templates/modern/src/highlight.scss)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 325,
+      "end_line": 343,
+      "message": "The active TOC selector cannot match DocFX 2.78.5's markup. Its renderer puts active on the parent li and removes nav-link from that item's anchor. Consequently, only inactive entries receive the new padding and border; the current entry loses that indentation and never receives the intended active border or font weight. Apply shared spacing to .toc li > a and selected styling to .toc li.active > a. See [the pinned TOC renderer](https://github.com/dotnet/docfx/blob/v2.78.5/templates/modern/src/toc.ts)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 129350
+  }
+}

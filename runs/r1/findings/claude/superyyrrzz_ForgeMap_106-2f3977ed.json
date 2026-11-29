@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/superyyrrzz/ForgeMap",
+    "pr_number": 106,
+    "base": "2ce83d91f981fc579ec53baf9bce4957fdc240fc",
+    "head": "2f3977edabcb8fdf5f947704e727d798a46fe96f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": ".github/workflows/docs.yml",
+      "start_line": 27,
+      "end_line": 27,
+      "message": "Changing the Pages workflow to cancel-in-progress: true can abort an in-progress production deployment. The concurrency block governs the whole workflow (build + the deploy job that uploads to the github-pages environment). If a second push to main lands while an earlier run is mid-deploy (actions/deploy-pages), the earlier run \u2014 including its deploy step \u2014 is cancelled, which can leave the GitHub Pages environment in a partially-updated or stale state. GitHub's own Pages starter workflow deliberately uses cancel-in-progress: false precisely so production deployments are allowed to complete; this reverses that guidance for what is an unrelated theming PR."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 29,
+      "end_line": 29,
+      "message": "The theme loads three font families via a render-blocking @import from fonts.googleapis.com. This makes the docs site's typography depend on an external CDN at runtime (it degrades/breaks if the CDN is unreachable or blocked), and it transmits every visitor's IP address to Google on each page load \u2014 hotlinking Google Fonts this way has been ruled a GDPR violation in the EU. Fonts should be self-hosted and bundled with the template rather than fetched from a third party."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 107166
+  }
+}

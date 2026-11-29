@@ -1,0 +1,52 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 266,
+      "end_line": 268,
+      "message": "Validate flag types before normalizing them: When a `.techdebtrc.json` custom pattern contains non-string flags such as `\"flags\": 123`, `validate_config` now throws instead of returning a validation report. Its `isCustomPatternShape()` guard checks required fields but not `flags`, so this `.replace()` executes outside the try/catch. The base version returned a validation error for this input; the current version produces an internal MCP error and aborts validation of the remaining configuration. Reject non-string flags before normalization and return the error through the existing validation result."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 262,
+      "end_line": 273,
+      "message": "The PR does not actually guard against ReDoS, despite the title and the CHANGELOG entry (\"preventing ReDoS attacks\"). Catastrophic backtracking depends on pattern structure, not length: a 7-character rule such as `(a+)+$` passes the 1,000-char cap and the flag allowlist, and `execute_custom_rules` then runs it synchronously via `regex.exec(line)` on the event loop. The 500,000 char/byte cap is on the whole input, not per line, so a single line of ~30-40 `a`s followed by `!` already hangs the server (exponential), and a 500 KB single-line/minified file makes even quadratic patterns like `(.*a){20}` take effectively forever. There is also no cap on the number of rules. To really mitigate, use a linear-time engine (re2), run matching in a worker with a timeout, reject nested quantifiers (safe-regex style), and/or cap line length; otherwise soften the docs/CHANGELOG claim."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/server/handlers.ts",
+      "start_line": 441,
+      "end_line": 454,
+      "message": "The file size guard relies solely on `stats.size` and never checks `stats.isFile()`. Non-regular paths (e.g. `/dev/zero`, `/dev/urandom`, a FIFO, `/proc/*` files) report size 0, pass the `> MAX_FILE_SIZE_BYTES` check, and `readFile(path)` then reads unbounded data or blocks forever, which is exactly the memory/DoS the cap is meant to stop. Directories also pass and fail later with a raw EISDIR error. Reject when `!stats.isFile()`, and ideally bound the read itself (read at most MAX_FILE_SIZE_BYTES+1 bytes), which also closes the stat-then-read race where the file grows between the two calls."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/server/handlers.ts",
+      "start_line": 488,
+      "end_line": 498,
+      "message": "`validate_custom_pattern` cannot preview the new flag validation: the handler builds the CustomPattern without `flags` (and the tool schema has no `flags` property), so a pattern that this tool reports as \"valid and can be used as a custom rule\" can now be rejected by `add_custom_rule` with \"Invalid regex flags\", or fail to compile only with the supplied flags (e.g. `\\\\p{L}` or `\\\\-` behave differently under `u`). Since this PR makes flags a first-class rejection reason, add `flags` to the validate tool's schema/parser and pass it through, with a test."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/__tests__/customRulesEngine.test.ts",
+      "start_line": 261,
+      "end_line": 309,
+      "message": "Missing tests for the flag normalization the README now documents: no case covers duplicate flags (`'gg'`, which `validatePattern` accepts and execution de-duplicates), flags that strip to empty (`'X'` \u2192 defaults to `g`), or an explicit empty string. The only execution-time test (`'gX'`) would pass even if the dedup/default-to-`g` logic were deleted, so the two duplicated normalization blocks (lines 148-152 and 266-270 of customRulesEngine.ts) can drift apart undetected; extracting one shared helper and testing it would be safer."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 43552,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

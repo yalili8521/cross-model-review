@@ -1,0 +1,4732 @@
+exit 1
+
+--- stdout/last message ---
+
+
+--- stderr ---
+OpenAI Codex v0.172.0
+--------
+workdir: C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+model: gpt-6-astra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a22129-0bbf-7a81-968c-5f3d0f91f2b1
+--------
+user
+You are the SECOND reviewer of pull request #2 of simnaut/emdash: "feat: pluggable auth providers — add AT Protocol, refactor GitHub/Google".
+The repository is checked out at the head commit 41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41. The change is `git diff 5beb0ddc334deb862ba90cedbf03f052b58e4974...41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41`
+(also saved at C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\pr\simnaut_emdash_2-41d75006\diff.patch). Do not modify files.
+
+A first reviewer (a different AI model) already produced these findings (JSON, with an index):
+[
+ {
+  "index": 0,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 125,
+  "end_line": 168,
+  "message": "First-user/admin gate is still a TOCTOU race despite the comment claiming otherwise. `setup_complete` is read (line 130), then the user is created with Role.ADMIN, and only afterwards `finalizeSetup()` sets the flag; nothing is atomic (no transaction / compare-and-set). Two concurrent callbacks (or an atproto callback racing a GitHub/Google/passkey setup) both see setup incomplete and both create Admin accounts. `finalizeSetup` being idempotent only protects the option write, not the privilege grant. Also, until setup is finished any DID that completes OAuth via the public /auth/atproto/login route (not just the setup route) is made admin."
+ },
+ {
+  "index": 1,
+  "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+  "start_line": 137,
+  "end_line": 194,
+  "message": "New `canSelfSignup` branch grants Role.ADMIN to any GitHub/Google account whenever `emdash:setup_complete` is not set, bypassing the allowed_domains check. The built-in /auth/oauth/* routes are injected whenever env credentials exist, independent of whether `github()`/`google()` is listed in `authProviders`, so this is reachable even when the provider is not configured as a login option. The flag is read twice (once in canSelfSignup, once at line 186) with no atomicity, so concurrent callbacks each create an admin (the comment claiming the TOCTOU is avoided is wrong). `isFirstUser` is also derived only from the flag, so `finalizeSetup` runs and logs 'created admin user' even when the callback merely linked/returned an existing non-admin user."
+ },
+ {
+  "index": 2,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 42,
+  "end_line": 42,
+  "message": "`baseUrl = url.origin` (same in routes/login.ts:28, routes/setup-admin.ts and routes/client-metadata.ts:13) ignores the configured public origin, while this same PR threads `getPublicOrigin(url, emdash.config)` through every other auth route. Behind a TLS-terminating reverse proxy / with `siteUrl` set, the request origin is the internal one, so `client_id` and `redirect_uri` are wrong (http://internal-host...), the PDS rejects the client or redirects to an unreachable host, and the callback's client is built with a different client_id than the one the PDS saw. It also makes the client metadata document (cached publicly for 1h) and client identity depend on the untrusted Host header."
+ },
+ {
+  "index": 3,
+  "file": "packages/auth-atproto/src/oauth-client.ts",
+  "start_line": 163,
+  "end_line": 176,
+  "message": "Login requests scope `atproto transition:generic`, which grants broad read/write access to the user's whole atproto account (posts, follows, etc.), although the CMS only needs identity (`atproto`). Combined with the DB-backed session store, the DPoP key plus access/refresh tokens for every user who logs in are persisted in `_plugin_storage` indefinitely: the callback never revokes or deletes the atproto session after establishing the EmDash session. A DB leak or any code with plugin-storage access gets usable full-access tokens for users' Bluesky accounts. Request the minimal scope and drop/revoke the session after the callback. client-metadata.ts hardcodes the same scope."
+ },
+ {
+  "index": 4,
+  "file": "packages/auth-atproto/src/oauth-client.ts",
+  "start_line": 59,
+  "end_line": 102,
+  "message": "Module-level mutable singletons (`_client`, `_currentStorage`) are shared by all concurrent requests in an isolate. `_currentStorage` is overwritten on every call and read lazily by the store getters during async OAuth operations, so request A's in-flight `authorize()`/`callback()` can end up using request B's per-request DB binding (on Workers this can throw cross-request I/O errors or read with the wrong D1 session/consistency). The client is also cached for a single baseUrl and rebuilt whenever a different host is seen, so multi-host deployments thrash it. Storage should be passed per call rather than via a global."
+ },
+ {
+  "index": 5,
+  "file": "packages/auth-atproto/src/db-store.ts",
+  "start_line": 43,
+  "end_line": 53,
+  "message": "TTL handling is fragile and never garbage-collects. `set` copies a top-level `value.expiresAt` and `get` compares `expiresAt * 1000` to Date.now(), assuming the library stores seconds; if @atcute/oauth-node-client stores milliseconds (Date.now()-based) entries effectively never expire, and StoredSession has no top-level expiresAt so sessions get `null` (never expire). Expired rows are only deleted when the same key is read again, so abandoned login attempts (state rows) accumulate forever in `_plugin_storage`. There is no test covering expiry units or cleanup."
+ },
+ {
+  "index": 6,
+  "file": "packages/auth-atproto/src/routes/login.ts",
+  "start_line": 16,
+  "end_line": 43,
+  "message": "Unauthenticated, un-rate-limited endpoint that for every POST performs server-side fetches to attacker-chosen hosts (https://<handle>/.well-known/atproto-did, DoH, did:web documents, the PDS/authorization-server metadata and PAR endpoint) and writes a new state row to the database. This is an SSRF-style request amplifier and an unbounded storage-growth/DoS vector (state rows are never reaped). The `handle` schema is only `string().trim().min(1)` with no length/format validation before being cast to ActorIdentifier. The same applies to routes/setup-admin.ts while setup is incomplete."
+ },
+ {
+  "index": 7,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 133,
+  "end_line": 149,
+  "message": "Identity/email handling is unsound. Non-first users get a synthetic `<did>@atproto.invalid` address, so magic-link, recovery and notification emails silently go nowhere and the user list shows fake addresses. For the first user the address typed into the wizard (taken from unauthenticated `emdash:setup_state`, never verified by anyone) is stored with `emailVerified: true`, and because `findOrCreateOAuthUser` auto-links on a 'verified' email match, the DID is linked to any pre-existing user with that address. Conversely, there is no way to link an atproto identity to an existing passkey/GitHub user: once setup is complete an existing admin signing in with atproto either gets 'signup not allowed' (no allowlist) or a brand-new separate Subscriber account (allowlist), so adding `atproto()` to an existing site shows a login option that cannot work for existing users."
+ },
+ {
+  "index": 8,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 170,
+  "end_line": 181,
+  "message": "The user's name is overwritten with the atproto displayName/handle on every login, clobbering a name set in the setup wizard or edited by the user/admin in the CMS (and for an auto-linked existing account). The write also happens before the `user.disabled` check, so disabled accounts are still mutated on each attempt."
+ },
+ {
+  "index": 9,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 190,
+  "end_line": 213,
+  "message": "All failure paths redirect to /_emdash/admin/login, including when the flow was started from the setup wizard. SetupWizard added `?error=&message=` handling, but neither this callback nor the GitHub/Google callback ever redirects to /_emdash/admin/setup (only the OAuth initiation route looks at the referer). During setup the user is bounced from login back to the wizard at step 1 with the error dropped, and must redo the site step (re-running POST /setup and seeding). The `SetupStep` `onComplete` prop is never called (admin.tsx just `void`s it), and setup-admin.ts writes `step: \"atproto_admin\"`, which setup/status.ts does not recognise."
+ },
+ {
+  "index": 10,
+  "file": "packages/auth-atproto/src/oauth-client.ts",
+  "start_line": 205,
+  "end_line": 217,
+  "message": "The handle used for the `allowedHandles` check comes from a best-effort `com.atproto.server.getSession` call and silently falls back to the DID on any failure. A transient PDS error therefore turns into a hard 'Your account is not in the allowlist' rejection for a legitimately allowed user (the DID never matches a handle pattern), with only a console.warn. The handle should be taken from the resolved identity (DID document alsoKnownAs / the resolved actor) or the failure surfaced as a retryable error."
+ },
+ {
+  "index": 11,
+  "file": "packages/admin/src/components/LoginPage.tsx",
+  "start_line": 206,
+  "end_line": 281,
+  "message": "Breaking change with no migration path/changeset: GitHub and Google buttons used to be rendered unconditionally (hardcoded OAUTH_PROVIDERS), now they only appear if the site adds `github()`/`google()` to `authProviders`. Existing sites that configured OAuth via env vars lose their login buttons after upgrading, while the backend routes stay active. Also: only providers exporting `LoginButton` are listed, so a provider that exports just `LoginForm` or `SetupStep` (allowed by AuthProviderAdminExports, where all exports are optional) is never reachable; the 'Or continue with' divider renders even with zero providers; the provider form view uses hardcoded atproto-specific copy ('Enter your handle to sign in.') and an untranslated 'Back to login'."
+ },
+ {
+  "index": 12,
+  "file": "packages/core/src/astro/middleware.ts",
+  "start_line": 187,
+  "end_line": 201,
+  "message": "The 'fast path' skips runtime initialisation and the whole auth/setup middleware chain for any auth-provider route whose pattern is outside /_emdash, so `locals.emdash` (db, config) is undefined there. This is an undocumented contract on `AuthRouteDescriptor`: a third-party provider that injects e.g. a callback or webhook route outside /_emdash will silently run without database, auth or CSRF handling. Matching is also by exact string equality with the pattern, so dynamic patterns ([param]) or trailing-slash variants do not get the fast path and behave differently from the documented intent."
+ },
+ {
+  "index": 13,
+  "file": "packages/auth-atproto/package.json",
+  "start_line": 6,
+  "end_line": 13,
+  "message": "The package has no build step and `main`/`exports` point at raw TypeScript (`src/auth.ts`, `src/admin.tsx`, `./routes/*`). `atproto()` is meant to be imported from astro.config, which is loaded by Node with dependencies externalised; Node refuses to type-strip .ts under node_modules, so this only works inside the monorepo (workspace symlink) and breaks for a published install. The same applies to the new `emdash/auth/providers/github|google` and `emdash/api/route-utils|schemas` exports in packages/core/package.json that map to `./src/*.ts`. This PR itself merges validation (`findSourceExports`) that flags source-pointing exports as an error for plugins. Additionally core now peer-depends on `@emdash-cms/auth-atproto` (workspace:*) while auth-atproto peer-depends on `emdash`, a circular peer relationship, and the route modules self-import the package by name (`@emdash-cms/auth-atproto/oauth-client`) instead of relatively."
+ },
+ {
+  "index": 14,
+  "file": "packages/auth-atproto/src/routes/callback.ts",
+  "start_line": 31,
+  "end_line": 188,
+  "message": "The security-critical callback logic has no tests: allowlist evaluation (DID vs. handle, wildcard matching, independent handle verification), first-user/admin promotion, the no-allowlist 'deny signup' policy, defaultRole fallback, disabled-user handling and error mapping are all untested. The added tests only cover the descriptor shape, client construction and handle resolver. The same gap exists for the new setup-time admin path in the GitHub/Google callback and for the DB-backed store's TTL logic."
+ }
+]
+
+Your job, after reading the diff and whatever files you need:
+1. Find concrete problems the first reviewer MISSED (correctness, edge cases, security, reliability,
+   performance, missing tests, misleading docs, API design). Skip style nits. Do not restate theirs.
+2. Mark any first-reviewer finding you are confident is WRONG (not a real issue, or misreads the code).
+
+Your final answer must be only this, as structured output (or a single fenced ```json block if structured
+output is unavailable): an object with exactly two keys:
+  "additional": array of objects with keys file, start_line, end_line, message (same rules as the
+                first reviewer: repository-relative path, integer lines at head, specific message)
+  "reject":     array of integer indexes of first-reviewer findings you judge wrong
+No prose outside it.
+warning: `[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.
+warning: `[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled.
+codex
+I’ll read the diff and relevant code without modifying files, then check for missed problems and findings that the code contradicts.
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git status --short; git diff --stat 5beb0ddc334deb862ba90cedbf03f052b58e4974...41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 619ms:
+warning: unable to access 'C:\Users\yalil/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\yalil/.config/git/ignore': Permission denied
+ {.opencode => .agents}/skills                      |    0
+ .changeset/admin-logo-branding.md                  |    7 -
+ .changeset/blue-months-hide.md                     |    5 +
+ .changeset/blue-poems-laugh.md                     |    5 +
+ .changeset/brave-seals-hydrate.md                  |    5 +
+ .changeset/bright-facts-taste.md                   |    5 -
+ .changeset/config.json                             |   20 +-
+ .changeset/content-list-auto-fetch.md              |    5 +
+ .changeset/cuddly-bugs-hear.md                     |    6 -
+ .changeset/curly-pens-glow.md                      |    5 +
+ .changeset/cute-eagles-rescue.md                   |    5 +
+ .changeset/every-onions-speak.md                   |    5 +
+ .changeset/few-eels-pick.md                        |    5 +
+ .changeset/five-rivers-cheer.md                    |    5 +
+ .changeset/fix-admin-csp-external-images.md        |    5 +
+ .changeset/fix-cli-login.md                        |    5 +
+ .changeset/fix-email-settings-route.md             |    6 +
+ .changeset/fix-github-oauth-user-agent.md          |    5 +
+ .changeset/fix-image-block-missing-asset.md        |    5 +
+ .changeset/fix-infinite-pagination.md              |    5 -
+ .changeset/fix-manifest-field-options.md           |    5 +
+ .changeset/fix-menu-relative-links.md              |    5 +
+ .changeset/fix-og-title-page-title.md              |    5 +
+ .../fix-plugin-activate-deactivate-not-called.md   |    5 +
+ .changeset/fix-plugin-admin-pages.md               |    5 +
+ .changeset/fix-plugin-content-seo.md               |    9 +
+ .changeset/fix-preview-url-pattern.md              |    6 -
+ .changeset/fix-wxr-import-dates.md                 |    5 +
+ .changeset/full-pugs-invent.md                     |    5 +
+ .changeset/fuzzy-coins-march.md                    |    5 -
+ .changeset/lazy-flowers-create.md                  |    5 +
+ .changeset/light-donuts-reply.md                   |    5 +
+ .changeset/optimize-d1-indexes.md                  |    8 -
+ .changeset/per-collection-sitemaps.md              |    7 +
+ .changeset/plugin-page-hooks-public.md             |    5 +
+ .changeset/public-page-context-breadcrumbs.md      |    5 +
+ .changeset/public-search-middleware.md             |    5 +
+ .changeset/puny-ducks-prove.md                     |    5 +
+ .changeset/repeater-field-type.md                  |    6 +
+ .changeset/ripe-seals-rhyme.md                     |    5 +
+ .changeset/shaky-berries-stay.md                   |    5 +
+ .changeset/site-url-reverse-proxy.md               |   11 +
+ .changeset/six-pugs-juggle.md                      |    5 -
+ .changeset/stale-knives-fix.md                     |    8 +
+ .changeset/tired-ways-wonder.md                    |    5 +
+ .changeset/twenty-friends-sell.md                  |    5 +
+ .changeset/upset-rooms-vanish.md                   |    5 +
+ .changeset/warm-bears-kneel.md                     |    6 +
+ .dockerignore                                      |    8 +
+ .github/workflows/auto-format.yml                  |    6 +-
+ .github/workflows/bonk.yml                         |    4 +-
+ .github/workflows/ci.yml                           |    2 +-
+ .github/workflows/cla.yml                          |   24 +-
+ .github/workflows/dependabot-approve.yml           |    2 +-
+ .github/workflows/format-command.yml               |   10 +-
+ .github/workflows/lunaria.yml                      |   29 +
+ .github/workflows/pr-compliance.yml                |    2 +-
+ .github/workflows/pr-sweep.yml                     |    2 +-
+ .github/workflows/pr-triage.yml                    |    2 +-
+ .github/workflows/release.yml                      |   15 +-
+ .gitignore                                         |    3 +-
+ .oxlintrc.json                                     |    4 +-
+ Dockerfile                                         |   49 +
+ demos/cloudflare/emdash-env.d.ts                   |    1 +
+ demos/cloudflare/src/layouts/Base.astro            |    3 +
+ demos/cloudflare/src/pages/posts/[slug].astro      |    3 +-
+ demos/cloudflare/src/utils/reading-time.ts         |   40 +-
+ demos/playground/src/layouts/Base.astro            |    3 +
+ demos/playground/src/pages/posts/[slug].astro      |    3 +-
+ demos/playground/src/utils/reading-time.ts         |   40 +-
+ demos/postgres/src/layouts/Base.astro              |    3 +
+ demos/postgres/src/pages/posts/[slug].astro        |    3 +-
+ demos/postgres/src/utils/reading-time.ts           |   40 +-
+ demos/preview/src/layouts/Base.astro               |    3 +
+ demos/preview/src/pages/posts/[slug].astro         |    3 +-
+ demos/preview/src/utils/reading-time.ts            |   40 +-
+ demos/simple/astro.config.mjs                      |   19 +
+ demos/simple/package.json                          |    2 +
+ demos/simple/src/layouts/Base.astro                |    3 +
+ demos/simple/src/pages/posts/[slug].astro          |    3 +-
+ demos/simple/src/utils/reading-time.ts             |   40 +-
+ docker-compose.yml                                 |   13 +
+ docs/src/content/docs/deployment/nodejs.mdx        |   34 +-
+ docs/src/content/docs/guides/site-settings.mdx     |    7 +-
+ docs/src/content/docs/plugins/hooks.mdx            |   61 +-
+ docs/src/content/docs/reference/configuration.mdx  |   68 ++
+ e2e/fixture/emdash-env.d.ts                        |    4 +-
+ e2e/fixtures/refresh-server-pat.ts                 |   24 +
+ e2e/fixtures/virtual-authenticator.ts              |   33 +
+ e2e/tests/content-crud.spec.ts                     |    2 +-
+ e2e/tests/passkey-full-setup-virtual-auth.spec.ts  |   75 ++
+ e2e/tests/search.spec.ts                           |   23 +-
+ e2e/tests/setup-wizard.spec.ts                     |    6 +-
+ i18n/.gitignore                                    |    1 +
+ i18n/build.ts                                      |  164 +++
+ i18n/package.json                                  |   13 +
+ i18n/tsconfig.json                                 |   10 +
+ i18n/wrangler.jsonc                                |   14 +
+ lingui.config.ts                                   |   15 +
+ lunaria.config.ts                                  |   25 +
+ package.json                                       |    5 +-
+ packages/admin/CHANGELOG.md                        |   24 +
+ packages/admin/package.json                        |   22 +-
+ packages/admin/scripts/copy-locales.js             |   18 +
+ packages/admin/src/App.tsx                         |   42 +-
+ packages/admin/src/components/ContentEditor.tsx    |  194 +++-
+ packages/admin/src/components/ContentList.tsx      |   39 +-
+ .../admin/src/components/ContentPickerModal.tsx    |    2 +-
+ .../admin/src/components/ContentTypeEditor.tsx     |   93 +-
+ packages/admin/src/components/FieldEditor.tsx      |  172 +++-
+ packages/admin/src/components/Header.tsx           |    6 +-
+ packages/admin/src/components/LocaleSwitcher.tsx   |   16 +-
+ packages/admin/src/components/LoginPage.tsx        |  238 ++---
+ packages/admin/src/components/MediaPickerModal.tsx |    4 +-
+ packages/admin/src/components/MenuEditor.tsx       |   10 +-
+ packages/admin/src/components/RepeaterField.tsx    |  360 +++++++
+ packages/admin/src/components/SeoImageField.tsx    |   84 ++
+ packages/admin/src/components/Settings.tsx         |   71 +-
+ packages/admin/src/components/SetupWizard.tsx      |  133 ++-
+ packages/admin/src/components/Shell.tsx            |    4 +
+ packages/admin/src/components/Sidebar.tsx          |   21 +-
+ packages/admin/src/components/TaxonomyManager.tsx  |   10 +
+ packages/admin/src/components/ThemeProvider.tsx    |   28 +-
+ packages/admin/src/components/WelcomeModal.tsx     |    2 +-
+ .../admin/src/components/auth/PasskeyLogin.tsx     |   63 +-
+ .../src/components/auth/PasskeyRegistration.tsx    |   43 +-
+ .../components/settings/AllowedDomainsSettings.tsx |   38 +-
+ .../src/components/settings/ApiTokenSettings.tsx   |    6 +-
+ .../src/components/settings/EmailSettings.tsx      |   25 +-
+ .../src/components/settings/SecuritySettings.tsx   |   38 +-
+ packages/admin/src/index.ts                        |   19 +
+ packages/admin/src/lib/api/client.ts               |   28 +
+ packages/admin/src/lib/api/index.ts                |    1 +
+ packages/admin/src/lib/api/schema.ts               |    3 +-
+ packages/admin/src/lib/auth-provider-context.tsx   |   62 ++
+ packages/admin/src/lib/url.ts                      |   13 +
+ packages/admin/src/lib/webauthn-environment.ts     |   25 +
+ packages/admin/src/locales/.gitignore              |    2 +
+ packages/admin/src/locales/config.ts               |   61 ++
+ packages/admin/src/locales/de/messages.po          |  176 ++++
+ packages/admin/src/locales/en/messages.po          |  185 ++++
+ packages/admin/src/locales/index.ts                |    9 +
+ packages/admin/src/locales/useLocale.ts            |   42 +
+ packages/admin/src/router.tsx                      |   65 +-
+ packages/admin/src/styles.css                      |   27 +-
+ .../admin/tests/components/ContentEditor.test.tsx  |  118 +++
+ .../admin/tests/components/ContentList.test.tsx    |   54 +-
+ packages/admin/tests/components/LoginPage.test.tsx |    3 +-
+ .../admin/tests/components/MenuEditor.test.tsx     |   37 +
+ .../admin/tests/components/PluginManager.test.tsx  |    1 +
+ packages/admin/tests/components/Settings.test.tsx  |    3 +-
+ .../admin/tests/lib/webauthn-environment.test.ts   |   54 +
+ packages/admin/tests/router.test.tsx               |  283 ++++++
+ packages/admin/tests/setup.ts                      |    5 +
+ packages/admin/tests/utils/render.tsx              |   22 +
+ packages/admin/tsconfig.json                       |    3 +-
+ packages/admin/tsdown.config.ts                    |   26 +-
+ packages/admin/vitest.config.ts                    |    8 +-
+ packages/auth-atproto/package.json                 |   52 +
+ packages/auth-atproto/src/admin.tsx                |  186 ++++
+ packages/auth-atproto/src/auth.ts                  |  104 ++
+ packages/auth-atproto/src/db-store.ts              |   67 ++
+ packages/auth-atproto/src/env.d.ts                 |    1 +
+ packages/auth-atproto/src/oauth-client.ts          |  235 +++++
+ packages/auth-atproto/src/resolve-handle.ts        |   52 +
+ packages/auth-atproto/src/routes/callback.ts       |  214 ++++
+ .../auth-atproto/src/routes/client-metadata.ts     |   37 +
+ packages/auth-atproto/src/routes/login.ts          |   43 +
+ packages/auth-atproto/src/routes/setup-admin.ts    |   72 ++
+ packages/auth-atproto/src/storage.ts               |   38 +
+ packages/auth-atproto/tests/auth.test.ts           |  129 +++
+ packages/auth-atproto/tests/oauth-client.test.ts   |   98 ++
+ packages/auth-atproto/tests/resolve-handle.test.ts |   27 +
+ packages/auth-atproto/tsconfig.json                |   11 +
+ packages/auth/CHANGELOG.md                         |    6 +
+ packages/auth/package.json                         |    2 +-
+ packages/auth/src/index.ts                         |    2 +
+ packages/auth/src/oauth/consumer.ts                |   25 +-
+ packages/auth/src/oauth/providers/github.test.ts   |   65 ++
+ packages/auth/src/oauth/providers/github.ts        |    1 +
+ packages/blocks/src/blocks/fields.tsx              |    4 +-
+ packages/blocks/tests/renderer.test.tsx            |   12 +
+ packages/cloudflare/CHANGELOG.md                   |   11 +
+ packages/cloudflare/package.json                   |    2 +-
+ packages/core/CHANGELOG.md                         |   43 +
+ packages/core/package.json                         |   15 +-
+ packages/core/src/api/auth-storage.ts              |   37 +
+ packages/core/src/api/csrf.ts                      |   15 +-
+ packages/core/src/api/handlers/content.ts          |    4 +
+ packages/core/src/api/handlers/dashboard.ts        |   12 +-
+ packages/core/src/api/handlers/index.ts            |    7 +-
+ packages/core/src/api/handlers/marketplace.ts      |   11 +-
+ packages/core/src/api/handlers/seo.ts              |   69 +-
+ packages/core/src/api/public-url.ts                |   84 ++
+ packages/core/src/api/route-utils.ts               |   13 +
+ packages/core/src/api/schemas/menus.ts             |   14 +-
+ packages/core/src/api/schemas/schema.ts            |   12 +
+ packages/core/src/api/schemas/setup.ts             |    8 +
+ packages/core/src/api/setup-complete.ts            |   40 +
+ packages/core/src/astro/integration/index.ts       |   57 +-
+ packages/core/src/astro/integration/routes.ts      |   43 +-
+ packages/core/src/astro/integration/runtime.ts     |   35 +-
+ .../core/src/astro/integration/virtual-modules.ts  |   55 +-
+ packages/core/src/astro/integration/vite-config.ts |   60 +-
+ packages/core/src/astro/middleware.ts              |   50 +-
+ packages/core/src/astro/middleware/auth.ts         |   81 +-
+ packages/core/src/astro/middleware/csp.ts          |   25 +
+ packages/core/src/astro/routes/PluginRegistry.tsx  |   19 +-
+ packages/core/src/astro/routes/admin.astro         |    9 +-
+ .../api/admin/plugins/marketplace/[id]/install.ts  |    4 +-
+ .../src/astro/routes/api/auth/invite/complete.ts   |    4 +-
+ packages/core/src/astro/routes/api/auth/mode.ts    |   57 ++
+ .../src/astro/routes/api/auth/oauth/[provider].ts  |   17 +-
+ .../routes/api/auth/oauth/[provider]/callback.ts   |   29 +-
+ .../src/astro/routes/api/auth/passkey/options.ts   |    4 +-
+ .../routes/api/auth/passkey/register/options.ts    |    4 +-
+ .../routes/api/auth/passkey/register/verify.ts     |    4 +-
+ .../src/astro/routes/api/auth/passkey/verify.ts    |    4 +-
+ .../src/astro/routes/api/auth/signup/complete.ts   |    4 +-
+ .../routes/api/import/wordpress-plugin/execute.ts  |   10 +
+ .../astro/routes/api/import/wordpress/analyze.ts   |   27 +-
+ .../astro/routes/api/import/wordpress/execute.ts   |   15 +-
+ .../astro/routes/api/import/wordpress/prepare.ts   |    4 +-
+ packages/core/src/astro/routes/api/manifest.ts     |    1 +
+ packages/core/src/astro/routes/api/media.ts        |   20 +-
+ .../api/media/file/{[key].ts => [...key].ts}       |    0
+ .../core/src/astro/routes/api/oauth/authorize.ts   |   17 +-
+ .../core/src/astro/routes/api/oauth/device/code.ts |    6 +-
+ packages/core/src/astro/routes/api/search/index.ts |    6 +-
+ .../core/src/astro/routes/api/search/suggest.ts    |    6 +-
+ .../src/astro/routes/api/setup/admin-verify.ts     |    4 +-
+ packages/core/src/astro/routes/api/setup/admin.ts  |   11 +-
+ .../core/src/astro/routes/api/setup/dev-bypass.ts  |    3 +-
+ packages/core/src/astro/routes/api/setup/index.ts  |    9 +-
+ packages/core/src/astro/routes/api/setup/status.ts |    2 +-
+ packages/core/src/astro/routes/api/snapshot.ts     |    3 +-
+ .../core/src/astro/routes/api/themes/preview.ts    |    3 +-
+ .../core/src/astro/routes/api/well-known/auth.ts   |    1 +
+ .../api/well-known/oauth-authorization-server.ts   |    5 +-
+ .../api/well-known/oauth-protected-resource.ts     |    5 +-
+ packages/core/src/astro/routes/robots.txt.ts       |    6 +-
+ .../src/astro/routes/sitemap-[collection].xml.ts   |  104 ++
+ packages/core/src/astro/routes/sitemap.xml.ts      |   41 +-
+ packages/core/src/astro/types.ts                   |   28 +-
+ packages/core/src/auth/mode.ts                     |   18 +-
+ packages/core/src/auth/passkey-config.ts           |   23 +-
+ packages/core/src/auth/providers/github-admin.tsx  |   32 +
+ packages/core/src/auth/providers/github.ts         |   31 +
+ packages/core/src/auth/providers/google-admin.tsx  |   47 +
+ packages/core/src/auth/providers/google.ts         |   31 +
+ packages/core/src/auth/types.ts                    |  118 ++-
+ packages/core/src/bylines/index.ts                 |   19 +-
+ packages/core/src/cli/commands/bundle-utils.ts     |   26 +
+ packages/core/src/cli/commands/bundle.ts           |   19 +-
+ packages/core/src/cli/commands/login.ts            |    7 +-
+ .../src/components/InlinePortableTextEditor.tsx    |   46 +-
+ .../converters/portable-text-to-prosemirror.ts     |   52 +-
+ .../migrations/033_optimize_content_indexes.ts     |   14 +-
+ .../database/migrations/034_published_at_index.ts  |   29 +
+ packages/core/src/database/migrations/runner.ts    |   75 +-
+ packages/core/src/database/repositories/byline.ts  |   90 +-
+ packages/core/src/database/repositories/content.ts |   24 +-
+ packages/core/src/database/repositories/options.ts |   12 +-
+ packages/core/src/database/repositories/seo.ts     |   51 +-
+ packages/core/src/database/repositories/types.ts   |    2 +
+ packages/core/src/emdash-runtime.ts                |  144 ++-
+ packages/core/src/import/index.ts                  |    2 +-
+ packages/core/src/import/sources/wxr.ts            |   47 +-
+ packages/core/src/index.ts                         |   15 +-
+ packages/core/src/media/placeholder.ts             |   31 +
+ packages/core/src/media/thumbnail.ts               |   32 +
+ packages/core/src/menus/index.ts                   |    3 +-
+ packages/core/src/page/context.ts                  |   14 +-
+ packages/core/src/page/jsonld.ts                   |   16 +-
+ packages/core/src/page/seo-contributions.ts        |    2 +-
+ packages/core/src/plugins/context.ts               |  180 +++-
+ packages/core/src/plugins/hooks.ts                 |   91 ++
+ packages/core/src/plugins/manager.ts               |   34 +
+ packages/core/src/plugins/manifest-schema.ts       |    3 +
+ packages/core/src/plugins/marketplace.ts           |   37 +-
+ packages/core/src/plugins/types.ts                 |  108 +-
+ packages/core/src/schema/registry.ts               |    5 +
+ packages/core/src/schema/types.ts                  |   28 +-
+ packages/core/src/search/fts-manager.ts            |   19 +-
+ packages/core/src/settings/index.ts                |   64 ++
+ packages/core/src/utils/chunks.ts                  |   17 +
+ packages/core/src/virtual-modules.d.ts             |   22 +-
+ packages/core/src/visual-editing/toolbar.ts        |  106 +-
+ packages/core/tests/database/migrations.test.ts    |   10 +-
+ .../tests/database/repositories/content.test.ts    |   50 +
+ .../integration/database/dialect-compat.test.ts    |   10 +-
+ .../tests/integration/database/migrations.test.ts  |   12 +-
+ .../tests/integration/plugins/capabilities.test.ts |  156 +++
+ packages/core/tests/integration/seo/seo.test.ts    |  107 +-
+ .../integration/smoke/site-matrix-smoke.test.ts    |  118 +--
+ .../fixtures/hyphenated-post-types-export.xml      |  170 ++++
+ packages/core/tests/unit/api/csrf.test.ts          |   36 +
+ .../tests/unit/api/email-settings-route.test.ts    |   22 +
+ packages/core/tests/unit/api/public-url.test.ts    |  125 +++
+ .../tests/unit/astro/middleware-prerender.test.ts  |  130 +++
+ packages/core/tests/unit/astro/routes.test.ts      |   61 ++
+ .../unit/astro/virtual-modules-sandbox.test.ts     |  113 +++
+ .../tests/unit/auth/discovery-endpoints.test.ts    |    7 +-
+ .../core/tests/unit/auth/passkey-config.test.ts    |   86 ++
+ .../core/tests/unit/bylines/bylines-query.test.ts  |   65 ++
+ packages/core/tests/unit/cli/bundle-utils.test.ts  |   60 ++
+ .../unit/converters/image-missing-asset.test.ts    |   92 ++
+ .../unit/database/repositories/byline.test.ts      |   91 ++
+ .../tests/unit/database/repositories/seo.test.ts   |  114 +++
+ .../import/wordpress-slug-sanitization.test.ts     |  113 +++
+ .../tests/unit/import/wxr-date-handling.test.ts    |  167 +++
+ packages/core/tests/unit/media/placeholder.test.ts |   62 ++
+ packages/core/tests/unit/media/thumbnail.test.ts   |   57 ++
+ packages/core/tests/unit/menus/menus.test.ts       |  213 ++++
+ packages/core/tests/unit/middleware/csp.test.ts    |   30 +
+ .../core/tests/unit/page/get-page-runtime.test.ts  |  108 ++
+ packages/core/tests/unit/plugins/hooks.test.ts     |   56 +
+ .../unit/plugins/http-credential-stripping.test.ts |   29 +
+ .../tests/unit/plugins/marketplace-client.test.ts  |   35 +
+ .../core/tests/unit/plugins/page-context.test.ts   |   49 +
+ .../unit/plugins/page-hooks-execution.test.ts      |  318 ++++++
+ packages/core/tests/unit/plugins/page-seo.test.ts  |   85 ++
+ .../tests/unit/plugins/pipeline-rebuild.test.ts    |   64 ++
+ packages/core/tests/unit/plugins/routes.test.ts    |   32 +
+ packages/core/tests/unit/settings/settings.test.ts |   36 +
+ .../core/tests/unit/taxonomies/taxonomies.test.ts  |   72 ++
+ .../tests/unit/templates/blog-reading-time.test.ts |   26 +
+ .../unit/templates/blog-site-identity.test.ts      |   49 +
+ .../unit/templates/starter-site-identity.test.ts   |   49 +
+ packages/core/tests/unit/utils/chunks.test.ts      |   38 +
+ .../core/tests/unit/visual-editing/toolbar.test.ts |    5 +
+ packages/core/tsconfig.json                        |    3 +-
+ packages/gutenberg-to-portable-text/src/index.ts   |    2 +-
+ .../src/transformers/core.ts                       |    6 +-
+ .../tests/converter.test.ts                        |  473 ++++++++-
+ .../tests/inline.test.ts                           |   28 +
+ packages/gutenberg-to-portable-text/tsconfig.json  |    1 +
+ packages/marketplace/src/db/queries.ts             |   33 +-
+ packages/marketplace/src/db/schema.sql             |    1 +
+ packages/marketplace/src/db/types.ts               |    1 +
+ packages/marketplace/src/routes/public.ts          |    3 +-
+ packages/plugins/ai-moderation/CHANGELOG.md        |    7 +
+ packages/plugins/ai-moderation/package.json        |    2 +-
+ packages/plugins/atproto/CHANGELOG.md              |    9 +
+ packages/plugins/atproto/package.json              |    6 +-
+ packages/plugins/atproto/tests/plugin.test.ts      |   81 +-
+ packages/plugins/audit-log/CHANGELOG.md            |    9 +
+ packages/plugins/audit-log/package.json            |   21 +-
+ packages/plugins/color/CHANGELOG.md                |    7 +
+ packages/plugins/color/package.json                |    2 +-
+ packages/plugins/embeds/CHANGELOG.md               |    7 +
+ packages/plugins/embeds/package.json               |    2 +-
+ packages/plugins/forms/CHANGELOG.md                |    9 +
+ packages/plugins/forms/package.json                |    2 +-
+ packages/plugins/webhook-notifier/CHANGELOG.md     |    9 +
+ packages/plugins/webhook-notifier/package.json     |   21 +-
+ pnpm-lock.yaml                                     | 1067 +++++++++++++++++++-
+ pnpm-workspace.yaml                                |   10 +-
+ .../references/configuration.md                    |   26 +
+ .../references/site-features.md                    |    4 +-
+ skills/creating-plugins/references/hooks.md        |   66 +-
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/blog-cloudflare/src/layouts/Base.astro   |   10 +-
+ templates/blog-cloudflare/src/pages/index.astro    |    6 +-
+ .../blog-cloudflare/src/pages/posts/[slug].astro   |    8 +-
+ templates/blog-cloudflare/src/pages/rss.xml.ts     |    8 +-
+ .../blog-cloudflare/src/utils/reading-time.ts      |   40 +-
+ .../blog-cloudflare/src/utils/site-identity.ts     |   14 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/blog/src/layouts/Base.astro              |   10 +-
+ templates/blog/src/pages/index.astro               |    6 +-
+ templates/blog/src/pages/posts/[slug].astro        |    8 +-
+ templates/blog/src/pages/rss.xml.ts                |    8 +-
+ templates/blog/src/utils/reading-time.ts           |   40 +-
+ templates/blog/src/utils/site-identity.ts          |   14 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ .../marketing-cloudflare/src/layouts/Base.astro    |    1 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/marketing/emdash-env.d.ts                |   15 -
+ templates/marketing/src/layouts/Base.astro         |    1 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/portfolio-cloudflare/emdash-env.d.ts     |   15 -
+ .../portfolio-cloudflare/src/layouts/Base.astro    |    1 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/portfolio/emdash-env.d.ts                |   15 -
+ templates/portfolio/src/layouts/Base.astro         |    1 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ .../starter-cloudflare/src/layouts/Base.astro      |   21 +-
+ .../starter-cloudflare/src/pages/[slug].astro      |   11 +-
+ templates/starter-cloudflare/src/pages/index.astro |    6 +-
+ .../src/pages/posts/[slug].astro                   |   11 +-
+ .../starter-cloudflare/src/utils/site-identity.ts  |   14 +
+ .../references/site-features.md                    |    4 +-
+ .../skills/creating-plugins/references/hooks.md    |    2 +-
+ templates/starter/src/layouts/Base.astro           |   21 +-
+ templates/starter/src/pages/[slug].astro           |   11 +-
+ templates/starter/src/pages/index.astro            |    6 +-
+ templates/starter/src/pages/posts/[slug].astro     |   11 +-
+ templates/starter/src/utils/site-identity.ts       |   14 +
+ 408 files changed, 13279 insertions(+), 1363 deletions(-)
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "pnpm --silent lint:json | jq '.diagnostics | length'" in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ exited 1 in 1578ms:
+pnpm: 
+Line |
+   2 |  pnpm --silent lint:json | jq '.diagnostics | length'
+     |  ~~~~
+     | The term 'pnpm' is not recognized as a name of a cmdlet, function, script file, or executable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git diff 5beb0dd...41d7500 -- packages/auth-atproto/src packages/core/src/auth/types.ts packages/core/src/auth/mode.ts packages/core/src/astro/middleware.ts' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 361ms:
+diff --git a/packages/auth-atproto/src/admin.tsx b/packages/auth-atproto/src/admin.tsx
+new file mode 100644
+index 0000000..5a39ec8
+--- /dev/null
++++ b/packages/auth-atproto/src/admin.tsx
+@@ -0,0 +1,186 @@
++/**
++ * AT Protocol Auth Provider Admin Components
++ *
++ * Provides LoginForm and SetupStep components for the pluggable auth system.
++ * These are imported at build time via the virtual:emdash/auth-providers module.
++ */
++
++import * as React from "react";
++
++// ============================================================================
++// Shared icon
++// ============================================================================
++
++function AtprotoIcon({ className }: { className?: string }) {
++	return (
++		<svg className={className} viewBox="0 0 600 527" fill="currentColor">
++			<path d="m135.72 44.03c66.496 49.921 138.02 151.14 164.28 205.46 26.262-54.316 97.782-155.54 164.28-205.46 47.98-36.021 125.72-63.892 125.72 24.795 0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z" />
++		</svg>
++	);
++}
++
++// ============================================================================
++// LoginButton — compact button shown in the provider grid
++// ============================================================================
++
++export function LoginButton() {
++	return (
++		<button
++			type="button"
++			className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-kumo-tint bg-kumo-base px-4 py-2 text-sm font-medium text-kumo-default hover:bg-kumo-tint"
++		>
++			<AtprotoIcon className="h-5 w-5" />
++			<span>Atmosphere</span>
++		</button>
++	);
++}
++
++// ============================================================================
++// LoginForm — expanded form shown when LoginButton is clicked
++// ============================================================================
++
++export function LoginForm() {
++	const [handle, setHandle] = React.useState("");
++	const [isLoading, setIsLoading] = React.useState(false);
++	const [error, setError] = React.useState<string | null>(null);
++
++	const handleSubmit = async (e: React.FormEvent) => {
++		e.preventDefault();
++		if (!handle.trim()) return;
++
++		setIsLoading(true);
++		setError(null);
++
++		try {
++			const response = await fetch("/_emdash/api/auth/atproto/login", {
++				method: "POST",
++				headers: {
++					"Content-Type": "application/json",
++					"X-EmDash-Request": "1",
++				},
++				body: JSON.stringify({ handle: handle.trim() }),
++			});
++
++			if (!response.ok) {
++				const body: { error?: { message?: string } } = await response.json().catch(() => ({}));
++				throw new Error(body?.error?.message || "Failed to start AT Protocol login");
++			}
++
++			const result: { data: { url: string } } = await response.json();
++			window.location.href = result.data.url;
++		} catch (err) {
++			setError(err instanceof Error ? err.message : "Failed to start AT Protocol login");
++			setIsLoading(false);
++		}
++	};
++
++	return (
++		<form onSubmit={handleSubmit} className="space-y-3">
++			<div>
++				<label
++					htmlFor="atproto-handle"
++					className="block text-sm font-medium text-kumo-default mb-1"
++				>
++					Atmosphere Handle
++				</label>
++				<input
++					id="atproto-handle"
++					type="text"
++					value={handle}
++					onChange={(e) => setHandle(e.target.value)}
++					placeholder="you.bsky.social"
++					disabled={isLoading}
++					className="w-full rounded-md border border-kumo-tint bg-kumo-base px-3 py-2 text-sm text-kumo-default placeholder:text-kumo-subtle focus:outline-none focus:ring-2 focus:ring-kumo-brand"
++				/>
++			</div>
++
++			{error && (
++				<div className="rounded-lg bg-kumo-danger/10 p-3 text-sm text-kumo-danger">{error}</div>
++			)}
++
++			<button
++				type="submit"
++				disabled={isLoading || !handle.trim()}
++				className="w-full justify-center rounded-md bg-kumo-brand px-4 py-2 text-sm font-medium text-white hover:bg-kumo-brand/90 disabled:opacity-50 disabled:cursor-not-allowed"
++			>
++				{isLoading ? "Connecting..." : "Sign in"}
++			</button>
++		</form>
++	);
++}
++
++// ============================================================================
++// SetupStep — shown in the setup wizard
++// ============================================================================
++
++export function SetupStep({ onComplete }: { onComplete: () => void }) {
++	const [handle, setHandle] = React.useState("");
++	const [isLoading, setIsLoading] = React.useState(false);
++	const [error, setError] = React.useState<string | null>(null);
++
++	// Suppress unused variable warning — onComplete is called after redirect
++	void onComplete;
++
++	const handleSubmit = async (e: React.FormEvent) => {
++		e.preventDefault();
++		if (!handle.trim()) return;
++
++		setIsLoading(true);
++		setError(null);
++
++		try {
++			const response = await fetch("/_emdash/api/setup/atproto-admin", {
++				method: "POST",
++				headers: {
++					"Content-Type": "application/json",
++					"X-EmDash-Request": "1",
++				},
++				body: JSON.stringify({ handle: handle.trim() }),
++			});
++
++			if (!response.ok) {
++				const body: { error?: { message?: string } } = await response.json().catch(() => ({}));
++				throw new Error(body?.error?.message || "Failed to start AT Protocol login");
++			}
++
++			const result: { data: { url: string } } = await response.json();
++			// Redirect to PDS authorization page — onComplete will be called after redirect back
++			window.location.href = result.data.url;
++		} catch (err) {
++			setError(err instanceof Error ? err.message : "Failed to start AT Protocol login");
++			setIsLoading(false);
++		}
++	};
++
++	return (
++		<form onSubmit={handleSubmit} className="space-y-3">
++			<div className="text-center mb-2">
++				<p className="text-sm font-medium text-kumo-default">AT Protocol</p>
++				<p className="text-xs text-kumo-subtle">Sign in with your Bluesky/Atmosphere handle</p>
++			</div>
++
++			<div>
++				<input
++					type="text"
++					value={handle}
++					onChange={(e) => setHandle(e.target.value)}
++					placeholder="you.bsky.social"
++					disabled={isLoading}
++					className="w-full rounded-md border border-kumo-tint bg-kumo-base px-3 py-2 text-sm text-kumo-default placeholder:text-kumo-subtle focus:outline-none focus:ring-2 focus:ring-kumo-brand"
++				/>
++			</div>
++
++			{error && (
++				<div className="rounded-lg bg-kumo-danger/10 p-3 text-sm text-kumo-danger">{error}</div>
++			)}
++
++			<button
++				type="submit"
++				disabled={isLoading || !handle.trim()}
++				className="w-full justify-center rounded-md border border-kumo-tint bg-kumo-base px-4 py-2 text-sm font-medium text-kumo-default hover:bg-kumo-tint disabled:opacity-50 disabled:cursor-not-allowed"
++			>
++				{isLoading ? "Connecting..." : "Sign in"}
++			</button>
++		</form>
++	);
++}
+diff --git a/packages/auth-atproto/src/auth.ts b/packages/auth-atproto/src/auth.ts
+new file mode 100644
+index 0000000..639d172
+--- /dev/null
++++ b/packages/auth-atproto/src/auth.ts
+@@ -0,0 +1,104 @@
++/**
++ * AT Protocol PDS Authentication Provider
++ *
++ * Config-time function that returns an AuthProviderDescriptor for use in astro.config.ts.
++ * When configured, EmDash adds AT Protocol as a login option alongside passkey and
++ * any other configured auth providers.
++ *
++ * @example
++ * ```ts
++ * import { atproto } from "@emdash-cms/auth-atproto";
++ *
++ * export default defineConfig({
++ *   integrations: [
++ *     emdash({
++ *       authProviders: [
++ *         atproto({ allowedDIDs: ["did:plc:abc123"] }),
++ *       ],
++ *     }),
++ *   ],
++ * });
++ * ```
++ */
++
++import type { AuthProviderDescriptor } from "emdash";
++
++/**
++ * Configuration for AT Protocol PDS authentication
++ */
++export interface AtprotoAuthConfig {
++	/**
++	 * Restrict login to specific DIDs (optional allowlist).
++	 * DIDs are permanent cryptographic identifiers that can't be spoofed.
++	 *
++	 * @example ["did:plc:abc123", "did:web:example.com"]
++	 */
++	allowedDIDs?: string[];
++
++	/**
++	 * Restrict login to handles matching these patterns (optional allowlist).
++	 * Supports exact matches and wildcard domains (e.g., `"*.example.com"`).
++	 *
++	 * Handle ownership is independently verified via DNS TXT / HTTP resolution
++	 * (not trusting the PDS's claim), so this is safe for org-level gating
++	 * where the org controls the domain.
++	 *
++	 * If both `allowedDIDs` and `allowedHandles` are set, a user matching
++	 * either list is allowed.
++	 *
++	 * @example ["*.mycompany.com", "alice.bsky.social"]
++	 */
++	allowedHandles?: string[];
++
++	/**
++	 * Default role level for users who are not the first user.
++	 * First user always gets Admin (50).
++	 * Valid values: 10 (Subscriber), 20 (Contributor), 30 (Author), 40 (Editor), 50 (Admin).
++	 * @default 10 (Subscriber)
++	 */
++	defaultRole?: number;
++}
++
++/**
++ * Configure AT Protocol PDS authentication as a pluggable auth provider.
++ *
++ * Users authenticate by signing in through their PDS's authorization page.
++ * No passkeys or app passwords required — the user authenticates however
++ * their PDS supports (password, passkey, etc.).
++ *
++ * @param config Optional configuration
++ * @returns AuthProviderDescriptor for use in `emdash({ authProviders: [...] })`
++ */
++export function atproto(config?: AtprotoAuthConfig): AuthProviderDescriptor {
++	return {
++		id: "atproto",
++		label: "AT Protocol",
++		config: config ?? {},
++		adminEntry: "@emdash-cms/auth-atproto/admin",
++		routes: [
++			{
++				pattern: "/_emdash/api/auth/atproto/login",
++				entrypoint: "@emdash-cms/auth-atproto/routes/login.ts",
++			},
++			{
++				pattern: "/_emdash/api/auth/atproto/callback",
++				entrypoint: "@emdash-cms/auth-atproto/routes/callback.ts",
++			},
++			{
++				pattern: "/_emdash/api/setup/atproto-admin",
++				entrypoint: "@emdash-cms/auth-atproto/routes/setup-admin.ts",
++			},
++			{
++				// Served at root /.well-known/ (not /_emdash/) so PDS authorization
++				// servers can fetch them quickly without hitting the EmDash middleware chain.
++				pattern: "/.well-known/atproto-client-metadata.json",
++				entrypoint: "@emdash-cms/auth-atproto/routes/client-metadata.ts",
++			},
++		],
++		publicRoutes: ["/_emdash/api/auth/atproto/"],
++		storage: {
++			states: { indexes: [] },
++			sessions: { indexes: [] },
++		},
++	};
++}
+diff --git a/packages/auth-atproto/src/db-store.ts b/packages/auth-atproto/src/db-store.ts
+new file mode 100644
+index 0000000..706abbf
+--- /dev/null
++++ b/packages/auth-atproto/src/db-store.ts
+@@ -0,0 +1,67 @@
++/**
++ * Database-backed store for AT Protocol OAuth state and sessions.
++ *
++ * Wraps EmDash's plugin storage infrastructure to implement the `Store`
++ * interface required by @atcute/oauth-node-client. Data is stored in the
++ * shared `_plugin_storage` table under the `auth:atproto` namespace.
++ *
++ * Each store instance maps to a storage collection (e.g., "states" or
++ * "sessions") and handles JSON serialization and TTL expiry checks.
++ */
++
++import type { Store } from "@atcute/oauth-node-client";
++
++interface StorageCollection<T = unknown> {
++	get(id: string): Promise<T | null>;
++	put(id: string, data: T): Promise<void>;
++	delete(id: string): Promise<boolean>;
++	deleteMany(ids: string[]): Promise<number>;
++	query(options?: { limit?: number }): Promise<{ items: Array<{ id: string; data: T }> }>;
++}
++
++interface StoredEntry<V> {
++	value: V;
++	expiresAt: number | null;
++}
++
++/**
++ * Create a Store<K, V> backed by a StorageCollection.
++ *
++ * @param getCollection - Function returning the StorageCollection instance.
++ *                        Using a getter because on Cloudflare Workers the db
++ *                        binding (and thus the collection) changes per request.
++ */
++export function createDbStore<K extends string, V>(
++	getCollection: () => StorageCollection<StoredEntry<V>>,
++): Store<K, V> {
++	return {
++		async get(key: K): Promise<V | undefined> {
++			const entry = await getCollection().get(key);
++			if (!entry) return undefined;
++
++			// Check TTL
++			if (entry.expiresAt && Date.now() > entry.expiresAt * 1000) {
++				await getCollection().delete(key);
++				return undefined;
++			}
++			return entry.value;
++		},
++
++		async set(key: K, value: V): Promise<void> {
++			const expiresAt = (value as { expiresAt?: number }).expiresAt ?? null;
++			await getCollection().put(key, { value, expiresAt });
++		},
++
++		async delete(key: K): Promise<void> {
++			await getCollection().delete(key);
++		},
++
++		async clear(): Promise<void> {
++			// Query all items and delete them in batch
++			const result = await getCollection().query({ limit: 10000 });
++			if (result.items.length > 0) {
++				await getCollection().deleteMany(result.items.map((i) => i.id));
++			}
++		},
++	};
++}
+diff --git a/packages/auth-atproto/src/env.d.ts b/packages/auth-atproto/src/env.d.ts
+new file mode 100644
+index 0000000..87c21e9
+--- /dev/null
++++ b/packages/auth-atproto/src/env.d.ts
+@@ -0,0 +1 @@
++/// <reference types="emdash/locals" />
+diff --git a/packages/auth-atproto/src/oauth-client.ts b/packages/auth-atproto/src/oauth-client.ts
+new file mode 100644
+index 0000000..8e89a51
+--- /dev/null
++++ b/packages/auth-atproto/src/oauth-client.ts
+@@ -0,0 +1,235 @@
++/**
++ * AT Protocol OAuth Client
++ *
++ * Creates and manages the @atcute/oauth-node-client OAuthClient instance
++ * for AT Protocol PDS authentication.
++ *
++ * The OAuthClient handles all atproto-specific OAuth complexity:
++ * - DPoP (proof-of-possession tokens)
++ * - PAR (Pushed Authorization Requests)
++ * - PKCE (Proof Key for Code Exchange)
++ * - Session management with automatic token refresh
++ * - Actor resolution (handle → DID → PDS)
++ *
++ * Uses a public client with PKCE in all environments. Per the AT Protocol
++ * OAuth spec, public clients have a 2-week session lifetime cap (vs unlimited
++ * for confidential clients), which is acceptable for a CMS admin panel.
++ * This avoids the complexity of key management, JWKS endpoints, and
++ * client assertion signing that confidential clients require.
++ *
++ * In dev (http://localhost), uses a loopback client per RFC 8252 — no client
++ * metadata endpoint needed. In production (HTTPS), the PDS fetches the
++ * client metadata document to verify the client.
++ */
++
++import {
++	CompositeDidDocumentResolver,
++	CompositeHandleResolver,
++	DohJsonHandleResolver,
++	LocalActorResolver,
++	PlcDidDocumentResolver,
++	WebDidDocumentResolver,
++	WellKnownHandleResolver,
++} from "@atcute/identity-resolver";
++import {
++	MemoryStore,
++	OAuthClient,
++	type OAuthSession,
++	type StoredSession,
++	type StoredState,
++} from "@atcute/oauth-node-client";
++
++import { createDbStore } from "./db-store.js";
++
++type Did = `did:${string}:${string}`;
++
++interface StorageCollectionLike<T = unknown> {
++	get(id: string): Promise<T | null>;
++	put(id: string, data: T): Promise<void>;
++	delete(id: string): Promise<boolean>;
++	deleteMany(ids: string[]): Promise<number>;
++	query(options?: { limit?: number }): Promise<{ items: Array<{ id: string; data: T }> }>;
++}
++
++type AuthProviderStorageMap = Record<string, StorageCollectionLike>;
++
++// Singleton OAuthClient instance (lazily created).
++// On Workers, the storage binding changes per request, so we store a mutable
++// reference that DB-backed stores read via a getter.
++let _client: OAuthClient | null = null;
++let _clientBaseUrl: string | null = null;
++let _currentStorage: AuthProviderStorageMap | null = null;
++let _clientHasStorage = false;
++
++function isLoopback(url: string): boolean {
++	try {
++		const parsed = new URL(url);
++		return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
++	} catch {
++		return false;
++	}
++}
++
++/**
++ * Get or create the AT Protocol OAuth client.
++ *
++ * The client is lazily initialized on first use and cached as a singleton.
++ * The baseUrl must be the public-facing URL of the EmDash site
++ * (used for client_id and redirect_uri).
++ *
++ * Uses a public client with PKCE in all environments:
++ * - Loopback (localhost/127.0.0.1): No client metadata needed — PDS derives
++ *   metadata from client_id URL parameters per RFC 8252.
++ * - Production (HTTPS): PDS fetches the client metadata document to verify
++ *   the client. No JWKS or key management needed.
++ *
++ * @param baseUrl - The site's public URL.
++ * @param storage - Auth provider storage collections from `getAuthProviderStorage()`.
++ *                  Pass `null` to use in-memory storage (dev only).
++ */
++export async function getAtprotoOAuthClient(
++	baseUrl: string,
++	storage?: AuthProviderStorageMap | null,
++): Promise<OAuthClient> {
++	// Normalize localhost ↔ 127.0.0.1 so the singleton survives the OAuth
++	// round-trip (authorize uses localhost, callback arrives on 127.0.0.1).
++	if (isLoopback(baseUrl)) {
++		baseUrl = baseUrl.replace("://localhost", "://127.0.0.1");
++	}
++
++	// Update the mutable storage reference so cached DB-backed stores use
++	// the current request's binding (critical on Workers).
++	if (storage) _currentStorage = storage;
++
++	// Return cached client if baseUrl matches and store backend hasn't upgraded.
++	// If the cached client uses MemoryStore but storage is now available, recreate
++	// with DB-backed stores so state survives across Workers requests.
++	if (_client && _clientBaseUrl === baseUrl && (!storage || _clientHasStorage)) {
++		return _client;
++	}
++
++	const actorResolver = new LocalActorResolver({
++		handleResolver: new CompositeHandleResolver({
++			methods: {
++				dns: new DohJsonHandleResolver({ dohUrl: "https://cloudflare-dns.com/dns-query" }),
++				http: new WellKnownHandleResolver(),
++			},
++		}),
++		didDocumentResolver: new CompositeDidDocumentResolver({
++			methods: {
++				plc: new PlcDidDocumentResolver(),
++				web: new WebDidDocumentResolver(),
++			},
++		}),
++	});
++
++	// Use plugin storage when available (required for multi-instance deployments
++	// like Cloudflare Workers where in-memory state doesn't survive across
++	// requests). Fall back to MemoryStore for local dev where the singleton
++	// process persists.
++	const stores = storage
++		? {
++				sessions: createDbStore<Did, StoredSession>(
++					() =>
++						_currentStorage!.sessions as StorageCollectionLike<{
++							value: StoredSession;
++							expiresAt: number | null;
++						}>,
++				),
++				states: createDbStore<string, StoredState>(
++					() =>
++						_currentStorage!.states as StorageCollectionLike<{
++							value: StoredState;
++							expiresAt: number | null;
++						}>,
++				),
++			}
++		: {
++				sessions: new MemoryStore<Did, StoredSession>(),
++				states: new MemoryStore<string, StoredState>(),
++			};
++
++	let client: OAuthClient;
++
++	if (isLoopback(baseUrl)) {
++		// Loopback public client for local development.
++		// AT Protocol spec allows loopback IPs with public clients.
++		// No client metadata endpoints needed — the PDS derives
++		// metadata from the client_id URL parameters per RFC 8252.
++		// baseUrl is already normalized to 127.0.0.1 above (RFC 8252).
++		client = new OAuthClient({
++			metadata: {
++				redirect_uris: [`${baseUrl}/_emdash/api/auth/atproto/callback`],
++				scope: "atproto transition:generic",
++			},
++			stores,
++			actorResolver,
++		});
++	} else {
++		// Public client for production (HTTPS).
++		// Uses PKCE for security — no client secret or key management needed.
++		// The PDS fetches the client metadata document to verify redirect_uris.
++		client = new OAuthClient({
++			metadata: {
++				client_id: `${baseUrl}/.well-known/atproto-client-metadata.json`,
++				redirect_uris: [`${baseUrl}/_emdash/api/auth/atproto/callback`],
++				scope: "atproto transition:generic",
++			},
++			stores,
++			actorResolver,
++		});
++	}
++
++	_client = client;
++	_clientBaseUrl = baseUrl;
++	_clientHasStorage = !!storage;
++
++	return client;
++}
++
++/**
++ * Resolve an AT Protocol user's display name and handle from their PDS.
++ *
++ * Uses the authenticated session to call com.atproto.repo.getRecord
++ * for the app.bsky.actor.profile record. Returns displayName and handle
++ * (falls back to DID if resolution fails).
++ */
++export async function resolveAtprotoProfile(
++	atprotoSession: OAuthSession,
++): Promise<{ displayName: string | null; handle: string }> {
++	const did = atprotoSession.did;
++
++	// Resolve handle and displayName as independent best-effort steps.
++	// Handle comes from getSession (authoritative PDS record).
++	// DisplayName comes from the profile record (optional, cosmetic).
++	let handle: string = did;
++	let displayName: string | null = null;
++
++	// 1. Handle via getSession (needed for allowlist checks — fetch independently)
++	try {
++		const sessionRes = await atprotoSession.handle("/xrpc/com.atproto.server.getSession");
++		if (sessionRes.ok) {
++			const sessionData = (await sessionRes.json()) as { handle?: string };
++			if (sessionData.handle) handle = sessionData.handle;
++		}
++	} catch (error) {
++		console.warn("[atproto-auth] Failed to resolve handle via getSession:", error);
++	}
++
++	// 2. DisplayName via profile record (cosmetic — failure is fine)
++	try {
++		const res = await atprotoSession.handle(
++			`/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=app.bsky.actor.profile&rkey=self`,
++		);
++		if (res.ok) {
++			const data = (await res.json()) as {
++				value?: { displayName?: string };
++			};
++			displayName = data.value?.displayName || null;
++		}
++	} catch (error) {
++		console.warn("[atproto-auth] Failed to resolve profile record:", error);
++	}
++
++	return { displayName, handle };
++}
+diff --git a/packages/auth-atproto/src/resolve-handle.ts b/packages/auth-atproto/src/resolve-handle.ts
+new file mode 100644
+index 0000000..632c98b
+--- /dev/null
++++ b/packages/auth-atproto/src/resolve-handle.ts
+@@ -0,0 +1,52 @@
++/**
++ * Independent AT Protocol handle resolution.
++ *
++ * Verifies the handle→DID binding directly against the handle's domain,
++ * without trusting any PDS or relay. This is critical for security when
++ * using handle-based allowlists — a malicious PDS could claim any handle
++ * for its DIDs, so we must verify independently.
++ *
++ * Uses @atcute/identity-resolver which supports:
++ * - DNS over HTTPS (works on Cloudflare Workers, no node:dns needed)
++ * - HTTP well-known (`https://{handle}/.well-known/atproto-did`)
++ * - Composite strategies (race both methods for speed)
++ */
++
++import {
++	CompositeHandleResolver,
++	DohJsonHandleResolver,
++	WellKnownHandleResolver,
++} from "@atcute/identity-resolver";
++
++let resolver: CompositeHandleResolver | undefined;
++
++function getResolver(): CompositeHandleResolver {
++	if (!resolver) {
++		resolver = new CompositeHandleResolver({
++			strategy: "race",
++			methods: {
++				dns: new DohJsonHandleResolver({ dohUrl: "https://cloudflare-dns.com/dns-query" }),
++				http: new WellKnownHandleResolver(),
++			},
++		});
++	}
++	return resolver;
++}
++
++/**
++ * Resolve an AT Protocol handle to a DID by verifying the binding
++ * directly against the handle's domain (DNS-over-HTTPS + HTTP, raced).
++ *
++ * Returns the verified DID, or null if resolution fails.
++ */
++export async function verifyHandleDID(handle: string): Promise<string | null> {
++	// Basic validation — must be at least `x.y` (atcute expects `${string}.${string}`)
++	if (!handle.includes(".")) return null;
++
++	try {
++		const did = await getResolver().resolve(handle as `${string}.${string}`);
++		return did;
++	} catch {
++		return null;
++	}
++}
+diff --git a/packages/auth-atproto/src/routes/callback.ts b/packages/auth-atproto/src/routes/callback.ts
+new file mode 100644
+index 0000000..a247ba6
+--- /dev/null
++++ b/packages/auth-atproto/src/routes/callback.ts
+@@ -0,0 +1,214 @@
++/**
++ * GET /_emdash/api/auth/atproto/callback
++ *
++ * Handles the OAuth callback from the user's PDS after authentication.
++ * Exchanges the authorization code for tokens, resolves the user's identity,
++ * finds or creates an EmDash user, and establishes a session.
++ *
++ * User lookup uses oauth_accounts (provider="atproto", provider_account_id=DID)
++ * rather than email, since AT Protocol doesn't guarantee email access.
++ *
++ * For the first user (setup flow), the real email from the setup wizard is used.
++ * For subsequent users, a synthetic email is generated from the DID.
++ */
++
++import type { APIRoute } from "astro";
++
++export const prerender = false;
++
++import {
++	Role,
++	toRoleLevel,
++	findOrCreateOAuthUser,
++	OAuthError,
++	type RoleLevel,
++	type OAuthProfile,
++} from "@emdash-cms/auth";
++import { createKyselyAdapter } from "@emdash-cms/auth/adapters/kysely";
++import type { AuthProviderDescriptor } from "emdash";
++import { finalizeSetup, OptionsRepository } from "emdash/api/route-utils";
++
++export const GET: APIRoute = async ({ request, locals, session, redirect }) => {
++	const { emdash } = locals;
++
++	if (!emdash?.db) {
++		return redirect(
++			`/_emdash/admin/login?error=server_error&message=${encodeURIComponent("Database not configured")}`,
++		);
++	}
++
++	try {
++		const url = new URL(request.url);
++		const baseUrl = url.origin;
++
++		// Handle OAuth errors from PDS
++		const error = url.searchParams.get("error");
++		const errorDescription = url.searchParams.get("error_description");
++		if (error) {
++			const message = errorDescription || error;
++			return redirect(
++				`/_emdash/admin/login?error=atproto_denied&message=${encodeURIComponent(message)}`,
++			);
++		}
++
++		// Exchange code for session via atcute
++		const { getAtprotoOAuthClient, resolveAtprotoProfile } =
++			await import("@emdash-cms/auth-atproto/oauth-client");
++		const { getAtprotoStorage } = await import("../storage.js");
++		const storage = await getAtprotoStorage(emdash as Parameters<typeof getAtprotoStorage>[0]);
++		const client = await getAtprotoOAuthClient(baseUrl, storage);
++		const { session: atprotoSession } = await client.callback(url.searchParams);
++
++		const did = atprotoSession.did;
++
++		// Resolve profile for display name and handle
++		const { displayName, handle } = await resolveAtprotoProfile(atprotoSession);
++
++		// Get auth config from authProviders
++		const providers = (
++			emdash.config as { authProviders?: AuthProviderDescriptor[] } | null | undefined
++		)?.authProviders;
++		const atprotoProvider = providers?.find((p) => p.id === "atproto");
++		const config = (atprotoProvider?.config ?? {}) as {
++			allowedDIDs?: string[];
++			allowedHandles?: string[];
++			defaultRole?: number;
++		};
++
++		// Check allowlists if configured (DID or handle match = allowed)
++		const hasAllowedDIDs = config.allowedDIDs && config.allowedDIDs.length > 0;
++		const hasAllowedHandles = config.allowedHandles && config.allowedHandles.length > 0;
++
++		if (hasAllowedDIDs || hasAllowedHandles) {
++			const didAllowed = hasAllowedDIDs && config.allowedDIDs!.includes(did);
++
++			let handleAllowed = false;
++			if (!didAllowed && hasAllowedHandles) {
++				// Independently verify the handle→DID binding before trusting it.
++				// A malicious PDS could claim any handle — we verify via DNS/HTTP.
++				const { verifyHandleDID } = await import("@emdash-cms/auth-atproto/resolve-handle");
++				const verifiedDid = await verifyHandleDID(handle);
++
++				if (verifiedDid === did) {
++					const normalizedHandle = handle.toLowerCase();
++					handleAllowed = config.allowedHandles!.some((pattern) => {
++						const p = pattern.toLowerCase();
++						return (
++							normalizedHandle === p ||
++							(p.startsWith("*.") && normalizedHandle.endsWith(p.slice(1)))
++						);
++					});
++				} else {
++					console.warn(
++						`[atproto-auth] Handle verification failed for ${handle}: expected DID ${did}, got ${verifiedDid}`,
++					);
++				}
++			}
++
++			if (!didAllowed && !handleAllowed) {
++				return redirect(
++					`/_emdash/admin/login?error=not_allowed&message=${encodeURIComponent("Your account is not in the allowlist")}`,
++				);
++			}
++		}
++
++		// Resolve default role from config
++		let defaultRole: RoleLevel = Role.SUBSCRIBER;
++		try {
++			if (config.defaultRole != null) defaultRole = toRoleLevel(config.defaultRole);
++		} catch {
++			console.warn(
++				`[atproto-auth] Invalid defaultRole ${config.defaultRole}, using SUBSCRIBER (${Role.SUBSCRIBER})`,
++			);
++		}
++
++		// Check setup_complete as the authoritative first-user gate.
++		// Using an option flag instead of countUsers() avoids a TOCTOU race
++		// where two concurrent callbacks both see 0 users and both create admins.
++		const adapter = createKyselyAdapter(emdash.db);
++		const options = new OptionsRepository(emdash.db);
++		const setupComplete = await options.get("emdash:setup_complete");
++		const isFirstUser = setupComplete !== true && setupComplete !== "true";
++
++		// Build synthetic email — AT Protocol doesn't guarantee email access.
++		// For the first user, read the real email from the setup wizard state.
++		let email: string;
++		if (isFirstUser) {
++			const setupState = await options.get<Record<string, unknown>>("emdash:setup_state");
++			email = (setupState?.email as string) || `${did.replaceAll(":", "-")}@atproto.invalid`;
++		} else {
++			email = `${did.replaceAll(":", "-")}@atproto.invalid`;
++		}
++
++		const profile: OAuthProfile = {
++			id: did,
++			email,
++			name: displayName || handle,
++			avatarUrl: null,
++			emailVerified: isFirstUser,
++		};
++
++		// Use shared find-or-create with canSelfSignup policy.
++		// When no allowlists are configured, forbid self-signup — only the
++		// initial admin (first user during setup) is allowed through.
++		const user = await findOrCreateOAuthUser(adapter, "atproto", profile, async () => {
++			if (isFirstUser) {
++				return { allowed: true, role: Role.ADMIN };
++			}
++			if (!hasAllowedDIDs && !hasAllowedHandles) {
++				return null;
++			}
++			return { allowed: true, role: defaultRole };
++		});
++
++		if (isFirstUser) {
++			// finalizeSetup is idempotent — safe if two callbacks race past the check
++			await finalizeSetup(emdash.db);
++			console.log(`[atproto-auth] Setup complete: created admin user via atproto (${did})`);
++		}
++
++		// Update display name on each login in case it changed
++		const newName = displayName || handle;
++		if (user.name !== newName) {
++			await adapter.updateUser(user.id, { name: newName });
++		}
++
++		// Check if user is disabled
++		if (user.disabled) {
++			return redirect(
++				`/_emdash/admin/login?error=account_disabled&message=${encodeURIComponent("Account disabled")}`,
++			);
++		}
++
++		// Create Astro session
++		if (session) {
++			session.set("user", { id: user.id });
++		}
++
++		// Redirect to admin dashboard
++		return redirect("/_emdash/admin");
++	} catch (callbackError) {
++		console.error("[atproto-auth] Callback error:", callbackError);
++
++		let message = "AT Protocol authentication failed. Please try again.";
++		let errorCode = "atproto_error";
++
++		if (callbackError instanceof OAuthError) {
++			errorCode = callbackError.code;
++			switch (callbackError.code) {
++				case "signup_not_allowed":
++					message = "Self-signup is not allowed. Please contact an administrator.";
++					break;
++				case "user_not_found":
++					message = "Your account was not found. It may have been deleted.";
++					break;
++				default:
++					break;
++			}
++		}
++
++		return redirect(
++			`/_emdash/admin/login?error=${errorCode}&message=${encodeURIComponent(message)}`,
++		);
++	}
++};
+diff --git a/packages/auth-atproto/src/routes/client-metadata.ts b/packages/auth-atproto/src/routes/client-metadata.ts
+new file mode 100644
+index 0000000..602bd0c
+--- /dev/null
++++ b/packages/auth-atproto/src/routes/client-metadata.ts
+@@ -0,0 +1,37 @@
++/**
++ * GET /.well-known/atproto-client-metadata.json
++ *
++ * Serves the OAuth client metadata document required by the AT Protocol OAuth spec.
++ * The user's PDS fetches this URL during authorization to verify the client.
++ */
++
++import type { APIRoute } from "astro";
++
++export const prerender = false;
++
++export const GET: APIRoute = async ({ request }) => {
++	const baseUrl = new URL(request.url).origin;
++
++	// Build metadata statically — no keyset or OAuthClient needed.
++	// This must be fast because PDS authorization servers fetch it
++	// during PAR with short timeouts (~1-2s).
++	const metadata = {
++		client_id: `${baseUrl}/.well-known/atproto-client-metadata.json`,
++		redirect_uris: [`${baseUrl}/_emdash/api/auth/atproto/callback`],
++		scope: "atproto transition:generic",
++		application_type: "web",
++		subject_type: "public",
++		response_types: ["code"],
++		grant_types: ["authorization_code", "refresh_token"],
++		token_endpoint_auth_method: "none",
++		dpop_bound_access_tokens: true,
++	};
++
++	return new Response(JSON.stringify(metadata), {
++		headers: {
++			"Content-Type": "application/json",
++			"Cache-Control": "public, max-age=3600",
++			"Access-Control-Allow-Origin": "*",
++		},
++	});
++};
+diff --git a/packages/auth-atproto/src/routes/login.ts b/packages/auth-atproto/src/routes/login.ts
+new file mode 100644
+index 0000000..32354d8
+--- /dev/null
++++ b/packages/auth-atproto/src/routes/login.ts
+@@ -0,0 +1,43 @@
++/**
++ * POST /_emdash/api/auth/atproto/login
++ *
++ * Initiates the AT Protocol OAuth flow by generating an authorization URL.
++ * The client should redirect the browser to the returned URL.
++ */
++
++import type { APIRoute } from "astro";
++
++export const prerender = false;
++
++import type { ActorIdentifier } from "@atcute/lexicons";
++import { apiError, apiSuccess, handleError, isParseError, parseBody } from "emdash/api/route-utils";
++import { atprotoLoginBody } from "emdash/api/schemas";
++
++export const POST: APIRoute = async ({ request, locals }) => {
++	const { emdash } = locals;
++
++	if (!emdash?.db) {
++		return apiError("NOT_CONFIGURED", "EmDash is not initialized", 500);
++	}
++
++	try {
++		const body = await parseBody(request, atprotoLoginBody);
++		if (isParseError(body)) return body;
++
++		const url = new URL(request.url);
++		const baseUrl = url.origin;
++
++		const { getAtprotoOAuthClient } = await import("@emdash-cms/auth-atproto/oauth-client");
++		const { getAtprotoStorage } = await import("../storage.js");
++		const storage = await getAtprotoStorage(emdash as Parameters<typeof getAtprotoStorage>[0]);
++		const client = await getAtprotoOAuthClient(baseUrl, storage);
++
++		const { url: authUrl } = await client.authorize({
++			target: { type: "account", identifier: body.handle as ActorIdentifier },
++		});
++
++		return apiSuccess({ url: authUrl.toString() });
++	} catch (error) {
++		return handleError(error, "Failed to start AT Protocol login", "ATPROTO_LOGIN_ERROR");
++	}
++};
+diff --git a/packages/auth-atproto/src/routes/setup-admin.ts b/packages/auth-atproto/src/routes/setup-admin.ts
+new file mode 100644
+index 0000000..15c30e6
+--- /dev/null
++++ b/packages/auth-atproto/src/routes/setup-admin.ts
+@@ -0,0 +1,72 @@
++/**
++ * POST /_emdash/api/setup/atproto-admin
++ *
++ * Step 2 of setup for atproto auth: initiate OAuth flow with user's PDS.
++ * Returns the authorization URL for the client to redirect to.
++ *
++ * The actual admin creation happens in the OAuth callback
++ * (routes/callback.ts) when the PDS redirects back.
++ */
++
++import type { APIRoute } from "astro";
++
++export const prerender = false;
++
++import type { ActorIdentifier } from "@atcute/lexicons";
++import {
++	apiError,
++	apiSuccess,
++	handleError,
++	isParseError,
++	OptionsRepository,
++	parseBody,
++} from "emdash/api/route-utils";
++import { setupAtprotoAdminBody } from "emdash/api/schemas";
++
++export const POST: APIRoute = async ({ request, locals }) => {
++	const { emdash } = locals;
++
++	if (!emdash?.db) {
++		return apiError("NOT_CONFIGURED", "EmDash is not initialized", 500);
++	}
++
++	try {
++		// Check if setup is already complete
++		const options = new OptionsRepository(emdash.db);
++		const setupComplete = await options.get("emdash:setup_complete");
++
++		if (setupComplete === true || setupComplete === "true") {
++			return apiError("SETUP_COMPLETE", "Setup already complete", 400);
++		}
++
++		// Parse request body
++		const body = await parseBody(request, setupAtprotoAdminBody);
++		if (isParseError(body)) return body;
++
++		// Merge into existing setup state (preserves title/tagline from step 1)
++		const existing = (await options.get<Record<string, unknown>>("emdash:setup_state")) ?? {};
++		await options.set("emdash:setup_state", {
++			...existing,
++			step: "atproto_admin",
++			handle: body.handle,
++		});
++
++		// Get OAuth client and generate authorization URL
++		const url = new URL(request.url);
++		const baseUrl = url.origin;
++		const { getAtprotoOAuthClient } = await import("@emdash-cms/auth-atproto/oauth-client");
++		const { getAtprotoStorage } = await import("../storage.js");
++		const storage = await getAtprotoStorage(emdash as Parameters<typeof getAtprotoStorage>[0]);
++		const client = await getAtprotoOAuthClient(baseUrl, storage);
++
++		const { url: authUrl } = await client.authorize({
++			target: { type: "account", identifier: body.handle as ActorIdentifier },
++		});
++
++		return apiSuccess({
++			url: authUrl.toString(),
++		});
++	} catch (error) {
++		return handleError(error, "Failed to start AT Protocol setup", "SETUP_ATPROTO_ERROR");
++	}
++};
+diff --git a/packages/auth-atproto/src/storage.ts b/packages/auth-atproto/src/storage.ts
+new file mode 100644
+index 0000000..aed8a01
+--- /dev/null
++++ b/packages/auth-atproto/src/storage.ts
+@@ -0,0 +1,38 @@
++/**
++ * Auth provider storage accessor.
++ *
++ * Resolves the atproto auth provider's storage collections from the
++ * EmDash runtime config. Used by route handlers to get storage for
++ * the OAuth client.
++ */
++
++import type { Kysely } from "kysely";
++
++interface AuthProviderDescriptorLike {
++	id: string;
++	storage?: Record<string, { indexes?: Array<string | string[]> }>;
++}
++
++interface EmdashLocals {
++	db: Kysely<unknown>;
++	config: { authProviders?: AuthProviderDescriptorLike[] };
++}
++
++/**
++ * Get the auth provider storage collections for the atproto provider.
++ * Returns null if the provider has no storage declared or is not found.
++ */
++export async function getAtprotoStorage(
++	emdash: EmdashLocals,
++	// eslint-disable-next-line @typescript-eslint/no-explicit-any
++): Promise<any> {
++	const { getAuthProviderStorage } = await import("emdash/api/route-utils");
++	const provider = emdash.config.authProviders?.find((p) => p.id === "atproto");
++	if (!provider?.storage) return null;
++
++	return getAuthProviderStorage(
++		emdash.db as Parameters<typeof getAuthProviderStorage>[0],
++		"atproto",
++		provider.storage as Parameters<typeof getAuthProviderStorage>[2],
++	);
++}
+diff --git a/packages/core/src/astro/middleware.ts b/packages/core/src/astro/middleware.ts
+index 6747522..c5ff870 100644
+--- a/packages/core/src/astro/middleware.ts
++++ b/packages/core/src/astro/middleware.ts
+@@ -45,6 +45,7 @@ import type { SandboxRunner } from "../plugins/sandbox/types.js";
+ import type { ResolvedPlugin } from "../plugins/types.js";
+ import { runWithContext } from "../request-context.js";
+ import type { EmDashConfig } from "./integration/runtime.js";
++import type { EmDashHandlers } from "./types.js";
+ 
+ // Cached runtime instance (persists across requests within worker)
+ let runtimeInstance: EmDashRuntime | null = null;
+@@ -177,15 +178,33 @@ function setBaselineSecurityHeaders(response: Response): void {
+ 
+ /** Public routes that require the runtime (sitemap, robots.txt, etc.) */
+ const PUBLIC_RUNTIME_ROUTES = new Set(["/sitemap.xml", "/robots.txt"]);
++const SITEMAP_COLLECTION_RE = /^\/sitemap-[a-z][a-z0-9_]*\.xml$/;
+ 
+ export const onRequest = defineMiddleware(async (context, next) => {
+ 	const { request, locals, cookies } = context;
+ 	const url = context.url;
+ 
++	// Fast path: routes outside /_emdash/ that plugins inject (e.g.,
++	// /.well-known/atproto-client-metadata.json) skip the entire runtime
++	// init + middleware chain. External servers fetch these with tight
++	// timeouts (~1-2s) so they must respond quickly even on cold starts.
++	if (!url.pathname.startsWith("/_emdash") && virtualConfig?.authProviders) {
++		const isPluginFastRoute = virtualConfig.authProviders.some(
++			(p: { routes?: { pattern?: string }[] }) =>
++				p.routes?.some((r: { pattern?: string }) => r.pattern && url.pathname === r.pattern),
++		);
++		if (isPluginFastRoute) {
++			const response = await next();
++			setBaselineSecurityHeaders(response);
++			return response;
++		}
++	}
++
+ 	// Process /_emdash routes and public routes with an active session
+ 	// (logged-in editors need the runtime for toolbar/visual editing on public pages)
+ 	const isEmDashRoute = url.pathname.startsWith("/_emdash");
+-	const isPublicRuntimeRoute = PUBLIC_RUNTIME_ROUTES.has(url.pathname);
++	const isPublicRuntimeRoute =
++		PUBLIC_RUNTIME_ROUTES.has(url.pathname) || SITEMAP_COLLECTION_RE.test(url.pathname);
+ 
+ 	// Check for edit mode cookie - editors viewing public pages need the runtime
+ 	// so auth middleware can verify their session for visual editing
+@@ -198,7 +217,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
+ 	const playgroundDb = locals.__playgroundDb;
+ 
+ 	if (!isEmDashRoute && !isPublicRuntimeRoute && !hasEditCookie && !hasPreviewToken) {
+-		const sessionUser = await context.session?.get("user");
++		const sessionUser = context.isPrerendered ? null : await context.session?.get("user");
+ 		if (!sessionUser && !playgroundDb) {
+ 			// On a fresh deployment the database may be completely empty.
+ 			// Public pages call getSiteSettings() / getMenu() via getDb(), which
+@@ -222,6 +241,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
+ 				}
+ 			}
+ 
++			// Initialize the runtime for page:metadata and page:fragments hooks.
++			// The runtime is a cached singleton — after the first request,
++			// getRuntime() is just a null-check. This enables SEO plugins to
++			// contribute meta tags for all visitors, not just logged-in editors.
++			const config = getConfig();
++			if (config) {
++				try {
++					const runtime = await getRuntime(config);
++					setupVerified = true;
++					// eslint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- partial object; getPageRuntime() only checks for these two methods
++					locals.emdash = {
++						collectPageMetadata: runtime.collectPageMetadata.bind(runtime),
++						collectPageFragments: runtime.collectPageFragments.bind(runtime),
++					} as EmDashHandlers;
++				} catch {
++					// Non-fatal — EmDashHead will fall back to base SEO contributions
++				}
++			}
++
+ 			const response = await next();
+ 			setBaselineSecurityHeaders(response);
+ 			return response;
+@@ -298,6 +336,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
+ 				getMediaProvider: runtime.getMediaProvider.bind(runtime),
+ 				getMediaProviderList: runtime.getMediaProviderList.bind(runtime),
+ 
++				// Page contribution methods (for EmDashHead/EmDashBodyStart/EmDashBodyEnd)
++				collectPageMetadata: runtime.collectPageMetadata.bind(runtime),
++				collectPageFragments: runtime.collectPageFragments.bind(runtime),
++
+ 				// Direct access (for advanced use cases)
+ 				storage: runtime.storage,
+ 				db: runtime.db,
+@@ -350,7 +392,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
+ 			const d1Binding = (virtualGetD1Binding as (config: unknown) => unknown)(dbConfig);
+ 
+ 			if (d1Binding && typeof d1Binding === "object" && "withSession" in d1Binding) {
+-				const isAuthenticated = !!(await context.session?.get("user"));
++				const isAuthenticated = context.isPrerendered
++					? false
++					: !!(await context.session?.get("user"));
+ 				const isWrite = request.method !== "GET" && request.method !== "HEAD";
+ 
+ 				// Determine session constraint:
+diff --git a/packages/core/src/auth/mode.ts b/packages/core/src/auth/mode.ts
+index e59998a..45a46db 100644
+--- a/packages/core/src/auth/mode.ts
++++ b/packages/core/src/auth/mode.ts
+@@ -6,9 +6,21 @@
+  */
+ 
+ import type { EmDashConfig } from "../astro/integration/runtime.js";
+-import type { AuthDescriptor, AuthResult, ExternalAuthConfig } from "./types.js";
++import type {
++	AuthDescriptor,
++	AuthProviderDescriptor,
++	AuthRouteDescriptor,
++	AuthResult,
++	ExternalAuthConfig,
++} from "./types.js";
+ 
+-export type { AuthDescriptor, AuthResult, ExternalAuthConfig };
++export type {
++	AuthDescriptor,
++	AuthProviderDescriptor,
++	AuthRouteDescriptor,
++	AuthResult,
++	ExternalAuthConfig,
++};
+ 
+ /**
+  * Passkey auth mode (default)
+@@ -59,7 +71,7 @@ export function getAuthMode(
+ ): AuthMode {
+ 	const auth = config?.auth;
+ 
+-	// Check for AuthDescriptor (new style)
++	// Check for AuthDescriptor (transparent external auth like Cloudflare Access)
+ 	if (auth && "entrypoint" in auth && auth.entrypoint) {
+ 		return {
+ 			type: "external",
+diff --git a/packages/core/src/auth/types.ts b/packages/core/src/auth/types.ts
+index 23fc2af..5218501 100644
+--- a/packages/core/src/auth/types.ts
++++ b/packages/core/src/auth/types.ts
+@@ -2,7 +2,13 @@
+  * Auth Provider Types
+  *
+  * Defines the interfaces for pluggable authentication providers.
+- * Providers like Cloudflare Access implement these interfaces.
++ *
++ * Two systems coexist:
++ * - `AuthDescriptor` — transparent auth (Cloudflare Access) that authenticates
++ *   every request via headers/cookies. No login UI needed.
++ * - `AuthProviderDescriptor` — pluggable login methods (GitHub, Google,
++ *   AT Protocol, etc.) that appear as options on the login page and setup
++ *   wizard. Passkey is built-in; providers are additive.
+  */
+ 
+ /**
+@@ -22,10 +28,10 @@ export interface AuthResult {
+ }
+ 
+ /**
+- * Auth descriptor - returned by auth adapter functions (e.g., access())
++ * Auth descriptor — transparent auth providers (e.g., Cloudflare Access).
+  *
+- * Similar to DatabaseDescriptor and StorageDescriptor, this allows
+- * auth providers to be configured at build time and loaded at runtime.
++ * These authenticate every request via headers/cookies. No login UI needed.
++ * The module's `authenticate()` function is called by middleware on each request.
+  */
+ export interface AuthDescriptor {
+ 	/**
+@@ -64,6 +70,110 @@ export interface AuthProviderModule {
+ 	authenticate(request: Request, config: unknown): Promise<AuthResult>;
+ }
+ 
++// ---------------------------------------------------------------------------
++// Pluggable Auth Providers (additive login methods)
++// ---------------------------------------------------------------------------
++
++/**
++ * Descriptor for a pluggable auth provider.
++ *
++ * Auth providers appear as login options on the login page and setup wizard.
++ * They coexist with passkey (which is built-in) and with each other.
++ * Any provider can be used to create the initial admin account.
++ *
++ * @example
++ * ```ts
++ * // astro.config.ts
++ * import { atproto } from "@emdash-cms/auth-atproto";
++ *
++ * emdash({
++ *   authProviders: [atproto(), github(), google()],
++ * })
++ * ```
++ */
++export interface AuthProviderDescriptor {
++	/** Unique provider ID (e.g., "github", "atproto") */
++	id: string;
++
++	/** Human-readable label for UI (e.g., "GitHub", "AT Protocol") */
++	label: string;
++
++	/** Provider-specific config (JSON-serializable) */
++	config?: unknown;
++
++	/**
++	 * Module exporting React components for the admin UI.
++	 * Statically imported at build time via virtual module.
++	 *
++	 * The module should export components matching `AuthProviderAdminExports`.
++	 */
++	adminEntry?: string;
++
++	/**
++	 * Astro route handlers this provider needs injected at build time.
++	 * Used for login initiation, OAuth callbacks, well-known endpoints, etc.
++	 */
++	routes?: AuthRouteDescriptor[];
++
++	/**
++	 * URL prefixes/paths that should bypass auth middleware.
++	 * Added to the public routes set so login/callback endpoints work
++	 * for unauthenticated users.
++	 */
++	publicRoutes?: string[];
++
++	/**
++	 * Storage collections for persistent auth state (e.g., OAuth sessions).
++	 * Same format as plugin storage — collections are stored in the shared
++	 * `_plugin_storage` table namespaced under `auth:<providerId>`.
++	 *
++	 * Access via `getAuthProviderStorage()` from `emdash/api/route-utils`.
++	 */
++	storage?: Record<
++		string,
++		{ indexes?: Array<string | string[]>; uniqueIndexes?: Array<string | string[]> }
++	>;
++}
++
++/**
++ * A route that an auth provider needs injected into the Astro app.
++ */
++export interface AuthRouteDescriptor {
++	/** URL pattern (e.g., "/_emdash/api/auth/atproto/login") */
++	pattern: string;
++	/** Module specifier for the Astro route handler */
++	entrypoint: string;
++}
++
++/**
++ * Expected exports from an auth provider's `adminEntry` module.
++ *
++ * All exports are optional. Providers export whichever components
++ * make sense for their auth flow.
++ */
++export interface AuthProviderAdminExports {
++	/**
++	 * Compact button for the login page (icon + label).
++	 * Used for providers with a simple redirect flow (GitHub, Google).
++	 * Rendered in the "Or continue with" section.
++	 */
++	LoginButton?: import("react").ComponentType;
++
++	/**
++	 * Full login form for providers that need custom input.
++	 * Used for providers like AT Protocol that need a handle field.
++	 * Rendered as an expandable section on the login page.
++	 */
++	LoginForm?: import("react").ComponentType;
++
++	/**
++	 * Setup wizard step for creating the admin account via this provider.
++	 * When present, this provider appears as an option in the setup wizard's
++	 * "Create admin account" step.
++	 */
++	SetupStep?: import("react").ComponentType<{ onComplete: () => void }>;
++}
++
+ /**
+  * Configuration options common to external auth providers
+  */
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "Get-Command node,npm,corepack,jq -ErrorAction SilentlyContinue | Select-Object Name,Source; Get-Content package.json; rg --files -g AGENTS.md -g '*lock*' -g '*oauth*' packages/auth-atproto" in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 1449ms:
+
+packages/auth-atproto\tests\oauth-client.test.ts
+packages/auth-atproto\src\oauth-client.ts
+Name         Source
+----         ------
+node.exe     C:\Program Files\nodejs\node.exe
+npm.ps1      C:\Program Files\nodejs\npm.ps1
+corepack.cmd C:\Program Files\nodejs\corepack.cmd
+{
+	"name": "emdash-workspace",
+	"private": true,
+	"type": "module",
+	"version": "1.0.0",
+	"description": "Agent-portable reimplementation of WordPress on Astro",
+	"scripts": {
+		"typecheck": "pnpm run --filter {./packages/**} typecheck",
+		"typecheck:demos": "pnpm run --workspace-concurrency=1 --filter {./demos/*} --filter !@emdash-cms/demo-cloudflare typecheck",
+		"typecheck:templates": "pnpm run --workspace-concurrency=1 --filter {./templates/*} typecheck",
+		"check": "pnpm run typecheck && pnpm run --filter {./packages/*} check",
+		"test": "pnpm run --filter {./packages/*} test",
+		"test:unit": "pnpm run --filter emdash --filter @emdash-cms/auth --filter @emdash-cms/blocks --filter @emdash-cms/gutenberg-to-portable-text --filter @emdash-cms/marketplace test",
+		"test:browser": "pnpm run --filter @emdash-cms/admin test",
+		"test:e2e": "playwright test",
+		"test:e2e:ui": "playwright test --ui",
+		"build": "pnpm run --filter {./packages/**} build",
+		"format": "oxfmt --ignore-path .gitignore && prettier --write .",
+		"format:check": "oxfmt --ignore-path .gitignore --check && prettier --check .",
+		"format:astro": "prettier --write .",
+		"lint": "oxlint --type-aware",
+		"lint:quick": "oxlint -f json",
+		"lint:json": "oxlint --type-aware -f json",
+		"lint:fix": "oxlint --type-aware --fix",
+		"knip": "knip --no-exit-code --exclude unlisted,unresolved,exports,types,duplicates",
+		"new": "create-emdash",
+		"screenshots": "node scripts/screenshot-all-templates.mjs",
+		"locale:extract": "pnpm --filter @emdash-cms/admin locale:extract",
+		"locale:compile": "pnpm --filter @emdash-cms/admin locale:compile"
+	},
+	"keywords": [],
+	"author": "Matt Kane",
+	"license": "MIT",
+	"devDependencies": {
+		"@axe-core/playwright": "^4.11.1",
+		"@changesets/changelog-github": "^0.5.2",
+		"@changesets/cli": "^2.29.8",
+		"@e18e/eslint-plugin": "^0.2.0",
+		"@lunariajs/core": "https://pkg.pr.new/lunariajs/lunaria/@lunariajs/core@83617cc",
+		"@playwright/test": "^1.58.0",
+		"@types/node": "catalog:",
+		"@typescript/native-preview": "^7.0.0-dev",
+		"emdash": "workspace:*",
+		"knip": "^5.84.1",
+		"oxfmt": "^0.34.0",
+		"oxlint": "^1.49.0",
+		"oxlint-tsgolint": "^0.15.0",
+		"prettier": "^3.8.1",
+		"prettier-plugin-astro": "^0.14.1",
+		"typescript": "6.0.0-beta"
+	},
+	"packageManager": "pnpm@10.28.0",
+	"pnpm": {
+		"onlyBuiltDependencies": [
+			"better-sqlite3",
+			"esbuild",
+			"workerd"
+		]
+	}
+}
+
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'Get-Content packages/auth-atproto/src/routes/callback.ts; Get-Content packages/auth-atproto/src/oauth-client.ts; Get-Content packages/auth-atproto/src/resolve-handle.ts' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 493ms:
+/**
+ * GET /_emdash/api/auth/atproto/callback
+ *
+ * Handles the OAuth callback from the user's PDS after authentication.
+ * Exchanges the authorization code for tokens, resolves the user's identity,
+ * finds or creates an EmDash user, and establishes a session.
+ *
+ * User lookup uses oauth_accounts (provider="atproto", provider_account_id=DID)
+ * rather than email, since AT Protocol doesn't guarantee email access.
+ *
+ * For the first user (setup flow), the real email from the setup wizard is used.
+ * For subsequent users, a synthetic email is generated from the DID.
+ */
+
+import type { APIRoute } from "astro";
+
+export const prerender = false;
+
+import {
+	Role,
+	toRoleLevel,
+	findOrCreateOAuthUser,
+	OAuthError,
+	type RoleLevel,
+	type OAuthProfile,
+} from "@emdash-cms/auth";
+import { createKyselyAdapter } from "@emdash-cms/auth/adapters/kysely";
+import type { AuthProviderDescriptor } from "emdash";
+import { finalizeSetup, OptionsRepository } from "emdash/api/route-utils";
+
+export const GET: APIRoute = async ({ request, locals, session, redirect }) => {
+	const { emdash } = locals;
+
+	if (!emdash?.db) {
+		return redirect(
+			`/_emdash/admin/login?error=server_error&message=${encodeURIComponent("Database not configured")}`,
+		);
+	}
+
+	try {
+		const url = new URL(request.url);
+		const baseUrl = url.origin;
+
+		// Handle OAuth errors from PDS
+		const error = url.searchParams.get("error");
+		const errorDescription = url.searchParams.get("error_description");
+		if (error) {
+			const message = errorDescription || error;
+			return redirect(
+				`/_emdash/admin/login?error=atproto_denied&message=${encodeURIComponent(message)}`,
+			);
+		}
+
+		// Exchange code for session via atcute
+		const { getAtprotoOAuthClient, resolveAtprotoProfile } =
+			await import("@emdash-cms/auth-atproto/oauth-client");
+		const { getAtprotoStorage } = await import("../storage.js");
+		const storage = await getAtprotoStorage(emdash as Parameters<typeof getAtprotoStorage>[0]);
+		const client = await getAtprotoOAuthClient(baseUrl, storage);
+		const { session: atprotoSession } = await client.callback(url.searchParams);
+
+		const did = atprotoSession.did;
+
+		// Resolve profile for display name and handle
+		const { displayName, handle } = await resolveAtprotoProfile(atprotoSession);
+
+		// Get auth config from authProviders
+		const providers = (
+			emdash.config as { authProviders?: AuthProviderDescriptor[] } | null | undefined
+		)?.authProviders;
+		const atprotoProvider = providers?.find((p) => p.id === "atproto");
+		const config = (atprotoProvider?.config ?? {}) as {
+			allowedDIDs?: string[];
+			allowedHandles?: string[];
+			defaultRole?: number;
+		};
+
+		// Check allowlists if configured (DID or handle match = allowed)
+		const hasAllowedDIDs = config.allowedDIDs && config.allowedDIDs.length > 0;
+		const hasAllowedHandles = config.allowedHandles && config.allowedHandles.length > 0;
+
+		if (hasAllowedDIDs || hasAllowedHandles) {
+			const didAllowed = hasAllowedDIDs && config.allowedDIDs!.includes(did);
+
+			let handleAllowed = false;
+			if (!didAllowed && hasAllowedHandles) {
+				// Independently verify the handle→DID binding before trusting it.
+				// A malicious PDS could claim any handle — we verify via DNS/HTTP.
+				const { verifyHandleDID } = await import("@emdash-cms/auth-atproto/resolve-handle");
+				const verifiedDid = await verifyHandleDID(handle);
+
+				if (verifiedDid === did) {
+					const normalizedHandle = handle.toLowerCase();
+					handleAllowed = config.allowedHandles!.some((pattern) => {
+						const p = pattern.toLowerCase();
+						return (
+							normalizedHandle === p ||
+							(p.startsWith("*.") && normalizedHandle.endsWith(p.slice(1)))
+						);
+					});
+				} else {
+					console.warn(
+						`[atproto-auth] Handle verification failed for ${handle}: expected DID ${did}, got ${verifiedDid}`,
+					);
+				}
+			}
+
+			if (!didAllowed && !handleAllowed) {
+				return redirect(
+					`/_emdash/admin/login?error=not_allowed&message=${encodeURIComponent("Your account is not in the allowlist")}`,
+				);
+			}
+		}
+
+		// Resolve default role from config
+		let defaultRole: RoleLevel = Role.SUBSCRIBER;
+		try {
+			if (config.defaultRole != null) defaultRole = toRoleLevel(config.defaultRole);
+		} catch {
+			console.warn(
+				`[atproto-auth] Invalid defaultRole ${config.defaultRole}, using SUBSCRIBER (${Role.SUBSCRIBER})`,
+			);
+		}
+
+		// Check setup_complete as the authoritative first-user gate.
+		// Using an option flag instead of countUsers() avoids a TOCTOU race
+		// where two concurrent callbacks both see 0 users and both create admins.
+		const adapter = createKyselyAdapter(emdash.db);
+		const options = new OptionsRepository(emdash.db);
+		const setupComplete = await options.get("emdash:setup_complete");
+		const isFirstUser = setupComplete !== true && setupComplete !== "true";
+
+		// Build synthetic email — AT Protocol doesn't guarantee email access.
+		// For the first user, read the real email from the setup wizard state.
+		let email: string;
+		if (isFirstUser) {
+			const setupState = await options.get<Record<string, unknown>>("emdash:setup_state");
+			email = (setupState?.email as string) || `${did.replaceAll(":", "-")}@atproto.invalid`;
+		} else {
+			email = `${did.replaceAll(":", "-")}@atproto.invalid`;
+		}
+
+		const profile: OAuthProfile = {
+			id: did,
+			email,
+			name: displayName || handle,
+			avatarUrl: null,
+			emailVerified: isFirstUser,
+		};
+
+		// Use shared find-or-create with canSelfSignup policy.
+		// When no allowlists are configured, forbid self-signup — only the
+		// initial admin (first user during setup) is allowed through.
+		const user = await findOrCreateOAuthUser(adapter, "atproto", profile, async () => {
+			if (isFirstUser) {
+				return { allowed: true, role: Role.ADMIN };
+			}
+			if (!hasAllowedDIDs && !hasAllowedHandles) {
+				return null;
+			}
+			return { allowed: true, role: defaultRole };
+		});
+
+		if (isFirstUser) {
+			// finalizeSetup is idempotent — safe if two callbacks race past the check
+			await finalizeSetup(emdash.db);
+			console.log(`[atproto-auth] Setup complete: created admin user via atproto (${did})`);
+		}
+
+		// Update display name on each login in case it changed
+		const newName = displayName || handle;
+		if (user.name !== newName) {
+			await adapter.updateUser(user.id, { name: newName });
+		}
+
+		// Check if user is disabled
+		if (user.disabled) {
+			return redirect(
+				`/_emdash/admin/login?error=account_disabled&message=${encodeURIComponent("Account disabled")}`,
+			);
+		}
+
+		// Create Astro session
+		if (session) {
+			session.set("user", { id: user.id });
+		}
+
+		// Redirect to admin dashboard
+		return redirect("/_emdash/admin");
+	} catch (callbackError) {
+		console.error("[atproto-auth] Callback error:", callbackError);
+
+		let message = "AT Protocol authentication failed. Please try again.";
+		let errorCode = "atproto_error";
+
+		if (callbackError instanceof OAuthError) {
+			errorCode = callbackError.code;
+			switch (callbackError.code) {
+				case "signup_not_allowed":
+					message = "Self-signup is not allowed. Please contact an administrator.";
+					break;
+				case "user_not_found":
+					message = "Your account was not found. It may have been deleted.";
+					break;
+				default:
+					break;
+			}
+		}
+
+		return redirect(
+			`/_emdash/admin/login?error=${errorCode}&message=${encodeURIComponent(message)}`,
+		);
+	}
+};
+/**
+ * AT Protocol OAuth Client
+ *
+ * Creates and manages the @atcute/oauth-node-client OAuthClient instance
+ * for AT Protocol PDS authentication.
+ *
+ * The OAuthClient handles all atproto-specific OAuth complexity:
+ * - DPoP (proof-of-possession tokens)
+ * - PAR (Pushed Authorization Requests)
+ * - PKCE (Proof Key for Code Exchange)
+ * - Session management with automatic token refresh
+ * - Actor resolution (handle → DID → PDS)
+ *
+ * Uses a public client with PKCE in all environments. Per the AT Protocol
+ * OAuth spec, public clients have a 2-week session lifetime cap (vs unlimited
+ * for confidential clients), which is acceptable for a CMS admin panel.
+ * This avoids the complexity of key management, JWKS endpoints, and
+ * client assertion signing that confidential clients require.
+ *
+ * In dev (http://localhost), uses a loopback client per RFC 8252 — no client
+ * metadata endpoint needed. In production (HTTPS), the PDS fetches the
+ * client metadata document to verify the client.
+ */
+
+import {
+	CompositeDidDocumentResolver,
+	CompositeHandleResolver,
+	DohJsonHandleResolver,
+	LocalActorResolver,
+	PlcDidDocumentResolver,
+	WebDidDocumentResolver,
+	WellKnownHandleResolver,
+} from "@atcute/identity-resolver";
+import {
+	MemoryStore,
+	OAuthClient,
+	type OAuthSession,
+	type StoredSession,
+	type StoredState,
+} from "@atcute/oauth-node-client";
+
+import { createDbStore } from "./db-store.js";
+
+type Did = `did:${string}:${string}`;
+
+interface StorageCollectionLike<T = unknown> {
+	get(id: string): Promise<T | null>;
+	put(id: string, data: T): Promise<void>;
+	delete(id: string): Promise<boolean>;
+	deleteMany(ids: string[]): Promise<number>;
+	query(options?: { limit?: number }): Promise<{ items: Array<{ id: string; data: T }> }>;
+}
+
+type AuthProviderStorageMap = Record<string, StorageCollectionLike>;
+
+// Singleton OAuthClient instance (lazily created).
+// On Workers, the storage binding changes per request, so we store a mutable
+// reference that DB-backed stores read via a getter.
+let _client: OAuthClient | null = null;
+let _clientBaseUrl: string | null = null;
+let _currentStorage: AuthProviderStorageMap | null = null;
+let _clientHasStorage = false;
+
+function isLoopback(url: string): boolean {
+	try {
+		const parsed = new URL(url);
+		return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Get or create the AT Protocol OAuth client.
+ *
+ * The client is lazily initialized on first use and cached as a singleton.
+ * The baseUrl must be the public-facing URL of the EmDash site
+ * (used for client_id and redirect_uri).
+ *
+ * Uses a public client with PKCE in all environments:
+ * - Loopback (localhost/127.0.0.1): No client metadata needed — PDS derives
+ *   metadata from client_id URL parameters per RFC 8252.
+ * - Production (HTTPS): PDS fetches the client metadata document to verify
+ *   the client. No JWKS or key management needed.
+ *
+ * @param baseUrl - The site's public URL.
+ * @param storage - Auth provider storage collections from `getAuthProviderStorage()`.
+ *                  Pass `null` to use in-memory storage (dev only).
+ */
+export async function getAtprotoOAuthClient(
+	baseUrl: string,
+	storage?: AuthProviderStorageMap | null,
+): Promise<OAuthClient> {
+	// Normalize localhost ↔ 127.0.0.1 so the singleton survives the OAuth
+	// round-trip (authorize uses localhost, callback arrives on 127.0.0.1).
+	if (isLoopback(baseUrl)) {
+		baseUrl = baseUrl.replace("://localhost", "://127.0.0.1");
+	}
+
+	// Update the mutable storage reference so cached DB-backed stores use
+	// the current request's binding (critical on Workers).
+	if (storage) _currentStorage = storage;
+
+	// Return cached client if baseUrl matches and store backend hasn't upgraded.
+	// If the cached client uses MemoryStore but storage is now available, recreate
+	// with DB-backed stores so state survives across Workers requests.
+	if (_client && _clientBaseUrl === baseUrl && (!storage || _clientHasStorage)) {
+		return _client;
+	}
+
+	const actorResolver = new LocalActorResolver({
+		handleResolver: new CompositeHandleResolver({
+			methods: {
+				dns: new DohJsonHandleResolver({ dohUrl: "https://cloudflare-dns.com/dns-query" }),
+				http: new WellKnownHandleResolver(),
+			},
+		}),
+		didDocumentResolver: new CompositeDidDocumentResolver({
+			methods: {
+				plc: new PlcDidDocumentResolver(),
+				web: new WebDidDocumentResolver(),
+			},
+		}),
+	});
+
+	// Use plugin storage when available (required for multi-instance deployments
+	// like Cloudflare Workers where in-memory state doesn't survive across
+	// requests). Fall back to MemoryStore for local dev where the singleton
+	// process persists.
+	const stores = storage
+		? {
+				sessions: createDbStore<Did, StoredSession>(
+					() =>
+						_currentStorage!.sessions as StorageCollectionLike<{
+							value: StoredSession;
+							expiresAt: number | null;
+						}>,
+				),
+				states: createDbStore<string, StoredState>(
+					() =>
+						_currentStorage!.states as StorageCollectionLike<{
+							value: StoredState;
+							expiresAt: number | null;
+						}>,
+				),
+			}
+		: {
+				sessions: new MemoryStore<Did, StoredSession>(),
+				states: new MemoryStore<string, StoredState>(),
+			};
+
+	let client: OAuthClient;
+
+	if (isLoopback(baseUrl)) {
+		// Loopback public client for local development.
+		// AT Protocol spec allows loopback IPs with public clients.
+		// No client metadata endpoints needed — the PDS derives
+		// metadata from the client_id URL parameters per RFC 8252.
+		// baseUrl is already normalized to 127.0.0.1 above (RFC 8252).
+		client = new OAuthClient({
+			metadata: {
+				redirect_uris: [`${baseUrl}/_emdash/api/auth/atproto/callback`],
+				scope: "atproto transition:generic",
+			},
+			stores,
+			actorResolver,
+		});
+	} else {
+		// Public client for production (HTTPS).
+		// Uses PKCE for security — no client secret or key management needed.
+		// The PDS fetches the client metadata document to verify redirect_uris.
+		client = new OAuthClient({
+			metadata: {
+				client_id: `${baseUrl}/.well-known/atproto-client-metadata.json`,
+				redirect_uris: [`${baseUrl}/_emdash/api/auth/atproto/callback`],
+				scope: "atproto transition:generic",
+			},
+			stores,
+			actorResolver,
+		});
+	}
+
+	_client = client;
+	_clientBaseUrl = baseUrl;
+	_clientHasStorage = !!storage;
+
+	return client;
+}
+
+/**
+ * Resolve an AT Protocol user's display name and handle from their PDS.
+ *
+ * Uses the authenticated session to call com.atproto.repo.getRecord
+ * for the app.bsky.actor.profile record. Returns displayName and handle
+ * (falls back to DID if resolution fails).
+ */
+export async function resolveAtprotoProfile(
+	atprotoSession: OAuthSession,
+): Promise<{ displayName: string | null; handle: string }> {
+	const did = atprotoSession.did;
+
+	// Resolve handle and displayName as independent best-effort steps.
+	// Handle comes from getSession (authoritative PDS record).
+	// DisplayName comes from the profile record (optional, cosmetic).
+	let handle: string = did;
+	let displayName: string | null = null;
+
+	// 1. Handle via getSession (needed for allowlist checks — fetch independently)
+	try {
+		const sessionRes = await atprotoSession.handle("/xrpc/com.atproto.server.getSession");
+		if (sessionRes.ok) {
+			const sessionData = (await sessionRes.json()) as { handle?: string };
+			if (sessionData.handle) handle = sessionData.handle;
+		}
+	} catch (error) {
+		console.warn("[atproto-auth] Failed to resolve handle via getSession:", error);
+	}
+
+	// 2. DisplayName via profile record (cosmetic — failure is fine)
+	try {
+		const res = await atprotoSession.handle(
+			`/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=app.bsky.actor.profile&rkey=self`,
+		);
+		if (res.ok) {
+			const data = (await res.json()) as {
+				value?: { displayName?: string };
+			};
+			displayName = data.value?.displayName || null;
+		}
+	} catch (error) {
+		console.warn("[atproto-auth] Failed to resolve profile record:", error);
+	}
+
+	return { displayName, handle };
+}
+/**
+ * Independent AT Protocol handle resolution.
+ *
+ * Verifies the handle→DID binding directly against the handle's domain,
+ * without trusting any PDS or relay. This is critical for security when
+ * using handle-based allowlists — a malicious PDS could claim any handle
+ * for its DIDs, so we must verify independently.
+ *
+ * Uses @atcute/identity-resolver which supports:
+ * - DNS over HTTPS (works on Cloudflare Workers, no node:dns needed)
+ * - HTTP well-known (`https://{handle}/.well-known/atproto-did`)
+ * - Composite strategies (race both methods for speed)
+ */
+
+import {
+	CompositeHandleResolver,
+	DohJsonHandleResolver,
+	WellKnownHandleResolver,
+} from "@atcute/identity-resolver";
+
+let resolver: CompositeHandleResolver | undefined;
+
+function getResolver(): CompositeHandleResolver {
+	if (!resolver) {
+		resolver = new CompositeHandleResolver({
+			strategy: "race",
+			methods: {
+				dns: new DohJsonHandleResolver({ dohUrl: "https://cloudflare-dns.com/dns-query" }),
+				http: new WellKnownHandleResolver(),
+			},
+		});
+	}
+	return resolver;
+}
+
+/**
+ * Resolve an AT Protocol handle to a DID by verifying the binding
+ * directly against the handle's domain (DNS-over-HTTPS + HTTP, raced).
+ *
+ * Returns the verified DID, or null if resolution fails.
+ */
+export async function verifyHandleDID(handle: string): Promise<string | null> {
+	// Basic validation — must be at least `x.y` (atcute expects `${string}.${string}`)
+	if (!handle.includes(".")) return null;
+
+	try {
+		const did = await getResolver().resolve(handle as `${string}.${string}`);
+		return did;
+	} catch {
+		return null;
+	}
+}
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git diff 5beb0dd...41d7500 -- packages/core/src/astro/integration packages/core/src/middleware/auth.ts packages/core/src/api/auth-storage.ts packages/core/src/api/csrf.ts' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 374ms:
+diff --git a/packages/core/src/api/auth-storage.ts b/packages/core/src/api/auth-storage.ts
+new file mode 100644
+index 0000000..c145a85
+--- /dev/null
++++ b/packages/core/src/api/auth-storage.ts
+@@ -0,0 +1,37 @@
++/**
++ * Auth provider storage helper.
++ *
++ * Gives auth provider routes access to plugin-style storage collections
++ * namespaced under `auth:<providerId>`. Reuses the existing `_plugin_storage`
++ * table and `PluginStorageRepository` infrastructure.
++ */
++
++import type { Kysely } from "kysely";
++
++import type { Database } from "../database/types.js";
++import { createStorageAccess } from "../plugins/context.js";
++import type { StorageCollection, StorageCollectionConfig } from "../plugins/types.js";
++
++/**
++ * Get storage collections for an auth provider.
++ *
++ * Returns a record of `StorageCollection` instances, one per declared
++ * collection in the provider's `storage` config. Data is stored in the
++ * shared `_plugin_storage` table under the namespace `auth:<providerId>`.
++ *
++ * @example
++ * ```ts
++ * const storage = getAuthProviderStorage(emdash.db, "atproto", {
++ *   states: { indexes: [] },
++ *   sessions: { indexes: [] },
++ * });
++ * const session = await storage.sessions.get(sessionId);
++ * ```
++ */
++export function getAuthProviderStorage(
++	db: Kysely<Database>,
++	providerId: string,
++	storageConfig: Record<string, StorageCollectionConfig>,
++): Record<string, StorageCollection> {
++	return createStorageAccess(db, `auth:${providerId}`, storageConfig);
++}
+diff --git a/packages/core/src/api/csrf.ts b/packages/core/src/api/csrf.ts
+index f8e4334..d190c01 100644
+--- a/packages/core/src/api/csrf.ts
++++ b/packages/core/src/api/csrf.ts
+@@ -15,15 +15,24 @@ import { apiError } from "./error.js";
+  *
+  * State-changing requests (POST/PUT/DELETE) to public endpoints must either:
+  *   1. Include the X-EmDash-Request: 1 header (custom header blocked cross-origin), OR
+- *   2. Have an Origin header matching the request origin
++ *   2. Have an Origin header matching the request origin (or the configured public origin)
+  *
+  * This prevents cross-origin form submissions (which can't set custom headers)
+  * and cross-origin fetch (blocked by CORS unless allowed). Same-origin requests
+  * always include a matching Origin header.
+  *
+  * Returns a 403 Response if the check fails, or null if allowed.
++ *
++ * @param request  The incoming request
++ * @param url      The request URL (internal origin)
++ * @param publicOrigin  The public-facing origin from config.siteUrl. Must be
++ *        `undefined` when absent — never `null` or `""` (security invariant H-1a).
+  */
+-export function checkPublicCsrf(request: Request, url: URL): Response | null {
++export function checkPublicCsrf(
++	request: Request,
++	url: URL,
++	publicOrigin?: string,
++): Response | null {
+ 	// Custom header present — browser blocks cross-origin custom headers
+ 	const csrfHeader = request.headers.get("X-EmDash-Request");
+ 	if (csrfHeader === "1") return null;
+@@ -33,7 +42,9 @@ export function checkPublicCsrf(request: Request, url: URL): Response | null {
+ 	if (origin) {
+ 		try {
+ 			const originUrl = new URL(origin);
++			// Accept if Origin matches either the internal or public origin
+ 			if (originUrl.origin === url.origin) return null;
++			if (publicOrigin && originUrl.origin === publicOrigin) return null;
+ 		} catch {
+ 			// Malformed Origin — fall through to reject
+ 		}
+diff --git a/packages/core/src/astro/integration/index.ts b/packages/core/src/astro/integration/index.ts
+index 14b56d6..0e44af9 100644
+--- a/packages/core/src/astro/integration/index.ts
++++ b/packages/core/src/astro/integration/index.ts
+@@ -14,7 +14,12 @@ import type { AstroIntegration, AstroIntegrationLogger } from "astro";
+ 
+ import type { ResolvedPlugin } from "../../plugins/types.js";
+ import { local } from "../storage/adapters.js";
+-import { injectCoreRoutes, injectBuiltinAuthRoutes, injectMcpRoute } from "./routes.js";
++import {
++	injectCoreRoutes,
++	injectBuiltinAuthRoutes,
++	injectAuthProviderRoutes,
++	injectMcpRoute,
++} from "./routes.js";
+ import type { EmDashConfig, PluginDescriptor } from "./runtime.js";
+ import { createViteConfig } from "./vite-config.js";
+ 
+@@ -90,6 +95,27 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 		}
+ 	}
+ 
++	// Validate siteUrl if provided in astro.config.mjs.
++	// Env-var fallback (EMDASH_SITE_URL / SITE_URL) is handled at runtime by
++	// getPublicOrigin() in api/public-url.ts — NOT here — so Docker images built
++	// without a domain can pick it up at container start via process.env.
++	if (resolvedConfig.siteUrl) {
++		const raw = resolvedConfig.siteUrl;
++		try {
++			const parsed = new URL(raw);
++			if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
++				throw new Error(`siteUrl must be http or https (got ${parsed.protocol})`);
++			}
++			// Always store origin-normalized value (no path) — security invariant L-1
++			resolvedConfig.siteUrl = parsed.origin;
++		} catch (e) {
++			if (e instanceof TypeError) {
++				throw new Error(`Invalid siteUrl: "${raw}"`, { cause: e });
++			}
++			throw e;
++		}
++	}
++
+ 	// Plugin descriptors from config
+ 	const pluginDescriptors = resolvedConfig.plugins ?? [];
+ 	const sandboxedDescriptors = resolvedConfig.sandboxed ?? [];
+@@ -135,7 +161,9 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 		database: resolvedConfig.database,
+ 		storage: resolvedConfig.storage,
+ 		auth: resolvedConfig.auth,
++		authProviders: resolvedConfig.authProviders,
+ 		marketplace: resolvedConfig.marketplace,
++		siteUrl: resolvedConfig.siteUrl,
+ 	};
+ 
+ 	// Determine auth mode for route injection
+@@ -167,8 +195,26 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 					};
+ 				}
+ 
+-				// Update Vite config with virtual modules and other settings
++				// Disable Astro's built-in checkOrigin -- EmDash's own CSRF
++				// layer (checkPublicCsrf in api/csrf.ts) handles origin
++				// validation with dual-origin support: it accepts both the
++				// internal origin AND the public origin from getPublicOrigin(),
++				// which resolves siteUrl from config or env vars at runtime.
++				// Astro's check can't do this because allowedDomains is baked
++				// at build time, which breaks Docker deployments where the
++				// domain is only known at container start via EMDASH_SITE_URL.
++				//
++				// When siteUrl is known at build time, also set allowedDomains
++				// so Astro.url reflects the public origin (helps user template
++				// code that reads Astro.url directly).
++				const securityConfig: Record<string, unknown> = {
++					checkOrigin: false,
++					...(resolvedConfig.siteUrl
++						? { allowedDomains: [{ hostname: new URL(resolvedConfig.siteUrl).hostname }] }
++						: {}),
++				};
+ 				updateConfig({
++					security: securityConfig,
+ 					vite: createViteConfig(
+ 						{
+ 							serializableConfig,
+@@ -183,7 +229,12 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 				// Inject all core routes
+ 				injectCoreRoutes(injectRoute);
+ 
+-				// Only inject passkey/oauth/magic-link routes when NOT using external auth
++				// Inject routes from pluggable auth providers (authProviders config)
++				if (resolvedConfig.authProviders?.length) {
++					injectAuthProviderRoutes(injectRoute, resolvedConfig.authProviders);
++				}
++
++				// Inject passkey/oauth/magic-link routes unless transparent external auth is active
+ 				if (!useExternalAuth) {
+ 					injectBuiltinAuthRoutes(injectRoute);
+ 				}
+diff --git a/packages/core/src/astro/integration/routes.ts b/packages/core/src/astro/integration/routes.ts
+index a3eb49d..ace544d 100644
+--- a/packages/core/src/astro/integration/routes.ts
++++ b/packages/core/src/astro/integration/routes.ts
+@@ -46,6 +46,12 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("api/manifest.ts"),
+ 	});
+ 
++	// Auth mode endpoint (public — used by the login page to pick the right UI)
++	injectRoute({
++		pattern: "/_emdash/api/auth/mode",
++		entrypoint: resolveRoute("api/auth/mode.ts"),
++	});
++
+ 	injectRoute({
+ 		pattern: "/_emdash/api/dashboard",
+ 		entrypoint: resolveRoute("api/dashboard.ts"),
+@@ -148,8 +154,8 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 	});
+ 
+ 	injectRoute({
+-		pattern: "/_emdash/api/media/file/[key]",
+-		entrypoint: resolveRoute("api/media/file/[key].ts"),
++		pattern: "/_emdash/api/media/file/[...key]",
++		entrypoint: resolveRoute("api/media/file/[...key].ts"),
+ 	});
+ 
+ 	injectRoute({
+@@ -279,6 +285,12 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("api/settings.ts"),
+ 	});
+ 
++	// Email settings route
++	injectRoute({
++		pattern: "/_emdash/api/settings/email",
++		entrypoint: resolveRoute("api/settings/email.ts"),
++	});
++
+ 	// Snapshot route (for DO preview database population)
+ 	injectRoute({
+ 		pattern: "/_emdash/api/snapshot",
+@@ -664,6 +676,11 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("sitemap.xml.ts"),
+ 	});
+ 
++	injectRoute({
++		pattern: "/sitemap-[collection].xml",
++		entrypoint: resolveRoute("sitemap-[collection].xml.ts"),
++	});
++
+ 	injectRoute({
+ 		pattern: "/robots.txt",
+ 		entrypoint: resolveRoute("robots.txt.ts"),
+@@ -725,6 +742,28 @@ export function injectMcpRoute(injectRoute: InjectRoute): void {
+ 	});
+ }
+ 
++/**
++ * Injects routes from pluggable auth providers.
++ *
++ * Each provider declares the routes it needs in its `AuthProviderDescriptor.routes` array.
++ * Routes are injected at build time so Vite can bundle them.
++ */
++export function injectAuthProviderRoutes(
++	injectRoute: InjectRoute,
++	providers: Array<{ routes?: Array<{ pattern: string; entrypoint: string }> }>,
++): void {
++	for (const provider of providers) {
++		if (provider.routes) {
++			for (const route of provider.routes) {
++				injectRoute({
++					pattern: route.pattern,
++					entrypoint: route.entrypoint,
++				});
++			}
++		}
++	}
++}
++
+ /**
+  * Injects passkey/oauth/magic-link auth routes.
+  * Only used when NOT using external auth.
+diff --git a/packages/core/src/astro/integration/runtime.ts b/packages/core/src/astro/integration/runtime.ts
+index 63efaef..abba2b0 100644
+--- a/packages/core/src/astro/integration/runtime.ts
++++ b/packages/core/src/astro/integration/runtime.ts
+@@ -7,7 +7,7 @@
+  * DO NOT import Node.js-only modules here (fs, path, module, etc.)
+  */
+ 
+-import type { AuthDescriptor } from "../../auth/types.js";
++import type { AuthDescriptor, AuthProviderDescriptor } from "../../auth/types.js";
+ import type { DatabaseDescriptor } from "../../db/adapters.js";
+ import type { MediaProviderDescriptor } from "../../media/types.js";
+ import type { ResolvedPlugin } from "../../plugins/types.js";
+@@ -222,6 +222,24 @@ export interface EmDashConfig {
+ 	 */
+ 	auth?: AuthDescriptor;
+ 
++	/**
++	 * Pluggable auth providers (login methods on the login page).
++	 *
++	 * Auth providers appear as options alongside passkey on the login page
++	 * and setup wizard. Any provider can be used to create the initial
++	 * admin account. Passkey is built-in; providers listed here are additive.
++	 *
++	 * @example
++	 * ```ts
++	 * import { atproto } from "@emdash-cms/auth-atproto";
++	 *
++	 * emdash({
++	 *   authProviders: [atproto()],
++	 * })
++	 * ```
++	 */
++	authProviders?: AuthProviderDescriptor[];
++
+ 	/**
+ 	 * Enable the MCP (Model Context Protocol) server endpoint.
+ 	 *
+@@ -262,6 +280,21 @@ export interface EmDashConfig {
+ 	 */
+ 	marketplace?: string;
+ 
++	/**
++	 * Public browser-facing origin for the site.
++	 *
++	 * Use when `Astro.url` / `request.url` do not match what users open — common with a
++	 * **TLS-terminating reverse proxy**: the app often sees `http://` on the internal hop
++	 * while the browser uses `https://`, which breaks WebAuthn, CSRF, OAuth, and redirect URLs.
++	 *
++	 * Set to the full origin users type in the address bar (no path), e.g.
++	 * `https://mysite.example.com`. When not set, falls back to environment variables
++	 * `EMDASH_SITE_URL` > `SITE_URL`, then to the request URL's origin.
++	 *
++	 * Replaces `passkeyPublicOrigin` (which only fixed passkeys).
++	 */
++	siteUrl?: string;
++
+ 	/**
+ 	 * Enable playground mode for ephemeral "try EmDash" sites.
+ 	 *
+diff --git a/packages/core/src/astro/integration/virtual-modules.ts b/packages/core/src/astro/integration/virtual-modules.ts
+index 8b67635..9377976 100644
+--- a/packages/core/src/astro/integration/virtual-modules.ts
++++ b/packages/core/src/astro/integration/virtual-modules.ts
+@@ -10,10 +10,13 @@ import { readFileSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import { resolve } from "node:path";
+ 
++import type { AuthProviderDescriptor } from "../../auth/types.js";
+ import type { MediaProviderDescriptor } from "../../media/types.js";
+ import { defaultSeed } from "../../seed/default.js";
+ import type { PluginDescriptor } from "./runtime.js";
+ 
++const TS_SOURCE_EXT_RE = /^\.(ts|tsx|mts|cts|jsx)$/;
++
+ /** Pattern to remove scoped package prefix from plugin ID */
+ const SCOPED_PREFIX_PATTERN = /^@[^/]+\/plugin-/;
+ 
+@@ -45,6 +48,9 @@ export const RESOLVED_VIRTUAL_SANDBOXED_PLUGINS_ID = "\0" + VIRTUAL_SANDBOXED_PL
+ export const VIRTUAL_AUTH_ID = "virtual:emdash/auth";
+ export const RESOLVED_VIRTUAL_AUTH_ID = "\0" + VIRTUAL_AUTH_ID;
+ 
++export const VIRTUAL_AUTH_PROVIDERS_ID = "virtual:emdash/auth-providers";
++export const RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID = "\0" + VIRTUAL_AUTH_PROVIDERS_ID;
++
+ export const VIRTUAL_MEDIA_PROVIDERS_ID = "virtual:emdash/media-providers";
+ export const RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID = "\0" + VIRTUAL_MEDIA_PROVIDERS_ID;
+ 
+@@ -150,6 +156,43 @@ export const authenticate = _authenticate;
+ `;
+ }
+ 
++/**
++ * Generates the auth providers module.
++ *
++ * Statically imports each auth provider's `adminEntry` module and exports
++ * a registry keyed by provider ID. The admin UI uses this to render
++ * provider-specific login buttons/forms and setup steps.
++ *
++ * Follows the same pattern as `generateAdminRegistryModule()` for plugins.
++ */
++export function generateAuthProvidersModule(descriptors: AuthProviderDescriptor[]): string {
++	const withAdmin = descriptors.filter((d) => d.adminEntry);
++
++	if (withAdmin.length === 0) {
++		return `export const authProviders = {};`;
++	}
++
++	const imports: string[] = [];
++	const entries: string[] = [];
++
++	withAdmin.forEach((descriptor, index) => {
++		const varName = `authProvider${index}`;
++		imports.push(`import * as ${varName} from ${JSON.stringify(descriptor.adminEntry)};`);
++		entries.push(
++			`  ${JSON.stringify(descriptor.id)}: { ...${varName}, id: ${JSON.stringify(descriptor.id)}, label: ${JSON.stringify(descriptor.label)} },`,
++		);
++	});
++
++	return `
++// Auto-generated auth provider registry
++${imports.join("\n")}
++
++export const authProviders = {
++${entries.join("\n")}
++};
++`;
++}
++
+ /**
+  * Generates the plugins module.
+  * Imports and instantiates all plugins at runtime.
+@@ -435,7 +478,17 @@ export const sandboxedPlugins = [];
+ 
+ 		// Resolve the bundle to a file path using project's require context
+ 		const filePath = resolveModulePathFromProject(bundleSpecifier, projectRoot);
+-		// Read the source code
++
++		const ext = filePath.slice(filePath.lastIndexOf("."));
++		if (TS_SOURCE_EXT_RE.test(ext)) {
++			throw new Error(
++				`Sandboxed plugin "${descriptor.id}" entrypoint "${bundleSpecifier}" resolves to ` +
++					`unbuilt source (${filePath}). Sandbox entries must be pre-built JavaScript. ` +
++					`Ensure the plugin's package.json exports point to built files (e.g. dist/*.mjs) ` +
++					`and run the plugin's build step before building the site.`,
++			);
++		}
++
+ 		const code = readFileSync(filePath, "utf-8");
+ 
+ 		// Create the plugin entry with embedded code and sandbox config
+diff --git a/packages/core/src/astro/integration/vite-config.ts b/packages/core/src/astro/integration/vite-config.ts
+index 07ac986..3427ffa 100644
+--- a/packages/core/src/astro/integration/vite-config.ts
++++ b/packages/core/src/astro/integration/vite-config.ts
+@@ -5,6 +5,7 @@
+  * Vite-specific configuration for EmDash.
+  */
+ 
++import { existsSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import { dirname, resolve } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -30,6 +31,8 @@ import {
+ 	RESOLVED_VIRTUAL_SANDBOXED_PLUGINS_ID,
+ 	VIRTUAL_AUTH_ID,
+ 	RESOLVED_VIRTUAL_AUTH_ID,
++	VIRTUAL_AUTH_PROVIDERS_ID,
++	RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID,
+ 	VIRTUAL_MEDIA_PROVIDERS_ID,
+ 	RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID,
+ 	VIRTUAL_BLOCK_COMPONENTS_ID,
+@@ -41,6 +44,7 @@ import {
+ 	generateDialectModule,
+ 	generateStorageModule,
+ 	generateAuthModule,
++	generateAuthProvidersModule,
+ 	generatePluginsModule,
+ 	generateAdminRegistryModule,
+ 	generateSandboxRunnerModule,
+@@ -49,6 +53,34 @@ import {
+ 	generateBlockComponentsModule,
+ } from "./virtual-modules.js";
+ 
++/**
++ * Vite plugin that compiles Lingui macros in admin source files.
++ * Only active in dev mode when the admin package is aliased to source for HMR.
++ * @babel/core is dynamically imported from admin's devDependencies —
++ * not declared by core, never ships to end users.
++ */
++function linguiMacroPlugin(adminSourcePath: string, adminDistPath: string): Plugin {
++	// Resolve @babel/core from admin's devDependencies, not core's.
++	const adminRequire = createRequire(resolve(adminDistPath, "index.js"));
++	const babelCorePath = adminRequire.resolve("@babel/core");
++
++	return {
++		name: "emdash-lingui-macro",
++		enforce: "pre",
++		async transform(code, id) {
++			if (!id.startsWith(adminSourcePath) || !code.includes("@lingui")) return;
++			const { transformAsync } = (await import(babelCorePath)) as typeof import("@babel/core");
++			const result = await transformAsync(code, {
++				filename: id,
++				plugins: ["@lingui/babel-plugin-lingui-macro"],
++				parserOpts: { plugins: ["jsx", "typescript"] },
++			});
++			if (!result?.code) return;
++			return { code: result.code, map: result.map ?? undefined };
++		},
++	};
++}
++
+ /**
+  * Resolve path to the admin package dist directory.
+  * Used for Vite alias to ensure the package is found in pnpm's isolated node_modules.
+@@ -72,13 +104,8 @@ function resolveAdminSource(): string | undefined {
+ 	const packageRoot = resolve(dirname(adminPath), "..");
+ 	const srcEntry = resolve(packageRoot, "src", "index.ts");
+ 
+-	// Only use source alias if the source directory actually exists
+-	// (won't exist in published packages, only in the monorepo)
+ 	try {
+-		// Use require.resolve mechanics — if the file exists, return the source dir
+-		// eslint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- CJS require returns any
+-		const fs = require("node:fs") as typeof import("node:fs");
+-		if (fs.existsSync(srcEntry)) {
++		if (existsSync(srcEntry)) {
+ 			return resolve(packageRoot, "src");
+ 		}
+ 	} catch {
+@@ -131,6 +158,9 @@ export function createVirtualModulesPlugin(options: VitePluginOptions): Plugin {
+ 			if (id === VIRTUAL_AUTH_ID) {
+ 				return RESOLVED_VIRTUAL_AUTH_ID;
+ 			}
++			if (id === VIRTUAL_AUTH_PROVIDERS_ID) {
++				return RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID;
++			}
+ 			if (id === VIRTUAL_MEDIA_PROVIDERS_ID) {
+ 				return RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID;
+ 			}
+@@ -186,6 +216,10 @@ export function createVirtualModulesPlugin(options: VitePluginOptions): Plugin {
+ 				}
+ 				return generateAuthModule(authDescriptor.entrypoint);
+ 			}
++			// Generate auth providers module (pluggable login methods)
++			if (id === RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID) {
++				return generateAuthProvidersModule(resolvedConfig.authProviders ?? []);
++			}
+ 			// Generate media providers module
+ 			if (id === RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID) {
+ 				return generateMediaProvidersModule(resolvedConfig.mediaProviders ?? []);
+@@ -250,14 +284,22 @@ export function createViteConfig(
+ 			// Vite's prefix matching on "@emdash-cms/admin" would resolve
+ 			// "@emdash-cms/admin/styles.css" through the source directory.
+ 			alias: [
+-				// CSS: always dist (pre-compiled by @tailwindcss/cli)
+ 				{ find: "@emdash-cms/admin/styles.css", replacement: resolve(adminDistPath, "styles.css") },
+-				// JS: source in dev (HMR), dist in build
++				{
++					find: "@emdash-cms/admin/locales/*",
++					replacement: resolve(adminDistPath, "locales", "*"),
++				},
+ 				{ find: "@emdash-cms/admin", replacement: useSource ? adminSourcePath : adminDistPath },
+ 			],
+ 		},
+ 		// eslint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- Monorepo has both vite 6 (docs) and vite 7 (core). tsgo resolves correctly.
+-		plugins: [createVirtualModulesPlugin(options)] as NonNullable<AstroConfig["vite"]>["plugins"],
++		plugins: [
++			createVirtualModulesPlugin(options),
++			// In dev mode with source alias, compile Lingui macros on the fly
++			// and redirect locale .mjs imports to dist/.
++			// In production, macros are pre-compiled by tsdown in the admin package.
++			...(useSource ? [linguiMacroPlugin(adminSourcePath!, adminDistPath)] : []),
++		] as NonNullable<AstroConfig["vite"]>["plugins"],
+ 		// Handle native modules for SSR.
+ 		// On Node: external keeps native addons out of the SSR bundle.
+ 		// On Cloudflare: skip — the adapter handles externalization, and setting
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git diff 5beb0dd...41d7500 -- packages/admin/src/components/SetupWizard.tsx packages/admin/src/components/LoginPage.tsx packages/core/src/astro/routes/api/auth/oauth; Test-Path node_modules; Get-Content packages/core/src/auth/providers/github-admin.tsx' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 534ms:
+diff --git a/packages/admin/src/components/LoginPage.tsx b/packages/admin/src/components/LoginPage.tsx
+index 6d028a7..0295188 100644
+--- a/packages/admin/src/components/LoginPage.tsx
++++ b/packages/admin/src/components/LoginPage.tsx
+@@ -5,8 +5,8 @@
+  * It's a standalone page for authentication.
+  *
+  * Supports:
+- * - Passkey authentication (primary)
+- * - OAuth (GitHub, Google) when configured
++ * - Passkey authentication (always available)
++ * - Pluggable auth providers (AT Protocol, GitHub, Google, etc.) when configured
+  * - Magic link (email) when configured
+  *
+  * When external auth (e.g., Cloudflare Access) is configured, this page
+@@ -14,12 +14,16 @@
+  */
+ 
+ import { Button, Input, Loader } from "@cloudflare/kumo";
++import { Trans, useLingui } from "@lingui/react/macro";
+ import { useQuery } from "@tanstack/react-query";
+ import { Link } from "@tanstack/react-router";
+ import * as React from "react";
+ 
+-import { apiFetch, fetchManifest } from "../lib/api";
++import { apiFetch, fetchAuthMode } from "../lib/api";
++import { useAuthProviderList } from "../lib/auth-provider-context";
+ import { sanitizeRedirectUrl } from "../lib/url";
++import { SUPPORTED_LOCALES } from "../locales/index.js";
++import { useLocale } from "../locales/useLocale.js";
+ import { PasskeyLogin } from "./auth/PasskeyLogin";
+ import { LogoLockup } from "./Logo.js";
+ 
+@@ -34,64 +38,6 @@ interface LoginPageProps {
+ 
+ type LoginMethod = "passkey" | "magic-link";
+ 
+-interface OAuthProvider {
+-	id: string;
+-	name: string;
+-	icon: React.ReactNode;
+-}
+-
+-// ============================================================================
+-// OAuth Icons
+-// ============================================================================
+-
+-function GitHubIcon({ className }: { className?: string }) {
+-	return (
+-		<svg className={className} viewBox="0 0 24 24" fill="currentColor">
+-			<path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+-		</svg>
+-	);
+-}
+-
+-function GoogleIcon({ className }: { className?: string }) {
+-	return (
+-		<svg className={className} viewBox="0 0 24 24">
+-			<path
+-				fill="#4285F4"
+-				d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+-			/>
+-			<path
+-				fill="#34A853"
+-				d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+-			/>
+-			<path
+-				fill="#FBBC05"
+-				d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+-			/>
+-			<path
+-				fill="#EA4335"
+-				d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+-			/>
+-		</svg>
+-	);
+-}
+-
+-// ============================================================================
+-// OAuth Providers
+-// ============================================================================
+-
+-const OAUTH_PROVIDERS: OAuthProvider[] = [
+-	{
+-		id: "github",
+-		name: "GitHub",
+-		icon: <GitHubIcon className="h-5 w-5" />,
+-	},
+-	{
+-		id: "google",
+-		name: "Google",
+-		icon: <GoogleIcon className="h-5 w-5" />,
+-	},
+-];
+-
+ // ============================================================================
+ // Components
+ // ============================================================================
+@@ -101,6 +47,7 @@ interface MagicLinkFormProps {
+ }
+ 
+ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
++	const { t } = useLingui();
+ 	const [email, setEmail] = React.useState("");
+ 	const [isLoading, setIsLoading] = React.useState(false);
+ 	const [error, setError] = React.useState<string | null>(null);
+@@ -120,12 +67,12 @@ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
+ 
+ 			if (!response.ok) {
+ 				const body: { error?: { message?: string } } = await response.json().catch(() => ({}));
+-				throw new Error(body?.error?.message || "Failed to send magic link");
++				throw new Error(body?.error?.message || t`Failed to send magic link`);
+ 			}
+ 
+ 			setSent(true);
+ 		} catch (err) {
+-			setError(err instanceof Error ? err.message : "Failed to send magic link");
++			setError(err instanceof Error ? err.message : t`Failed to send magic link`);
+ 		} finally {
+ 			setIsLoading(false);
+ 		}
+@@ -151,20 +98,23 @@ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
+ 				</div>
+ 
+ 				<div>
+-					<h2 className="text-xl font-semibold">Check your email</h2>
++					<h2 className="text-xl font-semibold">{t`Check your email`}</h2>
+ 					<p className="text-kumo-subtle mt-2">
+-						If an account exists for <span className="font-medium text-kumo-default">{email}</span>,
+-						we've sent a sign-in link.
++						<Trans>
++							If an account exists for{" "}
++							<span className="font-medium text-kumo-default">{email}</span>, we've sent a sign-in
++							link.
++						</Trans>
+ 					</p>
+ 				</div>
+ 
+ 				<div className="text-sm text-kumo-subtle">
+-					<p>Click the link in the email to sign in.</p>
+-					<p className="mt-2">The link will expire in 15 minutes.</p>
++					<p>{t`Click the link in the email to sign in.`}</p>
++					<p className="mt-2">{t`The link will expire in 15 minutes.`}</p>
+ 				</div>
+ 
+ 				<Button variant="outline" onClick={onBack} className="mt-4 w-full justify-center">
+-					Back to login
++					{t`Back to login`}
+ 				</Button>
+ 			</div>
+ 		);
+@@ -173,7 +123,7 @@ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
+ 	return (
+ 		<form onSubmit={handleSubmit} className="space-y-4">
+ 			<Input
+-				label="Email address"
++				label={t`Email address`}
+ 				type="email"
+ 				value={email}
+ 				onChange={(e) => setEmail(e.target.value)}
+@@ -196,11 +146,11 @@ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
+ 				loading={isLoading}
+ 				disabled={!email}
+ 			>
+-				{isLoading ? "Sending..." : "Send magic link"}
++				{isLoading ? t`Sending...` : t`Send magic link`}
+ 			</Button>
+ 
+ 			<Button type="button" variant="ghost" className="w-full justify-center" onClick={onBack}>
+-				Back to login
++				{t`Back to login`}
+ 			</Button>
+ 		</form>
+ 	);
+@@ -210,38 +160,39 @@ function MagicLinkForm({ onBack }: MagicLinkFormProps) {
+ // Main Component
+ // ============================================================================
+ 
+-function handleOAuthClick(providerId: string) {
+-	// Redirect to OAuth endpoint
+-	window.location.href = `/_emdash/api/auth/oauth/${providerId}`;
+-}
+-
+ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 	// Defense-in-depth: sanitize even if the caller already validated
+ 	const safeRedirectUrl = sanitizeRedirectUrl(redirectUrl);
++	const { t } = useLingui();
++	const { locale, setLocale } = useLocale();
+ 	const [method, setMethod] = React.useState<LoginMethod>("passkey");
+ 	const [urlError, setUrlError] = React.useState<string | null>(null);
++	const [activeProvider, setActiveProvider] = React.useState<string | null>(null);
++
++	// Auth provider components from virtual module (via context)
++	const authProviderList = useAuthProviderList();
+ 
+-	// Fetch manifest to check auth mode
+-	const { data: manifest, isLoading: manifestLoading } = useQuery({
+-		queryKey: ["manifest"],
+-		queryFn: fetchManifest,
++	// Fetch auth mode from public endpoint (works without authentication)
++	const { data: authInfo, isLoading: authModeLoading } = useQuery({
++		queryKey: ["authMode"],
++		queryFn: fetchAuthMode,
+ 	});
+ 
+ 	// Redirect to admin when using external auth (authentication is handled externally)
+ 	React.useEffect(() => {
+-		if (manifest?.authMode && manifest.authMode !== "passkey") {
++		if (authInfo?.authMode && authInfo.authMode !== "passkey") {
+ 			window.location.href = safeRedirectUrl;
+ 		}
+-	}, [manifest, safeRedirectUrl]);
++	}, [authInfo, safeRedirectUrl]);
+ 
+-	// Check for error in URL (from OAuth redirect)
++	// Check for error in URL (from OAuth/provider redirect)
+ 	React.useEffect(() => {
+ 		const params = new URLSearchParams(window.location.search);
+ 		const error = params.get("error");
+ 		const message = params.get("message");
+ 
+ 		if (error) {
+-			setUrlError(message || `Authentication error: ${error}`);
++			setUrlError(message || t`Authentication error: ${error}`);
+ 			// Clean up URL
+ 			window.history.replaceState({}, "", window.location.pathname);
+ 		}
+@@ -252,8 +203,11 @@ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 		window.location.href = safeRedirectUrl;
+ 	};
+ 
++	// All providers with a LoginButton show in the button grid
++	const buttonProviders = authProviderList.filter((p) => p.LoginButton);
++
+ 	// Show loading state while checking auth mode
+-	if (manifestLoading || (manifest?.authMode && manifest.authMode !== "passkey")) {
++	if (authModeLoading || (authInfo?.authMode && authInfo.authMode !== "passkey")) {
+ 		return (
+ 			<div className="min-h-screen flex items-center justify-center bg-kumo-base p-4">
+ 				<div className="text-center">
+@@ -271,12 +225,15 @@ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 				<div className="text-center mb-8">
+ 					<LogoLockup className="h-10 mx-auto mb-2" />
+ 					<h1 className="text-2xl font-semibold text-kumo-default">
+-						{method === "passkey" && "Sign in to your site"}
+-						{method === "magic-link" && "Sign in with email"}
++						{method === "magic-link"
++							? t`Sign in with email`
++							: activeProvider
++								? t`Sign in with ${authProviderList.find((p) => p.id === activeProvider)?.label ?? activeProvider}`
++								: t`Sign in to your site`}
+ 					</h1>
+ 				</div>
+ 
+-				{/* Error from URL (OAuth failure) */}
++				{/* Error from URL (provider failure) */}
+ 				{urlError && (
+ 					<div className="mb-6 rounded-lg bg-kumo-danger/10 border border-kumo-danger/20 p-4 text-sm text-kumo-danger">
+ 						{urlError}
+@@ -285,14 +242,14 @@ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 
+ 				{/* Login Card */}
+ 				<div className="bg-kumo-base border rounded-lg shadow-sm p-6">
+-					{method === "passkey" && (
++					{method === "passkey" && !activeProvider && (
+ 						<div className="space-y-6">
+ 							{/* Passkey Login */}
+ 							<PasskeyLogin
+ 								optionsEndpoint="/_emdash/api/auth/passkey/options"
+ 								verifyEndpoint="/_emdash/api/auth/passkey/verify"
+ 								onSuccess={handleSuccess}
+-								buttonText="Sign in with Passkey"
++								buttonText={t`Sign in with Passkey`}
+ 							/>
+ 
+ 							{/* Divider */}
+@@ -301,25 +258,27 @@ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 									<span className="w-full border-t" />
+ 								</div>
+ 								<div className="relative flex justify-center text-xs uppercase">
+-									<span className="bg-kumo-base px-2 text-kumo-subtle">Or continue with</span>
++									<span className="bg-kumo-base px-2 text-kumo-subtle">{t`Or continue with`}</span>
+ 								</div>
+ 							</div>
+ 
+-							{/* OAuth Providers */}
+-							<div className="grid grid-cols-2 gap-3">
+-								{OAUTH_PROVIDERS.map((provider) => (
+-									<Button
+-										key={provider.id}
+-										variant="outline"
+-										type="button"
+-										onClick={() => handleOAuthClick(provider.id)}
+-										className="w-full justify-center"
+-									>
+-										{provider.icon}
+-										<span className="ml-2">{provider.name}</span>
+-									</Button>
+-								))}
+-							</div>
++							{/* Auth provider buttons */}
++							{buttonProviders.length > 0 && (
++								<div
++									className={`grid gap-3 ${buttonProviders.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
++								>
++									{buttonProviders.map((provider) => {
++										const Btn = provider.LoginButton!;
++										const hasForm = !!provider.LoginForm;
++										const selectProvider = () => setActiveProvider(provider.id);
++										return (
++											<div key={provider.id} onClick={hasForm ? selectProvider : undefined}>
++												<Btn />
++											</div>
++										);
++									})}
++								</div>
++							)}
+ 
+ 							{/* Magic Link Option */}
+ 							<Button
+@@ -328,30 +287,77 @@ export function LoginPage({ redirectUrl = "/_emdash/admin" }: LoginPageProps) {
+ 								type="button"
+ 								onClick={() => setMethod("magic-link")}
+ 							>
+-								Sign in with email link
++								{t`Sign in with email link`}
+ 							</Button>
+ 						</div>
+ 					)}
+ 
++					{/* Provider form (full card replacement, like magic link) */}
++					{method === "passkey" &&
++						activeProvider &&
++						(() => {
++							const provider = authProviderList.find((p) => p.id === activeProvider);
++							if (!provider?.LoginForm) return null;
++							const Form = provider.LoginForm;
++							return (
++								<div className="space-y-4">
++									<Form />
++									<Button
++										type="button"
++										variant="ghost"
++										className="w-full justify-center"
++										onClick={() => setActiveProvider(null)}
++									>
++										Back to login
++									</Button>
++								</div>
++							);
++						})()}
++
+ 					{method === "magic-link" && <MagicLinkForm onBack={() => setMethod("passkey")} />}
+ 				</div>
+ 
+ 				{/* Help text */}
+ 				<p className="text-center mt-6 text-sm text-kumo-subtle">
+-					{method === "passkey"
+-						? "Use your registered passkey to sign in securely."
+-						: "We'll send you a link to sign in without a password."}
++					{method === "magic-link"
++						? t`We'll send you a link to sign in without a password.`
++						: activeProvider
++							? t`Enter your handle to sign in.`
++							: t`Use your registered passkey to sign in securely.`}
+ 				</p>
+ 
+ 				{/* Signup link — only shown when self-signup is enabled */}
+-				{manifest?.signupEnabled && (
++				{authInfo?.signupEnabled && (
+ 					<p className="text-center mt-4 text-sm text-kumo-subtle">
+-						Don't have an account?{" "}
+-						<Link to="/signup" className="text-kumo-brand hover:underline font-medium">
+-							Sign up
+-						</Link>
++						<Trans>
++							Don't have an account?{" "}
++							<Link to="/signup" className="text-kumo-brand hover:underline font-medium">
++								Sign up
++							</Link>
++						</Trans>
+ 					</p>
+ 				)}
++
++				{/* Language selector — only shown when multiple locales are available */}
++				{SUPPORTED_LOCALES.length > 1 && (
++					<div className="mt-6 flex justify-center gap-2 text-xs text-kumo-subtle">
++						{SUPPORTED_LOCALES.map((l, i) => (
++							<React.Fragment key={l.code}>
++								{i > 0 && <span>·</span>}
++								<button
++									onClick={() => setLocale(l.code)}
++									className={
++										l.code === locale
++											? "font-medium text-kumo-default"
++											: "hover:text-kumo-default transition-colors"
++									}
++								>
++									{l.label}
++								</button>
++							</React.Fragment>
++						))}
++					</div>
++				)}
+ 			</div>
+ 		</div>
+ 	);
+diff --git a/packages/admin/src/components/SetupWizard.tsx b/packages/admin/src/components/SetupWizard.tsx
+index ed5a0f3..96e93cf 100644
+--- a/packages/admin/src/components/SetupWizard.tsx
++++ b/packages/admin/src/components/SetupWizard.tsx
+@@ -6,8 +6,9 @@
+  *
+  * Steps:
+  * 1. Site Configuration (title, tagline, sample content)
+- * 2. Admin Account (email, name)
+- * 3. Passkey Registration
++ * 2. Create admin account — user picks any available auth method:
++ *    - Passkey (always available)
++ *    - Any configured auth provider (AT Protocol, GitHub, Google, etc.)
+  */
+ 
+ import { Button, Checkbox, Input, Loader } from "@cloudflare/kumo";
+@@ -15,6 +16,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
+ import * as React from "react";
+ 
+ import { apiFetch, parseApiResponse } from "../lib/api/client";
++import { useAuthProviderList, type AuthProviderModule } from "../lib/auth-provider-context";
+ import { PasskeyRegistration } from "./auth/PasskeyRegistration";
+ import { LogoLockup } from "./Logo.js";
+ 
+@@ -258,50 +260,96 @@ function AdminStep({ onNext, onBack, isLoading, error }: AdminStepProps) {
+ 	);
+ }
+ 
+-interface PasskeyStepProps {
++function handleSetupSuccess() {
++	window.location.href = "/_emdash/admin";
++}
++
++interface AuthMethodStepProps {
+ 	adminData: SetupAdminRequest;
++	providers: AuthProviderModule[];
+ 	onBack: () => void;
+ }
+ 
+-function handlePasskeySuccess() {
+-	// Redirect to admin dashboard after successful registration
+-	window.location.href = "/_emdash/admin";
+-}
++function AuthMethodStep({ adminData, providers, onBack }: AuthMethodStepProps) {
++	const [activeProvider, setActiveProvider] = React.useState<string | null>(null);
++
++	const buttonProviders = providers.filter((p) => p.LoginButton);
++	const hasProviders = buttonProviders.length > 0;
++
++	// Show provider form (full card replacement)
++	if (activeProvider) {
++		const provider = providers.find((p) => p.id === activeProvider);
++		if (provider && (provider.SetupStep || provider.LoginForm)) {
++			return (
++				<div className="space-y-4">
++					<div className="text-center mb-2">
++						<h3 className="text-lg font-medium">Sign in with {provider.label}</h3>
++					</div>
++					{provider.SetupStep ? (
++						<provider.SetupStep onComplete={handleSetupSuccess} />
++					) : provider.LoginForm ? (
++						<provider.LoginForm />
++					) : null}
++					<Button
++						type="button"
++						variant="ghost"
++						className="w-full justify-center"
++						onClick={() => setActiveProvider(null)}
++					>
++						← Back
++					</Button>
++				</div>
++			);
++		}
++	}
+ 
+-function PasskeyStep({ adminData, onBack }: PasskeyStepProps) {
+ 	return (
+ 		<div className="space-y-6">
++			{/* Passkey option */}
+ 			<div className="text-center">
+-				<div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-kumo-brand/10 mb-4">
+-					<svg
+-						className="w-8 h-8 text-kumo-brand"
+-						fill="none"
+-						stroke="currentColor"
+-						viewBox="0 0 24 24"
+-					>
+-						<path
+-							strokeLinecap="round"
+-							strokeLinejoin="round"
+-							strokeWidth={2}
+-							d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"
+-						/>
+-					</svg>
+-				</div>
+-				<h3 className="text-lg font-medium">Set up your passkey</h3>
++				<h3 className="text-lg font-medium">Choose how to sign in</h3>
+ 				<p className="text-sm text-kumo-subtle mt-1">
+-					Passkeys are more secure than passwords. You'll use your device's biometrics, PIN, or
+-					security key to sign in.
++					Pick any method to create your admin account.
+ 				</p>
+ 			</div>
+ 
+ 			<PasskeyRegistration
+ 				optionsEndpoint="/_emdash/api/setup/admin"
+ 				verifyEndpoint="/_emdash/api/setup/admin/verify"
+-				onSuccess={handlePasskeySuccess}
++				onSuccess={handleSetupSuccess}
+ 				buttonText="Create Passkey"
+ 				additionalData={{ ...adminData }}
+ 			/>
+ 
++			{/* Auth provider options */}
++			{hasProviders && (
++				<>
++					<div className="relative">
++						<div className="absolute inset-0 flex items-center">
++							<span className="w-full border-t" />
++						</div>
++						<div className="relative flex justify-center text-xs uppercase">
++							<span className="bg-kumo-base px-2 text-kumo-subtle">Or continue with</span>
++						</div>
++					</div>
++
++					<div
++						className={`grid gap-3 ${buttonProviders.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
++					>
++						{buttonProviders.map((provider) => {
++							const Btn = provider.LoginButton!;
++							const hasForm = !!provider.LoginForm || !!provider.SetupStep;
++							const selectProvider = () => setActiveProvider(provider.id);
++							return (
++								<div key={provider.id} onClick={hasForm ? selectProvider : undefined}>
++									<Btn />
++								</div>
++							);
++						})}
++					</div>
++				</>
++			)}
++
+ 			<Button type="button" variant="ghost" onClick={onBack} className="w-full">
+ 				← Back
+ 			</Button>
+@@ -325,7 +373,7 @@ function StepIndicator({ currentStep, useAccessAuth }: StepIndicatorProps) {
+ 		: ([
+ 				{ key: "site", label: "Site" },
+ 				{ key: "admin", label: "Account" },
+-				{ key: "passkey", label: "Passkey" },
++				{ key: "passkey", label: "Sign In" },
+ 			] as const);
+ 
+ 	const currentIndex = steps.findIndex((s) => s.key === currentStep);
+@@ -388,6 +436,23 @@ export function SetupWizard() {
+ 	const [_siteData, setSiteData] = React.useState<SetupSiteRequest | null>(null);
+ 	const [adminData, setAdminData] = React.useState<SetupAdminRequest | null>(null);
+ 	const [error, setError] = React.useState<string | undefined>();
++	const [urlError, setUrlError] = React.useState<string | null>(null);
++
++	// Auth provider components from virtual module (via context)
++	const authProviderList = useAuthProviderList();
++
++	// Check for error in URL (from OAuth/provider redirect)
++	React.useEffect(() => {
++		const params = new URLSearchParams(window.location.search);
++		const errorParam = params.get("error");
++		const message = params.get("message");
++
++		if (errorParam) {
++			setUrlError(message || `Authentication error: ${errorParam}`);
++			// Clean up URL
++			window.history.replaceState({}, "", window.location.pathname);
++		}
++	}, []);
+ 
+ 	// Check setup status
+ 	const {
+@@ -413,7 +478,7 @@ export function SetupWizard() {
+ 				window.location.href = "/_emdash/admin";
+ 				return;
+ 			}
+-			// Otherwise continue to admin account creation
++			// Continue to admin account creation
+ 			setCurrentStep("admin");
+ 		},
+ 		onError: (err: Error) => {
+@@ -493,6 +558,13 @@ export function SetupWizard() {
+ 					)}
+ 				</div>
+ 
++				{/* Error from URL (provider failure) */}
++				{urlError && (
++					<div className="mb-6 rounded-lg bg-kumo-danger/10 border border-kumo-danger/20 p-4 text-sm text-kumo-danger">
++						{urlError}
++					</div>
++				)}
++
+ 				{/* Progress */}
+ 				<StepIndicator currentStep={currentStep} useAccessAuth={useAccessAuth} />
+ 
+@@ -520,8 +592,9 @@ export function SetupWizard() {
+ 					)}
+ 
+ 					{currentStep === "passkey" && adminData && (
+-						<PasskeyStep
++						<AuthMethodStep
+ 							adminData={adminData}
++							providers={authProviderList}
+ 							onBack={() => {
+ 								setError(undefined);
+ 								setCurrentStep("admin");
+diff --git a/packages/core/src/astro/routes/api/auth/oauth/[provider].ts b/packages/core/src/astro/routes/api/auth/oauth/[provider].ts
+index d8150d5..0d7d8fa 100644
+--- a/packages/core/src/astro/routes/api/auth/oauth/[provider].ts
++++ b/packages/core/src/astro/routes/api/auth/oauth/[provider].ts
+@@ -10,6 +10,7 @@ export const prerender = false;
+ 
+ import { createAuthorizationUrl, type OAuthConsumerConfig } from "@emdash-cms/auth";
+ 
++import { getPublicOrigin } from "#api/public-url.js";
+ import { createOAuthStateStore } from "#auth/oauth-state-store.js";
+ 
+ type ProviderName = "github" | "google";
+@@ -70,16 +71,22 @@ export const GET: APIRoute = async ({ params, request, locals, redirect }) => {
+ 	const { emdash } = locals;
+ 	const provider = params.provider;
+ 
++	// Determine where to redirect errors (setup wizard or login page)
++	const referer = request.headers.get("referer") ?? "";
++	const errorRedirectBase = referer.includes("/setup")
++		? "/_emdash/admin/setup"
++		: "/_emdash/admin/login";
++
+ 	// Validate provider
+ 	if (!provider || !isValidProvider(provider)) {
+ 		return redirect(
+-			`/_emdash/admin/login?error=invalid_provider&message=${encodeURIComponent("Invalid OAuth provider")}`,
++			`${errorRedirectBase}?error=invalid_provider&message=${encodeURIComponent("Invalid OAuth provider")}`,
+ 		);
+ 	}
+ 
+ 	if (!emdash?.db) {
+ 		return redirect(
+-			`/_emdash/admin/login?error=server_error&message=${encodeURIComponent("Database not configured")}`,
++			`${errorRedirectBase}?error=server_error&message=${encodeURIComponent("Database not configured")}`,
+ 		);
+ 	}
+ 
+@@ -96,12 +103,12 @@ export const GET: APIRoute = async ({ params, request, locals, redirect }) => {
+ 
+ 		if (!providers[provider]) {
+ 			return redirect(
+-				`/_emdash/admin/login?error=provider_not_configured&message=${encodeURIComponent(`OAuth provider ${provider} is not configured`)}`,
++				`${errorRedirectBase}?error=provider_not_configured&message=${encodeURIComponent(`OAuth provider ${provider} is not configured. Set either EMDASH_OAUTH_${provider.toUpperCase()}_CLIENT_ID and EMDASH_OAUTH_${provider.toUpperCase()}_CLIENT_SECRET, or ${provider.toUpperCase()}_CLIENT_ID and ${provider.toUpperCase()}_CLIENT_SECRET.`)}`,
+ 			);
+ 		}
+ 
+ 		const config: OAuthConsumerConfig = {
+-			baseUrl: `${url.origin}/_emdash`,
++			baseUrl: `${getPublicOrigin(url, emdash?.config)}/_emdash`,
+ 			providers,
+ 		};
+ 
+@@ -113,7 +120,7 @@ export const GET: APIRoute = async ({ params, request, locals, redirect }) => {
+ 	} catch (error) {
+ 		console.error("OAuth initiation error:", error);
+ 		return redirect(
+-			`/_emdash/admin/login?error=oauth_error&message=${encodeURIComponent("Failed to start OAuth flow. Please try again.")}`,
++			`${errorRedirectBase}?error=oauth_error&message=${encodeURIComponent("Failed to start OAuth flow. Please try again.")}`,
+ 		);
+ 	}
+ };
+diff --git a/packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts b/packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts
+index 7c69cd6..f7e7cc3 100644
+--- a/packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts
++++ b/packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts
+@@ -17,7 +17,10 @@ import {
+ } from "@emdash-cms/auth";
+ import { createKyselyAdapter } from "@emdash-cms/auth/adapters/kysely";
+ 
++import { getPublicOrigin } from "#api/public-url.js";
++import { finalizeSetup } from "#api/setup-complete.js";
+ import { createOAuthStateStore } from "#auth/oauth-state-store.js";
++import { OptionsRepository } from "#db/repositories/options.js";
+ 
+ type ProviderName = "github" | "google";
+ 
+@@ -125,10 +128,22 @@ export const GET: APIRoute = async ({ params, request, locals, session, redirect
+ 			);
+ 		}
+ 
++		const adapter = createKyselyAdapter(emdash.db);
++		const stateStore = createOAuthStateStore(emdash.db);
++
+ 		const config: OAuthConsumerConfig = {
+-			baseUrl: `${url.origin}/_emdash`,
++			baseUrl: `${getPublicOrigin(url, emdash?.config)}/_emdash`,
+ 			providers,
+ 			canSelfSignup: async (email: string) => {
++				// During setup: first user becomes admin.
++				// Check setup_complete flag instead of countUsers() to avoid
++				// a TOCTOU race where concurrent callbacks both see 0 users.
++				const options = new OptionsRepository(emdash.db);
++				const setupComplete = await options.get("emdash:setup_complete");
++				if (setupComplete !== true && setupComplete !== "true") {
++					return { allowed: true, role: Role.ADMIN };
++				}
++
+ 				// Extract domain from email
+ 				const domain = email.split("@")[1]?.toLowerCase();
+ 				if (!domain) {
+@@ -167,10 +182,16 @@ export const GET: APIRoute = async ({ params, request, locals, session, redirect
+ 			},
+ 		};
+ 
+-		const adapter = createKyselyAdapter(emdash.db);
+-		const stateStore = createOAuthStateStore(emdash.db);
+-
++		const options = new OptionsRepository(emdash.db);
++		const setupCompleteBefore = await options.get("emdash:setup_complete");
+ 		const user = await handleOAuthCallback(config, adapter, provider, code, state, stateStore);
++		const isFirstUser = setupCompleteBefore !== true && setupCompleteBefore !== "true";
++
++		// Finalize setup outside the transaction (idempotent, safe if two callbacks race).
++		if (isFirstUser) {
++			await finalizeSetup(emdash.db);
++			console.log(`[oauth] Setup complete: created admin user via ${provider} (${user.email})`);
++		}
+ 
+ 		// Create session
+ 		if (session) {
+False
+/**
+ * GitHub OAuth Admin Components
+ *
+ * LoginButton for the login page, rendered via the auth provider virtual module.
+ */
+
+import * as React from "react";
+
+function GitHubIcon({ className }: { className?: string }) {
+	return (
+		<svg className={className} viewBox="0 0 24 24" fill="currentColor">
+			<path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+		</svg>
+	);
+}
+
+function handleClick() {
+	window.location.href = "/_emdash/api/auth/oauth/github";
+}
+
+export function LoginButton() {
+	return (
+		<button
+			type="button"
+			onClick={handleClick}
+			className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-kumo-tint bg-kumo-base px-4 py-2 text-sm font-medium text-kumo-default hover:bg-kumo-tint"
+		>
+			<GitHubIcon className="h-5 w-5" />
+			<span>GitHub</span>
+		</button>
+	);
+}
+
+codex
+The diff includes substantial changes beyond auth. I’m focusing first on provider registration, OAuth callbacks, and setup behavior. The lint command could not start because `pnpm` is not on PATH; this checkout also has no `node_modules`.
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command 'git diff 5beb0dd...41d7500 -- packages/core/src/astro/integration; Get-Content packages/core/src/api/auth-storage.ts' in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 538ms:
+diff --git a/packages/core/src/astro/integration/index.ts b/packages/core/src/astro/integration/index.ts
+index 14b56d6..0e44af9 100644
+--- a/packages/core/src/astro/integration/index.ts
++++ b/packages/core/src/astro/integration/index.ts
+@@ -14,7 +14,12 @@ import type { AstroIntegration, AstroIntegrationLogger } from "astro";
+ 
+ import type { ResolvedPlugin } from "../../plugins/types.js";
+ import { local } from "../storage/adapters.js";
+-import { injectCoreRoutes, injectBuiltinAuthRoutes, injectMcpRoute } from "./routes.js";
++import {
++	injectCoreRoutes,
++	injectBuiltinAuthRoutes,
++	injectAuthProviderRoutes,
++	injectMcpRoute,
++} from "./routes.js";
+ import type { EmDashConfig, PluginDescriptor } from "./runtime.js";
+ import { createViteConfig } from "./vite-config.js";
+ 
+@@ -90,6 +95,27 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 		}
+ 	}
+ 
++	// Validate siteUrl if provided in astro.config.mjs.
++	// Env-var fallback (EMDASH_SITE_URL / SITE_URL) is handled at runtime by
++	// getPublicOrigin() in api/public-url.ts — NOT here — so Docker images built
++	// without a domain can pick it up at container start via process.env.
++	if (resolvedConfig.siteUrl) {
++		const raw = resolvedConfig.siteUrl;
++		try {
++			const parsed = new URL(raw);
++			if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
++				throw new Error(`siteUrl must be http or https (got ${parsed.protocol})`);
++			}
++			// Always store origin-normalized value (no path) — security invariant L-1
++			resolvedConfig.siteUrl = parsed.origin;
++		} catch (e) {
++			if (e instanceof TypeError) {
++				throw new Error(`Invalid siteUrl: "${raw}"`, { cause: e });
++			}
++			throw e;
++		}
++	}
++
+ 	// Plugin descriptors from config
+ 	const pluginDescriptors = resolvedConfig.plugins ?? [];
+ 	const sandboxedDescriptors = resolvedConfig.sandboxed ?? [];
+@@ -135,7 +161,9 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 		database: resolvedConfig.database,
+ 		storage: resolvedConfig.storage,
+ 		auth: resolvedConfig.auth,
++		authProviders: resolvedConfig.authProviders,
+ 		marketplace: resolvedConfig.marketplace,
++		siteUrl: resolvedConfig.siteUrl,
+ 	};
+ 
+ 	// Determine auth mode for route injection
+@@ -167,8 +195,26 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 					};
+ 				}
+ 
+-				// Update Vite config with virtual modules and other settings
++				// Disable Astro's built-in checkOrigin -- EmDash's own CSRF
++				// layer (checkPublicCsrf in api/csrf.ts) handles origin
++				// validation with dual-origin support: it accepts both the
++				// internal origin AND the public origin from getPublicOrigin(),
++				// which resolves siteUrl from config or env vars at runtime.
++				// Astro's check can't do this because allowedDomains is baked
++				// at build time, which breaks Docker deployments where the
++				// domain is only known at container start via EMDASH_SITE_URL.
++				//
++				// When siteUrl is known at build time, also set allowedDomains
++				// so Astro.url reflects the public origin (helps user template
++				// code that reads Astro.url directly).
++				const securityConfig: Record<string, unknown> = {
++					checkOrigin: false,
++					...(resolvedConfig.siteUrl
++						? { allowedDomains: [{ hostname: new URL(resolvedConfig.siteUrl).hostname }] }
++						: {}),
++				};
+ 				updateConfig({
++					security: securityConfig,
+ 					vite: createViteConfig(
+ 						{
+ 							serializableConfig,
+@@ -183,7 +229,12 @@ export function emdash(config: EmDashConfig = {}): AstroIntegration {
+ 				// Inject all core routes
+ 				injectCoreRoutes(injectRoute);
+ 
+-				// Only inject passkey/oauth/magic-link routes when NOT using external auth
++				// Inject routes from pluggable auth providers (authProviders config)
++				if (resolvedConfig.authProviders?.length) {
++					injectAuthProviderRoutes(injectRoute, resolvedConfig.authProviders);
++				}
++
++				// Inject passkey/oauth/magic-link routes unless transparent external auth is active
+ 				if (!useExternalAuth) {
+ 					injectBuiltinAuthRoutes(injectRoute);
+ 				}
+diff --git a/packages/core/src/astro/integration/routes.ts b/packages/core/src/astro/integration/routes.ts
+index a3eb49d..ace544d 100644
+--- a/packages/core/src/astro/integration/routes.ts
++++ b/packages/core/src/astro/integration/routes.ts
+@@ -46,6 +46,12 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("api/manifest.ts"),
+ 	});
+ 
++	// Auth mode endpoint (public — used by the login page to pick the right UI)
++	injectRoute({
++		pattern: "/_emdash/api/auth/mode",
++		entrypoint: resolveRoute("api/auth/mode.ts"),
++	});
++
+ 	injectRoute({
+ 		pattern: "/_emdash/api/dashboard",
+ 		entrypoint: resolveRoute("api/dashboard.ts"),
+@@ -148,8 +154,8 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 	});
+ 
+ 	injectRoute({
+-		pattern: "/_emdash/api/media/file/[key]",
+-		entrypoint: resolveRoute("api/media/file/[key].ts"),
++		pattern: "/_emdash/api/media/file/[...key]",
++		entrypoint: resolveRoute("api/media/file/[...key].ts"),
+ 	});
+ 
+ 	injectRoute({
+@@ -279,6 +285,12 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("api/settings.ts"),
+ 	});
+ 
++	// Email settings route
++	injectRoute({
++		pattern: "/_emdash/api/settings/email",
++		entrypoint: resolveRoute("api/settings/email.ts"),
++	});
++
+ 	// Snapshot route (for DO preview database population)
+ 	injectRoute({
+ 		pattern: "/_emdash/api/snapshot",
+@@ -664,6 +676,11 @@ export function injectCoreRoutes(injectRoute: InjectRoute): void {
+ 		entrypoint: resolveRoute("sitemap.xml.ts"),
+ 	});
+ 
++	injectRoute({
++		pattern: "/sitemap-[collection].xml",
++		entrypoint: resolveRoute("sitemap-[collection].xml.ts"),
++	});
++
+ 	injectRoute({
+ 		pattern: "/robots.txt",
+ 		entrypoint: resolveRoute("robots.txt.ts"),
+@@ -725,6 +742,28 @@ export function injectMcpRoute(injectRoute: InjectRoute): void {
+ 	});
+ }
+ 
++/**
++ * Injects routes from pluggable auth providers.
++ *
++ * Each provider declares the routes it needs in its `AuthProviderDescriptor.routes` array.
++ * Routes are injected at build time so Vite can bundle them.
++ */
++export function injectAuthProviderRoutes(
++	injectRoute: InjectRoute,
++	providers: Array<{ routes?: Array<{ pattern: string; entrypoint: string }> }>,
++): void {
++	for (const provider of providers) {
++		if (provider.routes) {
++			for (const route of provider.routes) {
++				injectRoute({
++					pattern: route.pattern,
++					entrypoint: route.entrypoint,
++				});
++			}
++		}
++	}
++}
++
+ /**
+  * Injects passkey/oauth/magic-link auth routes.
+  * Only used when NOT using external auth.
+diff --git a/packages/core/src/astro/integration/runtime.ts b/packages/core/src/astro/integration/runtime.ts
+index 63efaef..abba2b0 100644
+--- a/packages/core/src/astro/integration/runtime.ts
++++ b/packages/core/src/astro/integration/runtime.ts
+@@ -7,7 +7,7 @@
+  * DO NOT import Node.js-only modules here (fs, path, module, etc.)
+  */
+ 
+-import type { AuthDescriptor } from "../../auth/types.js";
++import type { AuthDescriptor, AuthProviderDescriptor } from "../../auth/types.js";
+ import type { DatabaseDescriptor } from "../../db/adapters.js";
+ import type { MediaProviderDescriptor } from "../../media/types.js";
+ import type { ResolvedPlugin } from "../../plugins/types.js";
+@@ -222,6 +222,24 @@ export interface EmDashConfig {
+ 	 */
+ 	auth?: AuthDescriptor;
+ 
++	/**
++	 * Pluggable auth providers (login methods on the login page).
++	 *
++	 * Auth providers appear as options alongside passkey on the login page
++	 * and setup wizard. Any provider can be used to create the initial
++	 * admin account. Passkey is built-in; providers listed here are additive.
++	 *
++	 * @example
++	 * ```ts
++	 * import { atproto } from "@emdash-cms/auth-atproto";
++	 *
++	 * emdash({
++	 *   authProviders: [atproto()],
++	 * })
++	 * ```
++	 */
++	authProviders?: AuthProviderDescriptor[];
++
+ 	/**
+ 	 * Enable the MCP (Model Context Protocol) server endpoint.
+ 	 *
+@@ -262,6 +280,21 @@ export interface EmDashConfig {
+ 	 */
+ 	marketplace?: string;
+ 
++	/**
++	 * Public browser-facing origin for the site.
++	 *
++	 * Use when `Astro.url` / `request.url` do not match what users open — common with a
++	 * **TLS-terminating reverse proxy**: the app often sees `http://` on the internal hop
++	 * while the browser uses `https://`, which breaks WebAuthn, CSRF, OAuth, and redirect URLs.
++	 *
++	 * Set to the full origin users type in the address bar (no path), e.g.
++	 * `https://mysite.example.com`. When not set, falls back to environment variables
++	 * `EMDASH_SITE_URL` > `SITE_URL`, then to the request URL's origin.
++	 *
++	 * Replaces `passkeyPublicOrigin` (which only fixed passkeys).
++	 */
++	siteUrl?: string;
++
+ 	/**
+ 	 * Enable playground mode for ephemeral "try EmDash" sites.
+ 	 *
+diff --git a/packages/core/src/astro/integration/virtual-modules.ts b/packages/core/src/astro/integration/virtual-modules.ts
+index 8b67635..9377976 100644
+--- a/packages/core/src/astro/integration/virtual-modules.ts
++++ b/packages/core/src/astro/integration/virtual-modules.ts
+@@ -10,10 +10,13 @@ import { readFileSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import { resolve } from "node:path";
+ 
++import type { AuthProviderDescriptor } from "../../auth/types.js";
+ import type { MediaProviderDescriptor } from "../../media/types.js";
+ import { defaultSeed } from "../../seed/default.js";
+ import type { PluginDescriptor } from "./runtime.js";
+ 
++const TS_SOURCE_EXT_RE = /^\.(ts|tsx|mts|cts|jsx)$/;
++
+ /** Pattern to remove scoped package prefix from plugin ID */
+ const SCOPED_PREFIX_PATTERN = /^@[^/]+\/plugin-/;
+ 
+@@ -45,6 +48,9 @@ export const RESOLVED_VIRTUAL_SANDBOXED_PLUGINS_ID = "\0" + VIRTUAL_SANDBOXED_PL
+ export const VIRTUAL_AUTH_ID = "virtual:emdash/auth";
+ export const RESOLVED_VIRTUAL_AUTH_ID = "\0" + VIRTUAL_AUTH_ID;
+ 
++export const VIRTUAL_AUTH_PROVIDERS_ID = "virtual:emdash/auth-providers";
++export const RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID = "\0" + VIRTUAL_AUTH_PROVIDERS_ID;
++
+ export const VIRTUAL_MEDIA_PROVIDERS_ID = "virtual:emdash/media-providers";
+ export const RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID = "\0" + VIRTUAL_MEDIA_PROVIDERS_ID;
+ 
+@@ -150,6 +156,43 @@ export const authenticate = _authenticate;
+ `;
+ }
+ 
++/**
++ * Generates the auth providers module.
++ *
++ * Statically imports each auth provider's `adminEntry` module and exports
++ * a registry keyed by provider ID. The admin UI uses this to render
++ * provider-specific login buttons/forms and setup steps.
++ *
++ * Follows the same pattern as `generateAdminRegistryModule()` for plugins.
++ */
++export function generateAuthProvidersModule(descriptors: AuthProviderDescriptor[]): string {
++	const withAdmin = descriptors.filter((d) => d.adminEntry);
++
++	if (withAdmin.length === 0) {
++		return `export const authProviders = {};`;
++	}
++
++	const imports: string[] = [];
++	const entries: string[] = [];
++
++	withAdmin.forEach((descriptor, index) => {
++		const varName = `authProvider${index}`;
++		imports.push(`import * as ${varName} from ${JSON.stringify(descriptor.adminEntry)};`);
++		entries.push(
++			`  ${JSON.stringify(descriptor.id)}: { ...${varName}, id: ${JSON.stringify(descriptor.id)}, label: ${JSON.stringify(descriptor.label)} },`,
++		);
++	});
++
++	return `
++// Auto-generated auth provider registry
++${imports.join("\n")}
++
++export const authProviders = {
++${entries.join("\n")}
++};
++`;
++}
++
+ /**
+  * Generates the plugins module.
+  * Imports and instantiates all plugins at runtime.
+@@ -435,7 +478,17 @@ export const sandboxedPlugins = [];
+ 
+ 		// Resolve the bundle to a file path using project's require context
+ 		const filePath = resolveModulePathFromProject(bundleSpecifier, projectRoot);
+-		// Read the source code
++
++		const ext = filePath.slice(filePath.lastIndexOf("."));
++		if (TS_SOURCE_EXT_RE.test(ext)) {
++			throw new Error(
++				`Sandboxed plugin "${descriptor.id}" entrypoint "${bundleSpecifier}" resolves to ` +
++					`unbuilt source (${filePath}). Sandbox entries must be pre-built JavaScript. ` +
++					`Ensure the plugin's package.json exports point to built files (e.g. dist/*.mjs) ` +
++					`and run the plugin's build step before building the site.`,
++			);
++		}
++
+ 		const code = readFileSync(filePath, "utf-8");
+ 
+ 		// Create the plugin entry with embedded code and sandbox config
+diff --git a/packages/core/src/astro/integration/vite-config.ts b/packages/core/src/astro/integration/vite-config.ts
+index 07ac986..3427ffa 100644
+--- a/packages/core/src/astro/integration/vite-config.ts
++++ b/packages/core/src/astro/integration/vite-config.ts
+@@ -5,6 +5,7 @@
+  * Vite-specific configuration for EmDash.
+  */
+ 
++import { existsSync } from "node:fs";
+ import { createRequire } from "node:module";
+ import { dirname, resolve } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -30,6 +31,8 @@ import {
+ 	RESOLVED_VIRTUAL_SANDBOXED_PLUGINS_ID,
+ 	VIRTUAL_AUTH_ID,
+ 	RESOLVED_VIRTUAL_AUTH_ID,
++	VIRTUAL_AUTH_PROVIDERS_ID,
++	RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID,
+ 	VIRTUAL_MEDIA_PROVIDERS_ID,
+ 	RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID,
+ 	VIRTUAL_BLOCK_COMPONENTS_ID,
+@@ -41,6 +44,7 @@ import {
+ 	generateDialectModule,
+ 	generateStorageModule,
+ 	generateAuthModule,
++	generateAuthProvidersModule,
+ 	generatePluginsModule,
+ 	generateAdminRegistryModule,
+ 	generateSandboxRunnerModule,
+@@ -49,6 +53,34 @@ import {
+ 	generateBlockComponentsModule,
+ } from "./virtual-modules.js";
+ 
++/**
++ * Vite plugin that compiles Lingui macros in admin source files.
++ * Only active in dev mode when the admin package is aliased to source for HMR.
++ * @babel/core is dynamically imported from admin's devDependencies —
++ * not declared by core, never ships to end users.
++ */
++function linguiMacroPlugin(adminSourcePath: string, adminDistPath: string): Plugin {
++	// Resolve @babel/core from admin's devDependencies, not core's.
++	const adminRequire = createRequire(resolve(adminDistPath, "index.js"));
++	const babelCorePath = adminRequire.resolve("@babel/core");
++
++	return {
++		name: "emdash-lingui-macro",
++		enforce: "pre",
++		async transform(code, id) {
++			if (!id.startsWith(adminSourcePath) || !code.includes("@lingui")) return;
++			const { transformAsync } = (await import(babelCorePath)) as typeof import("@babel/core");
++			const result = await transformAsync(code, {
++				filename: id,
++				plugins: ["@lingui/babel-plugin-lingui-macro"],
++				parserOpts: { plugins: ["jsx", "typescript"] },
++			});
++			if (!result?.code) return;
++			return { code: result.code, map: result.map ?? undefined };
++		},
++	};
++}
++
+ /**
+  * Resolve path to the admin package dist directory.
+  * Used for Vite alias to ensure the package is found in pnpm's isolated node_modules.
+@@ -72,13 +104,8 @@ function resolveAdminSource(): string | undefined {
+ 	const packageRoot = resolve(dirname(adminPath), "..");
+ 	const srcEntry = resolve(packageRoot, "src", "index.ts");
+ 
+-	// Only use source alias if the source directory actually exists
+-	// (won't exist in published packages, only in the monorepo)
+ 	try {
+-		// Use require.resolve mechanics — if the file exists, return the source dir
+-		// eslint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- CJS require returns any
+-		const fs = require("node:fs") as typeof import("node:fs");
+-		if (fs.existsSync(srcEntry)) {
++		if (existsSync(srcEntry)) {
+ 			return resolve(packageRoot, "src");
+ 		}
+ 	} catch {
+@@ -131,6 +158,9 @@ export function createVirtualModulesPlugin(options: VitePluginOptions): Plugin {
+ 			if (id === VIRTUAL_AUTH_ID) {
+ 				return RESOLVED_VIRTUAL_AUTH_ID;
+ 			}
++			if (id === VIRTUAL_AUTH_PROVIDERS_ID) {
++				return RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID;
++			}
+ 			if (id === VIRTUAL_MEDIA_PROVIDERS_ID) {
+ 				return RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID;
+ 			}
+@@ -186,6 +216,10 @@ export function createVirtualModulesPlugin(options: VitePluginOptions): Plugin {
+ 				}
+ 				return generateAuthModule(authDescriptor.entrypoint);
+ 			}
++			// Generate auth providers module (pluggable login methods)
++			if (id === RESOLVED_VIRTUAL_AUTH_PROVIDERS_ID) {
++				return generateAuthProvidersModule(resolvedConfig.authProviders ?? []);
++			}
+ 			// Generate media providers module
+ 			if (id === RESOLVED_VIRTUAL_MEDIA_PROVIDERS_ID) {
+ 				return generateMediaProvidersModule(resolvedConfig.mediaProviders ?? []);
+@@ -250,14 +284,22 @@ export function createViteConfig(
+ 			// Vite's prefix matching on "@emdash-cms/admin" would resolve
+ 			// "@emdash-cms/admin/styles.css" through the source directory.
+ 			alias: [
+-				// CSS: always dist (pre-compiled by @tailwindcss/cli)
+ 				{ find: "@emdash-cms/admin/styles.css", replacement: resolve(adminDistPath, "styles.css") },
+-				// JS: source in dev (HMR), dist in build
++				{
++					find: "@emdash-cms/admin/locales/*",
++					replacement: resolve(adminDistPath, "locales", "*"),
++				},
+ 				{ find: "@emdash-cms/admin", replacement: useSource ? adminSourcePath : adminDistPath },
+ 			],
+ 		},
+ 		// eslint-disable-next-line typescript-eslint(no-unsafe-type-assertion) -- Monorepo has both vite 6 (docs) and vite 7 (core). tsgo resolves correctly.
+-		plugins: [createVirtualModulesPlugin(options)] as NonNullable<AstroConfig["vite"]>["plugins"],
++		plugins: [
++			createVirtualModulesPlugin(options),
++			// In dev mode with source alias, compile Lingui macros on the fly
++			// and redirect locale .mjs imports to dist/.
++			// In production, macros are pre-compiled by tsdown in the admin package.
++			...(useSource ? [linguiMacroPlugin(adminSourcePath!, adminDistPath)] : []),
++		] as NonNullable<AstroConfig["vite"]>["plugins"],
+ 		// Handle native modules for SSR.
+ 		// On Node: external keeps native addons out of the SSR bundle.
+ 		// On Cloudflare: skip — the adapter handles externalization, and setting
+/**
+ * Auth provider storage helper.
+ *
+ * Gives auth provider routes access to plugin-style storage collections
+ * namespaced under `auth:<providerId>`. Reuses the existing `_plugin_storage`
+ * table and `PluginStorageRepository` infrastructure.
+ */
+
+import type { Kysely } from "kysely";
+
+import type { Database } from "../database/types.js";
+import { createStorageAccess } from "../plugins/context.js";
+import type { StorageCollection, StorageCollectionConfig } from "../plugins/types.js";
+
+/**
+ * Get storage collections for an auth provider.
+ *
+ * Returns a record of `StorageCollection` instances, one per declared
+ * collection in the provider's `storage` config. Data is stored in the
+ * shared `_plugin_storage` table under the namespace `auth:<providerId>`.
+ *
+ * @example
+ * ```ts
+ * const storage = getAuthProviderStorage(emdash.db, "atproto", {
+ *   states: { indexes: [] },
+ *   sessions: { indexes: [] },
+ * });
+ * const session = await storage.sessions.get(sessionId);
+ * ```
+ */
+export function getAuthProviderStorage(
+	db: Kysely<Database>,
+	providerId: string,
+	storageConfig: Record<string, StorageCollectionConfig>,
+): Record<string, StorageCollection> {
+	return createStorageAccess(db, `auth:${providerId}`, storageConfig);
+}
+
+exec
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "rg -n 'publicRoutes|authProviders|csrf|setup_complete|setup_state' packages/core/src/middleware packages/core/src/astro/integration/runtime.ts packages/core/src/api/setup-complete.ts packages/admin/src/components/SetupWizard.tsx; Get-Content packages/auth/src/oauth/consumer.ts" in C:\Users\yalil\OneDrive\Desktop\AI-projects\My AI\code\twomodel\work\repos\simnaut_emdash
+ succeeded in 496ms:
+rg: packages/core/src/middleware: The system cannot find the file specified. (os error 2)
+packages/core/src/api/setup-complete.ts:17: * Reads the setup_state option (written by the setup wizard's step 1),
+packages/core/src/api/setup-complete.ts:20: * Safe to call multiple times — checks setup_complete first and no-ops
+packages/core/src/api/setup-complete.ts:26:	const setupComplete = await options.get("emdash:setup_complete");
+packages/core/src/api/setup-complete.ts:30:	const setupState = await options.get<Record<string, unknown>>("emdash:setup_state");
+packages/core/src/api/setup-complete.ts:38:	await options.set("emdash:setup_complete", true);
+packages/core/src/api/setup-complete.ts:39:	await options.delete("emdash:setup_state");
+packages/core/src/astro/integration/runtime.ts:237:	 *   authProviders: [atproto()],
+packages/core/src/astro/integration/runtime.ts:241:	authProviders?: AuthProviderDescriptor[];
+/**
+ * OAuth consumer - "Login with X" functionality
+ */
+
+import { sha256 } from "@oslojs/crypto/sha2";
+import { encodeBase64urlNoPadding } from "@oslojs/encoding";
+import { z } from "zod";
+
+import type { AuthAdapter, User, RoleLevel } from "../types.js";
+import { github, fetchGitHubEmail } from "./providers/github.js";
+import { google } from "./providers/google.js";
+import type { OAuthProvider, OAuthConfig, OAuthProfile, OAuthState } from "./types.js";
+
+export { github, google };
+
+export interface OAuthConsumerConfig {
+	baseUrl: string;
+	providers: {
+		github?: OAuthConfig;
+		google?: OAuthConfig;
+	};
+	/**
+	 * Check if self-signup is allowed for this email domain
+	 */
+	canSelfSignup?: (email: string) => Promise<{ allowed: boolean; role: RoleLevel } | null>;
+}
+
+/**
+ * Generate an OAuth authorization URL
+ */
+export async function createAuthorizationUrl(
+	config: OAuthConsumerConfig,
+	providerName: "github" | "google",
+	stateStore: StateStore,
+): Promise<{ url: string; state: string }> {
+	const providerConfig = config.providers[providerName];
+	if (!providerConfig) {
+		throw new Error(`OAuth provider ${providerName} not configured`);
+	}
+
+	const provider = getProvider(providerName);
+	const state = generateState();
+	const redirectUri = new URL(
+		`/_emdash/api/auth/oauth/${providerName}/callback`,
+		config.baseUrl,
+	).toString();
+
+	// Generate PKCE code verifier for providers that support it
+	const codeVerifier = generateCodeVerifier();
+	const codeChallenge = await generateCodeChallenge(codeVerifier);
+
+	// Store state for verification
+	await stateStore.set(state, {
+		provider: providerName,
+		redirectUri,
+		codeVerifier,
+	});
+
+	// Build authorization URL
+	const url = new URL(provider.authorizeUrl);
+	url.searchParams.set("client_id", providerConfig.clientId);
+	url.searchParams.set("redirect_uri", redirectUri);
+	url.searchParams.set("response_type", "code");
+	url.searchParams.set("scope", provider.scopes.join(" "));
+	url.searchParams.set("state", state);
+
+	// PKCE for all providers (GitHub has supported S256 since 2021)
+	url.searchParams.set("code_challenge", codeChallenge);
+	url.searchParams.set("code_challenge_method", "S256");
+
+	return { url: url.toString(), state };
+}
+
+/**
+ * Handle OAuth callback
+ */
+export async function handleOAuthCallback(
+	config: OAuthConsumerConfig,
+	adapter: AuthAdapter,
+	providerName: "github" | "google",
+	code: string,
+	state: string,
+	stateStore: StateStore,
+): Promise<User> {
+	const providerConfig = config.providers[providerName];
+	if (!providerConfig) {
+		throw new Error(`OAuth provider ${providerName} not configured`);
+	}
+
+	// Verify state
+	const storedState = await stateStore.get(state);
+	if (!storedState || storedState.provider !== providerName) {
+		throw new OAuthError("invalid_state", "Invalid OAuth state");
+	}
+
+	// Delete state (single-use)
+	await stateStore.delete(state);
+
+	const provider = getProvider(providerName);
+
+	// Exchange code for tokens
+	const tokens = await exchangeCode(
+		provider,
+		providerConfig,
+		code,
+		storedState.redirectUri,
+		storedState.codeVerifier,
+	);
+
+	// Fetch user profile
+	const profile = await fetchProfile(provider, tokens.accessToken, providerName);
+
+	// Find or create user
+	return findOrCreateOAuthUser(adapter, providerName, profile, config.canSelfSignup);
+}
+
+/**
+ * Exchange authorization code for tokens
+ */
+async function exchangeCode(
+	provider: OAuthProvider,
+	config: OAuthConfig,
+	code: string,
+	redirectUri: string,
+	codeVerifier?: string,
+): Promise<{ accessToken: string; idToken?: string }> {
+	const body = new URLSearchParams({
+		grant_type: "authorization_code",
+		code,
+		redirect_uri: redirectUri,
+		client_id: config.clientId,
+		client_secret: config.clientSecret,
+	});
+
+	if (codeVerifier) {
+		body.set("code_verifier", codeVerifier);
+	}
+
+	const response = await fetch(provider.tokenUrl, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/x-www-form-urlencoded",
+			Accept: "application/json",
+		},
+		body,
+	});
+
+	if (!response.ok) {
+		const error = await response.text();
+		throw new OAuthError("token_exchange_failed", `Token exchange failed: ${error}`);
+	}
+
+	const json: unknown = await response.json();
+	const data = z
+		.object({
+			access_token: z.string(),
+			id_token: z.string().optional(),
+		})
+		.parse(json);
+
+	return {
+		accessToken: data.access_token,
+		idToken: data.id_token,
+	};
+}
+
+/**
+ * Fetch user profile from OAuth provider
+ */
+async function fetchProfile(
+	provider: OAuthProvider,
+	accessToken: string,
+	providerName: string,
+): Promise<OAuthProfile> {
+	if (!provider.userInfoUrl) {
+		throw new Error("Provider does not have userinfo URL");
+	}
+
+	const response = await fetch(provider.userInfoUrl, {
+		headers: {
+			Authorization: `Bearer ${accessToken}`,
+			Accept: "application/json",
+			"User-Agent": "emdash-cms",
+		},
+	});
+
+	if (!response.ok) {
+		throw new OAuthError("profile_fetch_failed", `Failed to fetch profile: ${response.status}`);
+	}
+
+	const data = await response.json();
+	const profile = provider.parseProfile(data);
+
+	// GitHub may not return email in main profile
+	if (providerName === "github" && !profile.email) {
+		profile.email = await fetchGitHubEmail(accessToken);
+	}
+
+	return profile;
+}
+
+/**
+ * Signup policy callback.
+ * Return `{ allowed: true, role }` to permit signup, or `null` to deny.
+ */
+export type CanSelfSignup = (
+	email: string,
+) => Promise<{ allowed: boolean; role: RoleLevel } | null>;
+
+/**
+ * Find existing user or create new one (with auto-linking).
+ *
+ * Shared across all OAuth providers (GitHub, Google, AT Protocol, etc.).
+ * The provider-specific token exchange happens before this function is called;
+ * this function only deals with the EmDash user record.
+ */
+export async function findOrCreateOAuthUser(
+	adapter: AuthAdapter,
+	providerName: string,
+	profile: OAuthProfile,
+	canSelfSignup?: CanSelfSignup,
+): Promise<User> {
+	// Check if OAuth account already linked
+	const existingAccount = await adapter.getOAuthAccount(providerName, profile.id);
+	if (existingAccount) {
+		const user = await adapter.getUserById(existingAccount.userId);
+		if (!user) {
+			throw new OAuthError("user_not_found", "Linked user not found");
+		}
+		return user;
+	}
+
+	// Check if user with this email exists (auto-link)
+	// Only auto-link when the provider has verified the email to prevent
+	// account takeover via unverified email on a third-party provider
+	const existingUser = await adapter.getUserByEmail(profile.email);
+	if (existingUser) {
+		if (!profile.emailVerified) {
+			throw new OAuthError(
+				"signup_not_allowed",
+				"Cannot link account: email not verified by provider",
+			);
+		}
+		await adapter.createOAuthAccount({
+			provider: providerName,
+			providerAccountId: profile.id,
+			userId: existingUser.id,
+		});
+		return existingUser;
+	}
+
+	// Check if self-signup is allowed
+	if (canSelfSignup) {
+		const signup = await canSelfSignup(profile.email);
+		if (signup?.allowed) {
+			// Create new user
+			const user = await adapter.createUser({
+				email: profile.email,
+				name: profile.name,
+				avatarUrl: profile.avatarUrl,
+				role: signup.role,
+				emailVerified: profile.emailVerified,
+			});
+
+			// Link OAuth account
+			await adapter.createOAuthAccount({
+				provider: providerName,
+				providerAccountId: profile.id,
+				userId: user.id,
+			});
+
+			return user;
+		}
+	}
+
+	throw new OAuthError("signup_not_allowed", "Self-signup not allowed for this email domain");
+}
+
+function getProvider(name: "github" | "google"): OAuthProvider {
+	switch (name) {
+		case "github":
+			return github;
+		case "google":
+			return google;
+	}
+}
+
+// ============================================================================
+// Helpers
+// ============================================================================
+
+/**
+ * Generate a random state string for OAuth CSRF protection
+ */
+function generateState(): string {
+	const bytes = new Uint8Array(32);
+	crypto.getRandomValues(bytes);
+	return encodeBase64urlNoPadding(bytes);
+}
+
+function generateCodeVerifier(): string {
+	const bytes = new Uint8Array(32);
+	crypto.getRandomValues(bytes);
+	return encodeBase64urlNoPadding(bytes);
+}
+
+async function generateCodeChallenge(verifier: string): Promise<string> {
+	const bytes = new TextEncoder().encode(verifier);
+	const hash = sha256(bytes);
+	return encodeBase64urlNoPadding(hash);
+}
+
+// ============================================================================
+// State storage interface
+// ============================================================================
+
+export interface StateStore {
+	set(state: string, data: OAuthState): Promise<void>;
+	get(state: string): Promise<OAuthState | null>;
+	delete(state: string): Promise<void>;
+}
+
+// ============================================================================
+// Errors
+// ============================================================================
+
+export class OAuthError extends Error {
+	constructor(
+		public code:
+			| "invalid_state"
+			| "token_exchange_failed"
+			| "profile_fetch_failed"
+			| "user_not_found"
+			| "signup_not_allowed",
+		message: string,
+	) {
+		super(message);
+		this.name = "OAuthError";
+	}
+}
+
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Nov 28th, 2026 4:52 AM.
+ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Nov 28th, 2026 4:52 AM.
+tokens used
+44,620

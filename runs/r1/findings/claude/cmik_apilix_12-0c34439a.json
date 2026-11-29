@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/cmik/apilix",
+    "pr_number": 12,
+    "base": "4fe23e22e3937c38cb859a3b9c00b193bb309aa1",
+    "head": "0c34439aeebedc646d76d90db6b79a5c54b4cb8f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 28,
+      "end_line": 31,
+      "message": "The S3 adapter calls `window.electronAPI.getPresignedUrl(...)`, but this IPC method is never exposed in electron/preload.js nor handled in electron/main.js (the diff adds getDataDir/readJsonFile/encryptString/etc. but no presigned-URL channel). Because `api?.getPresignedUrl` is always undefined, every S3 push/pull/timestamp call throws 'S3 presigned URL generation requires Electron', even when running inside Electron. The entire Amazon S3 sync provider \u2014 which is offered in the Sync tab and extensively documented in README/WORKSPACES.md \u2014 is completely non-functional."
+    },
+    {
+      "producer": "claude",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 35,
+      "end_line": 36,
+      "message": "S3 credential key mismatch: the adapter reads `config.keyId` and `config.secret`, but the Sync-tab form (WorkspaceManagerModal PROVIDER_FIELDS.s3) stores the credentials under the keys `accessKeyId` and `secretAccessKey`. The config object is passed straight through untransformed, so even if presigned-URL generation were wired up, the Access Key ID and Secret Access Key would arrive as undefined and signing would fail."
+    },
+    {
+      "producer": "claude",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 186,
+      "end_line": 191,
+      "message": "writeSyncConfig persists the provider config (including secrets: AWS secret key, git PAT/password, JWT, bearer tokens) verbatim via writeJsonFile and lsWrite, with no encryption. The encryptValue/decryptValue helpers defined in this same file are never called anywhere, and no secret field is encrypted before storage. This directly contradicts the documentation (WORKSPACES.md 'Sensitive sync credentials \u2026 are encrypted using Electron's safeStorage API before being written to sync-config.json' and the field tables stating 'stored encrypted'). Credentials are written in plaintext to disk and to localStorage."
+    },
+    {
+      "producer": "claude",
+      "file": "client/src/utils/syncEngine.ts",
+      "start_line": 49,
+      "end_line": 50,
+      "message": "Conflict detection is effectively dead. The pre-pull check requires `syncConfig.lastSynced` to be set, but `lastSynced` is never written anywhere \u2014 writeSyncConfig/readSyncConfig only persist {provider, config}, and neither handlePush nor handlePull updates it \u2014 so `localTs` is always null and the `remoteTs && localTs && remoteTs > localTs` condition can never be true. The documented conflict banner / ConflictError never fires. Separately, even if lastSynced were populated, `remoteTs > localTs` is a lexical string comparison: remote timestamps are HTTP-date strings (e.g. 'Wed, 21 Oct 2015 07:28:00 GMT' from Last-Modified) or git log dates, while lastSynced would be an ISO-8601 string, so the comparison would not reflect chronological order."
+    },
+    {
+      "producer": "claude",
+      "file": "server/index.js",
+      "start_line": 1037,
+      "end_line": 1044,
+      "message": "The git-sync routes are unauthenticated and trust attacker-controllable request-body fields. `dataDir` is taken directly from req.body, and the path-traversal guard checks `repoDir.startsWith(path.resolve(repoBase))` where repoBase is itself derived from that same attacker-supplied dataDir \u2014 so the guard is meaningless and the server will create/write git repos and workspace.json anywhere on the filesystem the process can reach. (The startsWith check also lacks a trailing path separator, so a sibling like `<base>-evil` passes.) Additionally `config.remote` is passed straight to simple-git; with the local API server exposed on localhost and CORS enabled, a malicious page could POST a crafted remote (e.g. an `ext::`/`file://` transport) to achieve command execution or arbitrary file writes."
+    },
+    {
+      "producer": "claude",
+      "file": "client/src/store.tsx",
+      "start_line": 648,
+      "end_line": 665,
+      "message": "The debounced persistence effect calls SnapshotEngine.createSnapshot on every run, and its dependency array includes state.storageReady, state.workspaces and state.activeWorkspaceId. As a result a snapshot is created not only on genuine edits but also immediately after initial hydrate on every app launch (storageReady false\u2192true) and on every workspace switch/rename/color change. This contradicts the documented 'snapshot every time the active workspace is saved' intent and rapidly fills the 50-entry ring buffer with no-op launch/switch snapshots, evicting real history."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 256958
+  }
+}

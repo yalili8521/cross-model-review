@@ -1,0 +1,84 @@
+{
+  "pr": {
+    "repo": "https://github.com/superhighfives/pika",
+    "pr_number": 200,
+    "base": "bdda75cbeeb8cd72a2cb197f93623c3e197cf49c",
+    "head": "b227aff048155b8d2a8426b4d84bcec4504e7c01"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 153,
+      "end_line": 159,
+      "message": "Handle palette creation outside the conditional drawer: When the palettes drawer is closed, choosing \u201cNew palette\u2026\u201d does nothing. The only `.savePalette` subscriber belongs to `PaletteTabBar`, which is not mounted while `historyDrawerVisible` is false, so its drawer-opening code cannot receive the notification. Handle this action in an always-mounted view and pass the creation state into the drawer."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 147,
+      "end_line": 152,
+      "message": "Configure sandbox permission for user-selected exports: The Mac App Store target uses `Pika/Pika.entitlements`, which enables App Sandbox but does not grant `com.apple.security.files.user-selected.read-write`. Consequently, this new save-panel flow cannot export to user-selected locations in that target. Add the narrowly scoped user-selected-file entitlement while retaining sandboxing."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 95,
+      "end_line": 102,
+      "message": "Snapshot the palette that swap actually modifies: After selecting a chip in a named palette and swapping its colors, Undo does not restore that chip, and Redo does not reproduce the swap. `swap()` now modifies the named palette, but `pushUndo()`, `undo()`, and `redo()` still save and restore only `autoHistory`. Include the modified palette in the undo state so the persisted chip and displayed colors can be restored together."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 87,
+      "end_line": 93,
+      "message": "Persist swaps when the current selection belongs to history: Picking a new color while a named palette is active makes `recordHistory()` assign an auto-history ID to `activeHistoryID`. A subsequent swap changes the displayed colors but fails this lookup in the named palette and returns without updating any stored pair. Returning to history or relaunching therefore loses the swap. Resolve the pair's owning collection rather than requiring it to belong to the visible palette."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 239,
+      "end_line": 241,
+      "message": "Avoid recording history while restoring an undo snapshot: Delete a non-first history entry, switch to a named palette, and invoke Undo: `applyRestoredSnapshot()` applies the restored entry through `applyHistoryEntry()`, which now reaches this `recordHistory()` call. Since that entry differs from the restored history's first entry, it is inserted again with a new ID, `pushUndo()` runs, and the redo stack is cleared. Snapshot restoration must apply colors without recording a new user action."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 250,
+      "end_line": 258,
+      "message": "Keep the restored history selection consistent with its colors: Select an older history chip, switch to a named palette without applying a chip, then return to History. Because `lastAutoHistoryID` is nil, this fallback selects the newest history entry without changing the displayed colors. Delete then removes the wrong entry, and Swap modifies a different pair from the one displayed. Preserve the existing valid history selection, or apply the colors of whichever entry is selected."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 287,
+      "end_line": 290,
+      "message": "Adjust the active index when deleting an earlier palette: With palettes `[History, A, B, C]` and B selected, deleting A leaves `activePaletteIndex` at 2, silently selecting C instead. The current bounds check only handles indices beyond the new array length. Preserve the selected palette by ID or decrement the index when an earlier palette is removed; otherwise subsequent Add and Export actions target an unrelated palette."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/NavigationMenu.swift",
+      "start_line": 95,
+      "end_line": 103,
+      "message": "Bare-key shortcuts collide with the new palette-name text field. The hidden buttons register `keyboardShortcut(\"h\"/\"p\"/\"c\", modifiers: [])`. These are window-level key equivalents resolved via performKeyEquivalent before the field editor receives the keystroke. PaletteNameField (ColorHistoryDrawer.swift) is the first text input ever added to the main window, so typing a palette name containing 'h', 'p', or 'c' (e.g. \"Chrome\", \"Purple\") toggles the history drawer / preview / compliance and never inserts the character. The new NSEvent monitor guard in AppDelegate only protects arrow/delete keys (letters fall through `default: return event`), so it does not mitigate this."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 201,
+      "end_line": 203,
+      "message": "Deleting a named palette is immediate, unconfirmed, and irreversible. The context-menu \"Delete palette\" calls `eyedroppers.deletePalette(at:)`, which removes the entire palette (all its saved color pairs) with no confirmation dialog \u2014 even though this same PR added a confirmation alert for the far less destructive Clear-history action. `deletePalette` also never calls `pushUndo()`, and global Undo (\u2318Z) only snapshots autoHistory (palettes[0]), so pressing Undo after a mis-click cannot restore the palette and instead mutates history/displayed colors. A single accidental context-menu tap permanently destroys a user-curated palette."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 151,
+      "end_line": 152,
+      "message": "Export failures are swallowed silently. `try? json.write(to: url, ...)` discards any error, so if the write fails the user sees the save panel dismiss as if it succeeded, producing no file and no feedback. This compounds the sandbox-entitlement issue (first-reviewer finding 1): in the sandboxed build the write throws a permissions error that is silently dropped, making the export feature appear to work while never producing output. The write result should be checked and surfaced to the user."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 389815
+  }
+}

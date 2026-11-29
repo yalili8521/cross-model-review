@@ -1,0 +1,250 @@
+diff --git a/scripts/classifier/classify.ts b/scripts/classifier/classify.ts
+index 692425b..fafbf93 100644
+--- a/scripts/classifier/classify.ts
++++ b/scripts/classifier/classify.ts
+@@ -32,6 +32,7 @@ import {
+   CLASSIFIER_SYSTEM_PROMPT,
+ } from "./prompts.js";
+ import { renderJudgeSystemPrompt } from "../eval/prompt-format.js";
++import { createAgySession } from "../lib/agy-session.js";
+ 
+ // ---------------------------------------------------------------------------
+ // Configuration
+@@ -92,52 +93,71 @@ export interface PRSessionResult {
+  * to build context and avoid redundant exploration.
+  */
+ export async function classifyPR(opts: PRSessionOptions): Promise<PRSessionResult> {
+-  const authStorage = AuthStorage.create();
+-  if (opts.config.apiKey) {
+-    authStorage.setRuntimeApiKey(opts.config.provider, opts.config.apiKey);
+-  }
+-  const modelRegistry = ModelRegistry.create(authStorage);
+-
+-  const model = resolveModel(modelRegistry, opts.config);
+-  if (!model) {
+-    const available = modelRegistry.getAvailable();
+-    const hint = available.length > 0
+-      ? `Available: ${available.slice(0, 5).map(m => `${m.provider}/${m.id}`).join(", ")}...`
+-      : "No models with configured auth found. Set your provider's API key environment variable.";
+-    throw new Error(`No suitable model found.\n${hint}`);
+-  }
++  // Local twomodel addition (2026-11-28): provider "agy" runs the classifier through the Antigravity CLI
++  // (scripts/lib/agy-session.ts) from a neutral working directory; the repo path is given in the prompt.
++  const useAgy = opts.config.provider === "agy";
++  let session: any;
++  let model: any = null;
++  let modelRegistry: any = null;
++  const sessionDir0 = opts.config?.sessionDir ?? "classifier-output/sessions";
++  if (useAgy) {
++    model = { id: opts.config.modelId, name: opts.config.modelId, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
++    session = createAgySession({
++      role: "classifier",
++      modelId: opts.config.modelId,
++      thinkingLevel: "medium",
++      systemPrompt: renderJudgeSystemPrompt(CLASSIFIER_SYSTEM_PROMPT),
++      sessionDir: sessionDir0,
++      signal: opts.signal,
++    });
++  } else {
++    const authStorage = AuthStorage.create();
++    if (opts.config.apiKey) {
++      authStorage.setRuntimeApiKey(opts.config.provider, opts.config.apiKey);
++    }
++    modelRegistry = ModelRegistry.create(authStorage);
++
++    model = resolveModel(modelRegistry, opts.config);
++    if (!model) {
++      const available = modelRegistry.getAvailable();
++      const hint = available.length > 0
++        ? `Available: ${available.slice(0, 5).map((m: any) => `${m.provider}/${m.id}`).join(", ")}...`
++        : "No models with configured auth found. Set your provider's API key environment variable.";
++      throw new Error(`No suitable model found.\n${hint}`);
++    }
+ 
+-  // Determine working directory — if a repo checkout is available, use it
+-  const cwd = opts.config?.repoDir ?? process.cwd();
+-  const agentDir = getAgentDir();
++    // Determine working directory — if a repo checkout is available, use it
++    const cwd = opts.config?.repoDir ?? process.cwd();
++    const agentDir = getAgentDir();
+ 
+-  const loader = new DefaultResourceLoader({
+-    cwd,
+-    agentDir,
+-    systemPrompt: renderJudgeSystemPrompt(CLASSIFIER_SYSTEM_PROMPT),
+-  });
+-  await loader.reload();
+-
+-  // Persist sessions to disk so we can review tool calls, prompt exchanges, etc.
+-  // Each PR gets its own session file, browsable via `pi --resume` or `pi --export`.
+-  const sessionDir = opts.config?.sessionDir ?? "classifier-output/sessions";
+-  const resolvedSessionDir = resolve(sessionDir);
+-  mkdirSync(resolvedSessionDir, { recursive: true });
+-
+-  const { session } = await createAgentSession({
+-    cwd,
+-    model,
+-    thinkingLevel: "medium",
+-    authStorage,
+-    modelRegistry,
+-    resourceLoader: loader,
+-    sessionManager: SessionManager.create(cwd, resolvedSessionDir),
+-    settingsManager: SettingsManager.inMemory({
+-      compaction: { enabled: true },
+-      retry: { enabled: true, maxRetries: 3 },
+-    }),
+-    tools: CLASSIFIER_TOOLS,
+-  });
++    const loader = new DefaultResourceLoader({
++      cwd,
++      agentDir,
++      systemPrompt: renderJudgeSystemPrompt(CLASSIFIER_SYSTEM_PROMPT),
++    });
++    await loader.reload();
++
++    // Persist sessions to disk so we can review tool calls, prompt exchanges, etc.
++    // Each PR gets its own session file, browsable via `pi --resume` or `pi --export`.
++    const sessionDir = opts.config?.sessionDir ?? "classifier-output/sessions";
++    const resolvedSessionDir = resolve(sessionDir);
++    mkdirSync(resolvedSessionDir, { recursive: true });
++
++    session = (await createAgentSession({
++      cwd,
++      model,
++      thinkingLevel: "medium",
++      authStorage,
++      modelRegistry,
++      resourceLoader: loader,
++      sessionManager: SessionManager.create(cwd, resolvedSessionDir),
++      settingsManager: SettingsManager.inMemory({
++        compaction: { enabled: true },
++        retry: { enabled: true, maxRetries: 3 },
++      }),
++      tools: CLASSIFIER_TOOLS,
++    })).session;
++  }
+   const abortSession = () => {
+     void session.abort();
+   };
+@@ -157,12 +177,12 @@ export async function classifyPR(opts: PRSessionOptions): Promise<PRSessionResul
+   // Resolve per-token rates: use the model's own rates, or look up the same
+   // model name under a provider that has pricing (e.g. anthropic, bedrock)
+   let modelCost = model.cost;
+-  if (modelCost.input === 0 && modelCost.output === 0) {
++  if (!useAgy && modelCost.input === 0 && modelCost.output === 0) {
+     const allModels = modelRegistry.getAll();
+     const ref = allModels.find(
+-      (m) => m.id.includes(model.id) && m.cost.input > 0
++      (m: any) => m.id.includes(model.id) && m.cost.input > 0
+     ) ?? allModels.find(
+-      (m) => m.name === model.name && m.cost.input > 0
++      (m: any) => m.name === model.name && m.cost.input > 0
+     );
+     if (ref) modelCost = ref.cost;
+   }
+@@ -213,7 +233,15 @@ export async function classifyPR(opts: PRSessionOptions): Promise<PRSessionResul
+       findingCount: opts.findings.length,
+     });
+ 
+-    await promptAndWait(session, setupMessage);
++    const repoNote = useAgy && opts.config?.repoDir
++      ? `
++
++**Repository checkout (absolute path):** ${resolve(opts.config.repoDir)}
++` +
++        "Your working directory is NOT the repository; use absolute paths under that checkout with your file tools " +
++        "(read_file, and read-only commands such as Get-ChildItem / Select-String / Get-Content). Never modify files."
++      : "";
++    await promptAndWait(session, setupMessage + repoNote);
+ 
+     // Step 2: Classify each finding in turn
+     for (let i = 0; i < opts.findings.length; i++) {
+diff --git a/scripts/eval/matcher.ts b/scripts/eval/matcher.ts
+index 362ad6d..4d9b304 100644
+--- a/scripts/eval/matcher.ts
++++ b/scripts/eval/matcher.ts
+@@ -28,6 +28,7 @@ import {
+   renderMatcherFinding,
+   renderJudgeSystemPrompt,
+ } from "./prompt-format.js";
++import { createAgySession } from "../lib/agy-session.js";
+ 
+ const CHUNK_SIZE = 10;
+ 
+@@ -273,36 +274,48 @@ export async function matchFindings(
+   });
+ 
+   // Create a single session for all matching
+-  const authStorage = AuthStorage.create();
+-  const modelRegistry = ModelRegistry.create(authStorage);
+-  const model = resolveModel(modelRegistry, config.provider, config.modelId);
++  let session: any;
++  if (config.provider === "agy") {
++    // Local twomodel addition (2026-11-28): Gemini through the Antigravity CLI, see scripts/lib/agy-session.ts.
++    session = createAgySession({
++      role: "matcher",
++      modelId: config.modelId,
++      thinkingLevel: "low",
++      systemPrompt: renderJudgeSystemPrompt(MATCHER_SYSTEM_PROMPT),
++      signal: config.signal,
++    });
++  } else {
++    const authStorage = AuthStorage.create();
++    const modelRegistry = ModelRegistry.create(authStorage);
++    const model = resolveModel(modelRegistry, config.provider, config.modelId);
+ 
+-  if (!model) {
+-    throw new Error(`Requested matcher model is unavailable: ${config.provider}/${config.modelId}`);
+-  }
++    if (!model) {
++      throw new Error(`Requested matcher model is unavailable: ${config.provider}/${config.modelId}`);
++    }
+ 
+-  const agentDir = getAgentDir();
+-  const loader = new DefaultResourceLoader({
+-    cwd: process.cwd(),
+-    agentDir,
+-    systemPrompt: renderJudgeSystemPrompt(MATCHER_SYSTEM_PROMPT),
+-  });
+-  await loader.reload();
+-
+-  const { session } = await createAgentSession({
+-    cwd: process.cwd(),
+-    model,
+-    thinkingLevel: "low",
+-    authStorage,
+-    modelRegistry,
+-    resourceLoader: loader,
+-    sessionManager: SessionManager.inMemory(),
+-    settingsManager: SettingsManager.inMemory({
+-      compaction: { enabled: true },
+-      retry: { enabled: true, maxRetries: 2 },
+-    }),
+-    noTools: "all",
+-  });
++    const agentDir = getAgentDir();
++    const loader = new DefaultResourceLoader({
++      cwd: process.cwd(),
++      agentDir,
++      systemPrompt: renderJudgeSystemPrompt(MATCHER_SYSTEM_PROMPT),
++    });
++    await loader.reload();
++
++    session = (await createAgentSession({
++      cwd: process.cwd(),
++      model,
++      thinkingLevel: "low",
++      authStorage,
++      modelRegistry,
++      resourceLoader: loader,
++      sessionManager: SessionManager.inMemory(),
++      settingsManager: SettingsManager.inMemory({
++        compaction: { enabled: true },
++        retry: { enabled: true, maxRetries: 2 },
++      }),
++      noTools: "all",
++    })).session;
++  }
+ 
+   const stats: MatcherStats = { llm_calls: 0, input_tokens: 0, output_tokens: 0 };
+   const abortSession = () => {

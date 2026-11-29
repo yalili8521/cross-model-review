@@ -1,0 +1,1000 @@
+[
+  {
+    "pr_key": "AA-Factory_aafactory-prototype_17-a1978cb7",
+    "candidate_findings": [
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 5,
+        "end_line": 6,
+        "message": "Declare the pytest plugins required by the new test: A fresh `poetry install` does not install `pytest-mock` or `pytest-asyncio`; neither is declared in the development dependencies or installed package entries in the lockfile. Consequently, the `mocker` fixture is missing, and pytest lacks support for executing this async test. Add both plugins to the development dependencies and update the lockfile, or use the standard-library equivalents.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "reliability"
+      },
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 33,
+        "end_line": 33,
+        "message": "Call the patched avatar loader through the module: Patching `aafactory.chat.interface._load_avatar_infos_for_chat` does not replace the function reference imported directly on line 2. This call therefore executes the real loader against the application database instead of returning the mocked avatar. With no saved avatar-page settings, it fails at `avatar_page_settings.get(\"avatar_name\")`. Call `chat_interface._load_avatar_infos_for_chat()` so the test uses the patched function and remains independent of local database state.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "testing"
+      },
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 35,
+        "end_line": 38,
+        "message": "Exercise the real chat handler rather than its mock: This invokes the `AsyncMock` configured above, not `send_request_to_llm`, so every asserted result—including the history update—is manufactured by the test itself. The test would still pass if the real chat handler stopped working entirely. Call `chat_interface.send_request_to_llm` with these arguments, make the OpenAI mock return response text, and mock the selected voice-generation dependency alongside video generation so the actual orchestration and history update are tested.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "testing"
+      },
+      {
+        "file": "aafactory/src/aafactory/chat/interface.py",
+        "start_line": 87,
+        "end_line": 91,
+        "message": "Latent UnboundLocalError in the very function this PR purports to test (send_request_to_llm): audio_response is only bound inside the `if voice_model == \"elevenlabs\"` / `elif voice_model == \"zonos\"` branches, with no else. Any other voice_model value falls through with audio_response unbound, so line 91 `send_request_to_generate_video(avatar_image_path, audio_response)` raises UnboundLocalError. This is reachable in practice: _load_avatar_infos_for_chat returns \"\" for voice_model when no avatar matches, and the chat flow would pass that straight through. The mock test adds no coverage for this path; a real test of send_request_to_llm should exercise a non-elevenlabs/non-zonos voice_model and the code should default audio_response (or raise explicitly).",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "AY2526S2-CS2103T-W14-3_tp_152-e0a9ce03",
+    "candidate_findings": [
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 360,
+        "end_line": 360,
+        "message": "This PR makes `note` undoable: NoteCommand.isStateMutating() now returns true and LogicManager saves/commits state for it, and model.setNote persists the note. This UG line still claims '`note` is not undoable yet because it currently validates input and shows a confirmation message without persisting data', which is now false and contradicts the new behavior. The undo/redo sections' lists of undoable commands should also be updated to include `note`.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "documentation",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "documentation"
+      },
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 335,
+        "end_line": 335,
+        "message": "The `note` description still says notes 'will be persisted in future milestones. Currently, it validates syntax via CLI and confirms receipt.' This PR actually persists the note (model.setNote -> addressBook.setNote, serialized by JsonSerializableAddressBook). The doc is now stale/misleading about the feature being deferred.",
+        "status": "matched_tp",
+        "matched_golden_index": 29,
+        "covered_golden_indices": [
+          29
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "documentation",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "documentation"
+      },
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 342,
+        "end_line": 349,
+        "message": "The UG documents a `note d-/DATE` delete command (and the command-summary 'Delete Note' row), but no such command is implemented: NoteCommandParser requires both n/ and d/ prefixes, so `note d-/2026-03-24` is rejected with an invalid-format ParseException. This PR even removed the delete format from NoteCommand.MESSAGE_USAGE, confirming delete is unsupported, yet the UG still presents it as a working feature. AddressBook.removeNote exists but is unreachable from any command.",
+        "status": "novel_fp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "fp",
+        "classifier_severity": "low",
+        "classifier_category": "documentation",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "fp",
+        "result_severity": "low",
+        "result_category": "documentation"
+      }
+    ]
+  },
+  {
+    "pr_key": "Marvell-Consulting_statswales-frontend_626-30ba27a5",
+    "candidate_findings": []
+  },
+  {
+    "pr_key": "PaulStSmith_figlet-comment-generator_32-1d0b6642",
+    "candidate_findings": [
+      {
+        "file": ".github/workflows/publish-figprint.yml",
+        "start_line": 209,
+        "end_line": 209,
+        "message": "Preserve the literal $schema key in generated headers: PowerShell expands `$schema` inside these double-quoted strings. Since it is unset, the generated header becomes `# yaml-language-server: =https://...`, so it does not associate the manifest with its schema. This affects all three new headers. Use single-quoted strings or escape the dollar sign to emit the intended `$schema` directive.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "high",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": ".github/workflows/publish-vs-extension.yml",
+        "start_line": 8,
+        "end_line": 9,
+        "message": "Include compiled UI sources in the publication filter: A merged PR changing only the extension's XAML or command-table source now skips publication entirely. These are executable build inputs, not documentation: the project compiles `UI/FIGLetOptionsControl.xaml` and the input-dialog XAML as pages, and generates its menu resource from `FIGletComment.vsct.source`. Include these source patterns so UI and command changes can reach users without an unrelated C# edit or manual dispatch.",
+        "status": "matched_tp",
+        "matched_golden_index": 6,
+        "covered_golden_indices": [
+          6
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-ts.yml",
+        "start_line": 8,
+        "end_line": 9,
+        "message": "Narrowing the trigger to `*.ts`/`*.tsx` excludes `FIGLet.TS/package.json`, which is exactly where the npm version lives and what `npm publish` ships. A release-triggering commit that only bumps the version (or edits dependencies/package metadata) in package.json will no longer fire this workflow, so new versions silently fail to publish except via manual workflow_dispatch. The previous `FIGLet.TS/**` filter correctly covered package.json.",
+        "status": "matched_tp",
+        "matched_golden_index": 9,
+        "covered_golden_indices": [
+          9
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-nuget.yml",
+        "start_line": 8,
+        "end_line": 8,
+        "message": "Restricting the trigger to `FIGLet/**/*.cs` excludes `FIGLet/FIGLet.csproj`, which holds the `<Version>` used for the NuGet package (and the embedded `fonts/*.flf` resources). A commit that only bumps the package version in the .csproj — the normal way a release is cut — will no longer trigger publication, so version bumps won't reach NuGet without a manual dispatch.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-py.yml",
+        "start_line": 8,
+        "end_line": 8,
+        "message": "Restricting the trigger to `FIGLet.Python/**/*.py` excludes `FIGLet.Python/pyproject.toml`, which is where the package version is defined (the ci.yml version-sync reads it from there). A version-only bump in pyproject.toml will no longer trigger this workflow, so new releases won't publish to PyPI except via manual workflow_dispatch.",
+        "status": "matched_tp",
+        "matched_golden_index": 8,
+        "covered_golden_indices": [
+          8
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-vscode-extension.yml",
+        "start_line": 8,
+        "end_line": 9,
+        "message": "Narrowing the trigger to `*.ts`/`*.tsx` excludes `FIGLet.VSCodeExtension/package.json`, the extension manifest that carries the version, command/activation registrations, and configuration schema (this very PR edits it to remove the defaultFont command/setting). A merged change that only touches package.json — including a version bump — will no longer trigger marketplace publication, so manifest/version changes won't reach users without a manual dispatch.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "PierreJanineh_TechDebtMCP_135-16a54f0f",
+    "candidate_findings": [
+      {
+        "file": "src/core/customRulesEngine.ts",
+        "start_line": 266,
+        "end_line": 268,
+        "message": "Validate flag types before normalizing them: When a `.techdebtrc.json` custom pattern contains non-string flags such as `\"flags\": 123`, `validate_config` now throws instead of returning a validation report. Its `isCustomPatternShape()` guard checks required fields but not `flags`, so this `.replace()` executes outside the try/catch. The base version returned a validation error for this input; the current version produces an internal MCP error and aborts validation of the remaining configuration. Reject non-string flags before normalization and return the error through the existing validation result.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "src/core/customRulesEngine.ts",
+        "start_line": 138,
+        "end_line": 153,
+        "message": "The core ReDoS vulnerability this PR claims to fix remains fully open. The guards added — a 1,000-char pattern cap, a `gimsuy` flag allowlist, and a 500,000-byte input cap — do not address catastrophic backtracking, which is the actual ReDoS mechanism. A short, allowlist-clean pattern such as `(a+)+$` (11 chars, no flags) is accepted by `validatePattern` and `add_custom_rule`, then compiled here and run via `regex.exec` per line in `matchLineIssues`. Against input like 35–40 `a` characters followed by a non-`a` (well under the 500,000 cap), `execute_custom_rules` hangs with exponential backtracking and pegs the event loop. The CHANGELOG.md:22 claim 'preventing ReDoS attacks (#127)' and the PR title are therefore misleading: input/pattern-length caps bound memory, not matching time. Effective mitigation requires a matching timeout, a re-DoS-safe engine (e.g. RE2), or static pattern-safety analysis — none of which is present.",
+        "status": "matched_fp",
+        "matched_golden_index": 16,
+        "covered_golden_indices": [
+          16,
+          17
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "medium",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "medium",
+        "result_category": "security"
+      }
+    ]
+  },
+  {
+    "pr_key": "allan-mobley-jr_gimmes_468-e1477f8b",
+    "candidate_findings": [
+      {
+        "file": "src/gimmes/strategy/staleness.py",
+        "start_line": 79,
+        "end_line": 83,
+        "message": "Exclude historical volume from the activity reset: When `volume_24h` is zero, `volume` falls back to lifetime volume, so a market with 500 historical trades and unchanged price/open interest now resets its stale count forever despite having no recent trading activity. Moreover, `filter_markets()` uses the same volume expression with a default minimum of 100, making this new check always true for default scanner candidates. A seven-cycle reproduction skips this inactive market on the base version but keeps it with count zero after this change. Preserve zero recent volume as inactivity, or use a cumulative-volume delta rather than its absolute historical total.",
+        "status": "matched_tp",
+        "matched_golden_index": 4,
+        "covered_golden_indices": [
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/gimmes/strategy/staleness.py",
+        "start_line": 91,
+        "end_line": 91,
+        "message": "The `volume` field of StalenessEntry is now vestigial state. The old logic read `entry[\"volume\"]` for the spike comparison; the new logic compares current volume against an absolute `volume_floor` and never reads the stored value (it only reads entry[\"price\"], entry[\"open_interest\"], entry[\"count\"]). The field is still written here and persisted to scan_staleness.json every cycle, misleadingly implying per-market volume history is tracked when it is not. Either drop the field (with a load-time migration/`.get` for old files, as was done for open_interest) or actually use it to compute a volume delta.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      }
+    ]
+  },
+  {
+    "pr_key": "ardevd_jadx-collaboration_3-853179dc",
+    "candidate_findings": [
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 44,
+        "end_line": 45,
+        "message": "Serialize pull and push operations across all entry points: Invoking another menu action or shortcut while a synchronization is running now starts a second worker against the same repository files and Git working tree. Both operations independently read, merge, and overwrite the same state, while their scripts can concurrently pull, commit, or reset that working tree. This can lose updates or leave repository files inconsistent. Add a shared in-progress guard or serialized worker, keeping the operation protected until its final project update completes.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 572,
+        "end_line": 575,
+        "message": "Preserve project edits made during background synchronization: If a user adds or changes a rename or comment while a pre-pull or post-push script is running, the now-responsive GUI accepts that edit after `projectToLocalRepository` has captured the project state. This completion callback then calls `localRepositoryToProject`, which replaces both project collections with the older merged snapshot, silently discarding the intervening edit. Both pull and push have this problem. Reconcile edits made since the initial snapshot before applying the result, or prevent project edits for the duration of synchronization.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 44,
+        "end_line": 45,
+        "message": "pull()/push() now run on a bare kotlin.concurrent.thread with no top-level try/catch, so any uncaught exception silently kills the worker with no user feedback (previously they ran on the EDT via uiRun, which surfaces dispatch-thread exceptions). Concrete triggers: runScript's ProcessBuilder(command).start() throws IOException when the pre-pull/post-push script path is invalid or not executable; ConflictModal.init throws IllegalStateException on a rename/comment type mismatch (ConflictResolvers.kt:72); off-EDT model access can throw ConcurrentModificationException. In push(), an exception thrown after writeRemoteRepository() succeeds but before writeLocalRepository() leaves remote and local repositories inconsistent with no notification. Wrap the worker body in a try/catch that reports failures via showError and logs them.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 550,
+        "end_line": 550,
+        "message": "projectToLocalRepository(localRepository) (also at push line 589) now executes on the background worker thread and reads the jadx code model via getProjectRenames()/getProjectComments() -> context!!.args.codeData.renames/comments (line 124/135). Because the GUI is now responsive during synchronization, the EDT can mutate that same non-thread-safe model concurrently (e.g. the user triggering a rename), so iterating/mapping it off the EDT is an unsynchronized concurrent access that can throw ConcurrentModificationException or read a torn/inconsistent list. This is a crash/data-race hazard on the read side, distinct from the write-back loss in finding #1. Capture the project snapshot on the EDT (SwingUtilities.invokeAndWait or guiContext.uiRun) before doing background work.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "brexhq_CrabTrap_15-5ef0884c",
+    "candidate_findings": [
+      {
+        "file": "internal/admin/api.go",
+        "start_line": 331,
+        "end_line": 331,
+        "message": "Keep audit details accessible when the LLM judge is disabled: When `llm_judge.enabled` is false, `startAdminAPI` does not call `SetEvalRunner`, and `handleAuditLabelAction` rejects GET `/admin/audit/{id}` with 503 because `evalStore` is nil. Switching the list to summaries therefore removes the previously available headers and bodies without providing a working detail endpoint for that configuration. Allow audit detail GETs independently of the eval store before removing payloads from the list.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "high",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "web/src/components/AuditTrail.tsx",
+        "start_line": 105,
+        "end_line": 105,
+        "message": "Revalidate cached details after streamed responses complete: If a database-backed row is expanded while its response is still streaming, the fetched detail is cached before `updateResponseAudit` stores the final body, duration, and error. This guard prevents subsequent fetches indefinitely, and even changing filters to reload the list leaves the stale detail overriding the refreshed entry. Invalidate or revalidate cached details so reopening or refreshing the entry can show the completed response.",
+        "status": "matched_tp",
+        "matched_golden_index": 21,
+        "covered_golden_indices": [
+          21
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/admin/api.go",
+        "start_line": 325,
+        "end_line": 329,
+        "message": "List requests now issue an unconditional SELECT COUNT(*) against audit_log on every page load to populate `total`/`has_more`. For the default, unfiltered admin view this is a full-table count whose cost grows with the size of the highest-volume table in the system (the one this PR is otherwise trying to keep light), and it runs before and in addition to QuerySummaries on the hottest admin endpoint. Previously the list endpoint ran no count at all. Consider making the count optional (e.g. only on first page / when offset==0), caching it, or using an estimate for the unfiltered case.",
+        "status": "matched_tp",
+        "matched_golden_index": 19,
+        "covered_golden_indices": [
+          19
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "performance",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "performance"
+      }
+    ]
+  },
+  {
+    "pr_key": "brianc_node-postgres_3650-b922f0dd",
+    "candidate_findings": [
+      {
+        "file": "packages/pg-pool/index.js",
+        "start_line": 3,
+        "end_line": 3,
+        "message": "Include diagnostics.js in the published pg-pool package: The package's `files` allowlist includes only `index.js` and `esm`, so the newly required `diagnostics.js` is excluded from publication. Running npm's packlist confirms the omission. Installing the published package will therefore make `require('pg-pool')` fail with `MODULE_NOT_FOUND`, also breaking `pg`. Add the new module to the package allowlist.",
+        "status": "matched_tp",
+        "matched_golden_index": 23,
+        "covered_golden_indices": [
+          23
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "reliability"
+      },
+      {
+        "file": "packages/pg/lib/client.js",
+        "start_line": 726,
+        "end_line": 729,
+        "message": "Route query timeouts through the traced callback: When `query_timeout` expires, the existing timer invokes the earlier captured `queryCallback` directly and replaces `query.callback` with a no-op. Because tracing wraps only the later `query.callback`, timed-out queries never publish `error`, `asyncStart`, or `asyncEnd`; a focused reproduction produced only `start` and `end`. Subscribers tracking query completion consequently retain unfinished spans and miss timeout failures. Ensure the timeout path invokes the traced completion callback exactly once.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "packages/pg-pool/index.js",
+        "start_line": 218,
+        "end_line": 221,
+        "message": "Execute pool acquisition inside the tracing scope: For subscribers using `poolConnectChannel.start.bindStore()` to establish tracing context, this function exits the bound scope immediately after assigning the callback. Actual acquisition, including `newClient()` and `client.connect()`, happens afterward, so connection tracing and asynchronous resources do not inherit the pool-connect context. A focused check confirmed the bound store was undefined inside `client.connect()`. Move acquisition and its scheduling inside the function passed to `traceCallback` so nested operations retain the expected parent context.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "packages/pg/lib/client.js",
+        "start_line": 689,
+        "end_line": 701,
+        "message": "Queries that fail the early guards emit no diagnostic events at all. The `!this._queryable` and `this._ending` checks (lines 689-701) schedule `query.handleError(...)` and `return result` BEFORE the tracing block (line 709). Unlike a normal query (which publishes start/asyncEnd) or even a syntax error (which publishes start/error), a query rejected because the client is closed or in a connection-error state publishes nothing — not even a `start`. Subscribers tracking query lifecycles never see these failures and have no terminal event, making closed/errored-client failures invisible to the `pg:query` channel. This is a separate gap from the query_timeout path: emit a start+error (or move the guards below the trace setup) so these failures are observable.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "packages/pg/lib/client.js",
+        "start_line": 722,
+        "end_line": 724,
+        "message": "Multi-statement query results produce an empty trace result context. `enrichedCb` sets `context.result = { rowCount: res.rowCount, command: res.command }`, but for a multi-statement query (e.g. `client.query('SELECT 1; SELECT 2')`) pg passes an ARRAY of Result objects to the callback. Arrays have no `rowCount`/`command`, so `context.result` becomes `{ rowCount: undefined, command: undefined }` on the `asyncEnd` event, silently dropping all result metadata for batched statements. Handle the array case (e.g. aggregate or report per-statement) rather than assuming a single Result.",
+        "status": "matched_tp",
+        "matched_golden_index": 24,
+        "covered_golden_indices": [
+          24
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "k1LoW_gh-copilot-review_9-f9828193",
+    "candidate_findings": [
+      {
+        "file": "internal/github/github.go",
+        "start_line": 116,
+        "end_line": 116,
+        "message": "Compare the reviewed commit SHA with the current PR head: If a commit is created locally before Copilot submits its review but pushed afterward, its committer timestamp predates the review even though Copilot never reviewed it. This comparison then returns true and suppresses the required review. A review can also finish after a newer commit arrives while still covering the previous head. Compare the review's `commit_id` with the current PR head SHA instead of using timestamps.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/github/github.go",
+        "start_line": 84,
+        "end_line": 84,
+        "message": "Handle pagination before determining review freshness: Both collection requests retrieve only the default first page of 30 results. On a PR with more than 30 commits, the selected last commit is not the PR head, so a review covering those earlier commits can incorrectly suppress review of subsequent changes. Likewise, with more than 30 reviews, the latest Copilot review can be omitted and a duplicate requested. Retrieve the PR head directly and paginate the reviews, or otherwise query the actual latest relevant records.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0,
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "cmd/root.go",
+        "start_line": 73,
+        "end_line": 79,
+        "message": "Check freshness before minimizing existing reviews: When an up-to-date Copilot review exists, `run` has already called `MinimizeCopilotComments`, which marks every unminimized Copilot review overview as outdated. This new early return then skips requesting a replacement, leaving the current review hidden despite reporting that it is up to date. Perform the freshness check before minimizing reviews so this no-op path preserves the current review.",
+        "status": "matched_tp",
+        "matched_golden_index": 11,
+        "covered_golden_indices": [
+          11
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/github/github.go",
+        "start_line": 106,
+        "end_line": 110,
+        "message": "Reviews are not filtered by state when determining the latest Copilot review, so any submitted Copilot review counts as 'fresh' regardless of disposition. If a maintainer DISMISSES Copilot's review (a common way to force a re-review) or Copilot posts a non-actionable 'unable to review' response, its submitted_at is still newer than the last commit, so IsCopilotReviewFresh returns true and the tool reports 'up to date' and refuses to re-request — defeating the user's intent. Filter to actionable states (e.g. APPROVED/CHANGES_REQUESTED/COMMENTED, excluding DISMISSED) before selecting the latest review.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "konturio_disaster-ninja-fe_1230-d169e9da",
+    "candidate_findings": [
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 239,
+        "end_line": 240,
+        "message": "Dispatch the layer actions instead of calling the atom: `mountedLayersAtom` contains `LayerAtom` objects, not callable functions. With any overlay mounted, this callback throws `TypeError: layer is not a function`, leaving overlays removed by the style replacement unrestored; these calls also fail typechecking. Dispatch `layer.disable()` and `layer.enable()` separately, as `applyNewLayerSource` does. The test's `vi.fn() as any` hides the incompatible API.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.test.ts",
+        "start_line": 5,
+        "end_line": 5,
+        "message": "Remove the unsupported third argument to vi.mock: The configured Vitest 3 API accepts at most two arguments to `vi.mock`; `{ virtual: true }` is a Jest option. This `.test.ts` file is included by `tsconfig.json`, so the new call fails the CI typecheck with an argument-count error. Remove the third argument; the mocked package is already a declared dependency.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "testing",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "testing"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 234,
+        "end_line": 237,
+        "message": "Wait for the requested style replacement to complete: When the style URL is still downloading, MapLibre's default diff-based `setStyle` retains the current style. An overlay update during that interval can emit `styledata`, consuming this one-shot listener before the replacement arrives. The callback then initializes ordering against the old style and attempts restoration too early; the subsequent replacement removes the overlays without another restoration callback. Tie restoration to completion of the requested replacement rather than the next arbitrary `styledata` event.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 231,
+        "end_line": 233,
+        "message": "Reconcile current layers when the style finishes loading: The restoration list is captured before the asynchronous style download. If a user disables an overlay while that request is pending, the callback still attempts to enable that captured layer again; conversely, overlays enabled during the download are absent from the list and disappear when the style replaces them. Resolve the current registered/enabled layers at restoration time instead of replaying this stale snapshot.",
+        "status": "matched_tp",
+        "matched_golden_index": 7,
+        "covered_golden_indices": [
+          7,
+          14,
+          15
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 237,
+        "end_line": 237,
+        "message": "Calling layersOrderManager.init() here leaks a subscription on every basemap switch. init() pushes a new layersSettingsAtom.subscribe() onto its internal _unsubscribe array without unsubscribing prior ones; it is designed to run once on map 'load' and be paired with destroy() on teardown (see ConnectedMap.tsx:80,85). Because _updateMap runs on willMount/willSourceUpdate/willLegendUpdate, each style switch re-subscribes without cleanup, accumulating duplicate layersSettingsAtom subscribers (all writing _layersSettings) that persist until the map is destroyed. Call layersOrderManager.destroy() before re-init, or otherwise avoid re-running the full init on every switch.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "renedierking_LANdalf_88-bc1698f4",
+    "candidate_findings": [
+      {
+        "file": "src/API/Services/DeviceMonitoringService.cs",
+        "start_line": 173,
+        "end_line": 174,
+        "message": "Propagate cancellation instead of treating it as a failed ping: When shutdown cancels an in-flight ping, the newly supplied token causes `SendPingAsync` to throw `OperationCanceledException`, but the existing catch-all logs it as an unexpected error and returns `false`. This misinterprets cancellation as an offline result; if devices were already offline, `CheckAllDevicesAsync` even completes successfully instead of propagating cancellation. Add a cancellation-specific catch that rethrows before the generic exception handler so the existing cancellation handling in `ExecuteAsync` can run.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "sdsykes_fastimage_165-8fc7cd32",
+    "candidate_findings": [
+      {
+        "file": "lib/fastimage/fastimage_parsing/exif.rb",
+        "start_line": 19,
+        "end_line": 19,
+        "message": "Preserve compatibility with supported Ruby versions: The gemspec still permits Ruby >= 1.9.2, but keyword parameters require Ruby 2.0 and the new `&.` expressions in `jpeg.rb` require Ruby 2.3. Both files are loaded unconditionally, so requiring the gem now raises SyntaxError on previously supported runtimes, even for unrelated image formats. Use a positional options hash and ordinary nil checks to preserve the declared compatibility.",
+        "status": "matched_tp",
+        "matched_golden_index": 24,
+        "covered_golden_indices": [
+          24
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/exif.rb",
+        "start_line": 94,
+        "end_line": 96,
+        "message": "Read resolution values at backward or shared offsets: Valid TIFF/Exif data can place rational values before the IFD or have XResolution and YResolution reference the same rational. This check silently discards earlier values; with a shared offset, reading X advances past the value and causes Y to be skipped. Both callers require both resolutions, so these images incorrectly return nil. Preserve access to earlier bytes and reuse values when offsets are shared rather than treating them as missing metadata.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+        "start_line": 34,
+        "end_line": 36,
+        "message": "Validate the JFIF payload length before indexing: An APP0 segment whose payload is only `JFIF\\0` passes the signature check but makes `data[7]` nil, causing NoMethodError. `fetch` does not rescue that exception, so malformed input escapes even with the default `raise_on_failure: false`, contrary to the documented nil-on-error behavior. Validate the required density fields before accessing them and raise CannotParseImage for a short payload.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+        "start_line": 34,
+        "end_line": 42,
+        "message": "JFIF APP0 short-circuits resolution detection: the moment an APP0 segment matches \"JFIF\\0\" the method returns, even when the JFIF units byte is 0 (aspect-ratio only). Many real images (e.g. digital cameras) write a JFIF APP0 with units=0 and densities 1,1 together with an Exif APP1 segment carrying the true DPI. For such files FastImage returns [[1,1], :no_units] and never reaches the Exif branch below, discarding the real resolution. Only return early for JFIF when units != 0, otherwise continue scanning so the Exif resolution can be used.",
+        "status": "matched_tp",
+        "matched_golden_index": 11,
+        "covered_golden_indices": [
+          11
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/exif.rb",
+        "start_line": 109,
+        "end_line": 110,
+        "message": "Resolution component type is inconsistent across formats/segments. Exif/TIFF rationals are computed as num.to_f/den, yielding Floats, while JFIF (jpeg.rb:36), PNG (png.rb:18) and BMP (bmp.rb:22) produce Integers. So FastImage.resolution returns [[72.0,72.0],:inches] for one JPEG and [[72,72],:inches] for another depending on which segment supplied the value (the new test suite hard-codes both forms). Callers comparing with == or hashing the result will get surprising mismatches. Normalize the numeric type (e.g. always return the rational reduced to an Integer when exact, or always Float).",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "api-architecture",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "api-architecture"
+      },
+      {
+        "file": "lib/fastimage/fastimage.rb",
+        "start_line": 258,
+        "end_line": 262,
+        "message": "A valid image with no resolution data (the documented nil return) is never cached, so every call re-fetches. When parse_resolution returns nil, parse_packets (line 487-488) raises CannotParseImage and @resolution is never assigned; fetch swallows the exception. Because `resolution`/`resolution_units` guard on `defined?(@resolution)`, which stays false, each subsequent call re-runs fetch — re-downloading the image for HTTP URIs — even though nil is a normal, expected result per the docs. Cache the nil outcome (e.g. set @resolution = nil in the nil branch of parse_packets) so repeated calls don't re-fetch.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "performance",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "performance"
+      }
+    ]
+  },
+  {
+    "pr_key": "superyyrrzz_ForgeMap_106-2f3977ed",
+    "candidate_findings": [
+      {
+        "file": "docfx/templates/forgemap/public/main.css",
+        "start_line": 237,
+        "end_line": 239,
+        "message": "Update the highlighted code background with its text color: In light mode, DocFX applies `.hljs` to the inner `<code>` element and gives it a `#f5f5f5` background ([pinned highlighting stylesheet](https://github.com/dotnet/docfx/blob/v2.78.5/templates/modern/src/highlight.scss)). Changing only the outer `<pre>` background leaves that light surface intact, while this rule makes uncolored code text `#e0ddd8`, producing just 1.24:1 contrast. Identifiers and punctuation in examples such as Quick Start become difficult to read. Either preserve the light code palette or update the inner background and syntax-token colors together.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "accessibility",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "accessibility"
+      },
+      {
+        "file": "docfx/templates/forgemap/public/main.css",
+        "start_line": 30,
+        "end_line": 35,
+        "message": "Use a higher-contrast amber for light-mode text: In light mode, the new amber produces only 2.84:1 contrast for links against `--forge-white` and 2.65:1 for inline code against `--forge-ash`. Both are below the 4.5:1 threshold for normal-size text, reducing readability of navigation links and API names throughout the documentation, particularly for low-vision readers. Use a darker light-mode text color while retaining the brighter amber for decorative accents.",
+        "status": "matched_tp",
+        "matched_golden_index": 15,
+        "covered_golden_indices": [
+          15,
+          16
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "accessibility",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "accessibility"
+      },
+      {
+        "file": ".github/workflows/docs.yml",
+        "start_line": 26,
+        "end_line": 27,
+        "message": "This workflow-level concurrency governs both the build job and the GitHub Pages `deploy` job, and switching to `cancel-in-progress: true` means a second push to main while a deployment is running will cancel the in-progress run. GitHub's own Pages starter workflow deliberately keeps `cancel-in-progress: false` with the note \"we want to allow these production deployments to complete\" — cancelling `actions/deploy-pages@v4` partway through can leave the github-pages deployment in a failed/incomplete state rather than simply superseding it. Rapid successive merges to main could therefore interrupt a live docs deploy. Consider scoping the aggressive cancellation to PR/build runs only while leaving the deploy run uninterruptible (e.g. per-ref group but cancel-in-progress gated so main-branch deploys are not cancelled).",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  }
+]

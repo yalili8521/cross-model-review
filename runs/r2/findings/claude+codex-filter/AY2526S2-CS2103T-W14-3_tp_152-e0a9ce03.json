@@ -1,0 +1,77 @@
+{
+  "pr": {
+    "repo": "https://github.com/AY2526S2-CS2103T-W14-3/tp",
+    "pr_number": 152,
+    "base": "a27b3e40d94f92f229b9301a8a9d5207d9a5b0bb",
+    "head": "e0a9ce03c8c1cc839eaf409e2677b9abf2017b1f"
+  },
+  "agent": "claude+codex-filter",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "docs/UserGuide.md",
+      "start_line": 335,
+      "end_line": 360,
+      "message": "User Guide is now wrong/misleading: it still says the note \"will be persisted in future milestones\" and only \"validates syntax and confirms receipt\" (line 335), and the undo section says `note` is \"not undoable yet because it ... [does not persist] data\" (line 360). After this PR, notes are stored, saved to JSON, shown in the planner, and NoteCommand.isStateMutating() returns true so it is undoable. Only the example text was updated; the behaviour description (including overwrite semantics and how recurring/everyday notes are merged in the planner) is undocumented."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/logic/commands/DeleteNoteCommand.java",
+      "start_line": 35,
+      "end_line": 38,
+      "message": "Notes can now be created and persisted but can never be removed: DeleteNoteCommand.execute is still a no-op that just prints \"Delete note request received\", Model has no removeNote method, and the new AddressBook.removeNote is dead code only exercised by tests. `note d-/DATE` (documented in the UG as deleting a note) reports success while the note stays in the planner and in the data file; the only way to get rid of a note is `clear` or undo."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/model/AddressBook.java",
+      "start_line": 194,
+      "end_line": 198,
+      "message": "setNote silently overwrites any existing note for the same VisitDate (Map.put), and NoteCommand still reports \"New note recorded\". A user adding a second note for a date loses the first one with no warning or indication (recoverable only by a single-level undo). Either reject/append, or make the message say the previous note was replaced; there is also no test for the overwrite case."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 29,
+      "end_line": 29,
+      "message": "Notes are held in a plain HashMap during (de)serialization while the model deliberately uses a LinkedHashMap for ordering. Insertion order is lost on every save/load, so the order in which multiple matching notes (e.g. an `everyday` note plus a specific-date note) are concatenated in the planner changes arbitrarily after a restart, and the JSON file's key order is unstable between saves. Use LinkedHashMap here too (or a list of adapted note objects)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 69,
+      "end_line": 85,
+      "message": "Note loading does not detect duplicate/equivalent date keys and gives poor errors. Different key strings that parse to the same VisitDate (e.g. \"2026-03-24\" and \"24/3/2026\", or \"e-tuesday\" and \"every tuesday\") silently overwrite one another via addressBook.setNote, with the winner depending on HashMap iteration order, whereas duplicate locations are rejected. An invalid date key throws the generic VisitDate constraint message with no indication that it came from the notes section/which key. A single bad note entry also discards the entire data file. None of these invalid-note paths (null value, blank value, bad date key) are tested."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 35,
+      "end_line": 42,
+      "message": "The constructor now silently accepts a missing/null `locations` field (previously this failed and the file was treated as corrupt). A malformed or truncated data file such as `{}` or one with a misspelled `locations` key now loads as an empty address book and will be overwritten on the next save, causing silent data loss. This behaviour change is unrelated to notes (only `notes` needs to be optional for backward compatibility) and is locked in by constructor_nullLocations_success."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/logic/commands/ClearCommand.java",
+      "start_line": 14,
+      "end_line": 22,
+      "message": "Because notes now live inside AddressBook, `clear` (model.setAddressBook(new AddressBook())) also wipes every note, while its usage/help text and UG still say it \"Clears all saved locations\". Users lose all date notes as an undocumented side effect; either preserve notes on clear or update the message/docs and add a test."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/test/java/seedu/address/model/ModelManagerTest.java",
+      "start_line": 137,
+      "end_line": 148,
+      "message": "Missing tests for the main new behaviours: undo/redo of a `note` command (restoreState -> setAddressBook -> planner note refresh), planner note being cleared when updatePlannerLocationList(null) or `clear` is run after a note was showing, setNote for a date that does not match the planned date leaving the planner note untouched, and Logic.getPlannerNoteProperty (LogicManagerTest.getMethods_success omits it). The merge test also only checks membership, not order, despite the comment about LinkedHashMap ordering. PlannerListPanel's listener wiring is untested."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/main/java/seedu/address/model/AddressBook.java",
+      "start_line": 79,
+      "end_line": 80,
+      "message": "setNotes loses all notes when its argument aliases the existing map. For example, after adding a note, addressBook.setNotes(addressBook.getNoteMap()) empties it: getNoteMap returns a live unmodifiable view, so clear() also empties the source before putAll(). The same issue affects resetData(addressBook) and model.setAddressBook(model.getAddressBook()). Copy the incoming entries before clearing the backing map and add a regression test for this self-assignment case."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 67646
+  }
+}

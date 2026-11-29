@@ -1,0 +1,155 @@
+# twomodel
+
+Does a second AI model from a different provider catch bugs the first reviewer missed?
+Measured on [ReviewBench](https://github.com/review-bench/ReviewBench), GitHub's open benchmark of
+real pull requests with human-reviewed golden findings. 25 PRs, 13 languages, 342 golden issues.
+
+Every number below comes from a judge output committed under [`runs/r2/scoring/`](runs/r2/scoring/).
+The design was [pre-registered](PLAN.md) before any score was seen; every change since is a dated
+amendment in the same file.
+
+## Result
+
+Two reviewers, Claude Code (`claude-fable-5-2`) and Codex CLI (`gpt-6-astra`, reasoning effort high),
+each reviewed the 25 PRs alone and as the second opinion on the other's findings. ReviewBench's own
+judge scored each arm. Grounded recall = share of the 342 golden issues a reviewer reported; grounded
+precision = share of a reviewer's findings that matched a real golden issue rather than a golden false
+positive. Judge: `claude-sonnet-5`, the ReviewBench leaderboard judge.
+
+| Arm | Findings | Golden recall | Grounded precision | False positives | Median time / PR |
+|---|---:|---:|---:|---:|---:|
+| Codex alone | 105 | 18.7% | 94.7% | 7 | 87 s |
+| Codex, then Claude adds | 253 | **41.8%** | 88.5% | 21 | +73 s |
+| Codex, then Claude adds and vetoes | 253 | 42.7% | 88.0% | 22 | +73 s |
+| Claude alone | 312 | 56.4% | 80.2% | 41 | 60 s |
+| Claude, then Codex adds | 357 | 57.9% | 81.3% | 44 | +114 s |
+| Claude, then Codex adds and vetoes | 322 | 52.3% | 83.1% | 32 | +114 s |
+
+Three things the table says:
+
+1. **The weaker reviewer gains a lot from the stronger second opinion.** Claude added 148 findings to
+   Codex's 105. The judge accepted 134 of them (69 matched golden issues, 65 were valid issues outside
+   the golden set) and rejected 14. Recall went from 18.7% to 41.8%, 2.2x, for 6.2 points of precision.
+   The pre-registered bar (+5 points recall) was passed by a wide margin.
+2. **The stronger reviewer gains nothing measurable from the weaker one.** Codex added 45 findings to
+   Claude's 312; 42 were judged valid but only 7 matched golden issues the judge had not already
+   credited. Recall moved 1.5 points, inside the judge-to-judge disagreement measured below.
+3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. That
+   removed 12 false positives but also 19 golden matches and 9 valid novel findings: recall fell
+   4.1 points for 2.9 points of precision. Claude vetoed none of Codex's findings, so the two
+   "Codex, then Claude" arms are byte-identical inputs judged twice: their 0.9-point recall gap is
+   pure judge noise, a second estimate of the floor.
+
+So the value of a cross-model second pass depends on the direction, not on the number of models:
+it pays when the second model is the stronger reviewer, and the second model should add, not overrule.
+
+### Where the added recall comes from
+
+Golden issues by category, share recalled (count of golden issues in parentheses):
+
+| Category | Codex alone | Codex + Claude adds | Claude alone |
+|---|---:|---:|---:|
+| correctness (127) | 34% | 56% | 66% |
+| reliability (56) | 18% | 41% | 48% |
+| maintainability (43) | 0% | 16% | 44% |
+| testing (35) | 6% | 43% | 51% |
+| security (27) | 26% | 48% | 67% |
+| documentation (21) | 0% | 19% | 24% |
+| api-architecture (12) | 0% | 25% | 58% |
+| performance (11) | 0% | 36% | 73% |
+| accessibility (10) | 20% | 30% | 70% |
+
+By severity, Codex alone recalled 46% of high, 34% of medium and 3% of low-severity golden issues;
+with Claude's additions, 49% / 63% / 25%. Codex's built-in review is tuned for a short list of
+high-confidence bugs. Most of what it misses is medium and low severity: test gaps, maintainability,
+documentation, API design.
+
+### Does the result depend on the judge?
+
+ReviewBench's judge is an LLM and is not deterministic. A second judge from a different provider,
+Gemini 4 Hydrogen (through Google's Antigravity CLI), is scoring the same findings. On the Claude-alone
+arm, where both judges have finished, they agreed on the status and golden match of 290 of 312
+findings (92.9%); recall 56.4% (Sonnet) vs 54.7% (Hydrogen), precision 80.2% vs 83.4%. That 2-point
+gap is the noise floor used above. Judge-to-judge agreement for the other five arms will be added
+here when the Hydrogen pass completes (quota-bound; expected by 2026-12-05).
+
+## Method
+
+- **Corpus.** The ReviewBench `test` set: 25 real PRs from 25 repositories (TypeScript, Python, Go,
+  C#, Rust, Java, Kotlin, Ruby, PHP, Swift, Shell, JavaScript, Jupyter), 3 to 14,642 changed lines,
+  each with a golden set of findings labeled true/false positive by senior engineers.
+- **Arms.** `claude`: Claude Code `claude -p` with the review prompt in `twomodel.py`, read-only tools
+  (Read, Grep, Glob, `git diff/log/show`). `codex`: Codex CLI `codex exec review --base <sha>`, its
+  built-in review prompt, read-only sandbox. Second-opinion arms hand the first reviewer's findings
+  (as JSON) to the other model with a prompt that asks for two lists, `additional` and `reject`;
+  `-add` is the union, `-filter` is the union minus rejected findings. The two single arms are
+  deliberately not prompt-matched: each tool runs the way its users run it. The comparison of
+  interest is each single arm against its own second-opinion arm.
+- **Models.** Codex: `gpt-6-astra`, reasoning effort high, Codex CLI 0.172.0, ChatGPT account.
+  Claude: `claude-fable-5-2`, Claude Code 2.1.332, pinned via `TWOMODEL_CLAUDE_MODEL` and verified
+  per call from the CLI's `modelUsage` envelope. Both recorded in `runs/r2/config.json`.
+- **Judge.** ReviewBench's `npm run judge` with its matcher and classifier prompts unchanged, judge
+  model `anthropic/claude-sonnet-5` once per arm. Second judge `gemini-4-hydrogen` through a local
+  adapter (`ReviewBench/scripts/lib/agy-session.ts`, provider `agy`); the transport differences are
+  listed in [PLAN.md](PLAN.md#amendment-2026-11-28). Per-finding judge decisions are in
+  `runs/r2/scoring/*.details.json`.
+- **One pass per arm, failed PRs reported.** No reruns to pick a better score. The 14.6k-line
+  `simnaut/emdash` PR exhausted a ChatGPT Plus usage window three times under Codex; it completed on
+  2026-11-28 after the account moved to ChatGPT Pro, and its Sonnet judgments were merged into the
+  arm files with `ReviewBench/scripts/eval/merge-pr.ts` (24-PR originals kept in
+  `runs/r2/scoring/pre-emdash-24pr/`).
+- **Pre-registration.** [PLAN.md](PLAN.md), written 2026-11-24. The primary metric, the +5-point bar
+  and the one-pass rule are unchanged. Amendments: the first run's Claude model had not been verified
+  (it ran on the CLI default, `claude-opus-4-8`) and was discarded; the second judge was planned as
+  three Gemini runs with majority vote and became one run plus judge-to-judge agreement after the
+  quota cost of the first arm was measured; the interim 2026-11-28 report mislabeled augmented
+  precision as grounded precision, corrected the same day.
+
+## Cost
+
+Review time per PR (median): Codex 87 s, Claude 60 s, Claude as second reviewer 73 s, Codex as second
+reviewer 114 s. The whole Codex single arm took 48 minutes of CLI time; Claude's 34 minutes. Judging one
+arm with Sonnet took 20 to 80 minutes; with Hydrogen on Antigravity, 28 minutes but most of a
+five-hour quota window.
+
+## Limits
+
+- 25 PRs. Counts are reported next to percentages; nothing here is a significance claim. The full
+  219-PR set is the natural follow-up.
+- Claude's single-arm number partly reflects the review prompt in this repository, which was written
+  from ReviewBench's judging-input rules and methodology and never tuned on scores. A different prompt
+  would move it. Codex's number reflects its built-in `codex review` as shipped.
+- Offline judging, not the leaderboard: reviewers had network access and the repositories were not
+  frozen by the portal. Raw transcripts are kept locally for audit (`runs/r2/raw/`, not committed).
+- The judge is an LLM; a second judge bounds but does not remove its noise.
+
+## Reproduce
+
+Requirements: git, the `claude` and `codex` CLIs logged in, Node 20+ for the judge, Python 3.10+
+(standard library only). `python twomodel.py preflight --run r3 --expect-claude <model>` records and
+checks the models before a run.
+
+```
+python twomodel.py review --run r3 --arm codex                      # Codex CLI, built-in review
+python twomodel.py review --run r3 --arm claude                     # Claude Code, review prompt
+python twomodel.py second --run r3 --first codex --second claude    # Claude as second reviewer
+python twomodel.py second --run r3 --first claude --second codex    # Codex as second reviewer
+.\judge.ps1 -Run r3 -Arm codex                                      # ReviewBench judge, Sonnet 5
+python compare.py --run r3 --arms codex codex+claude-add codex+claude-filter claude claude+codex-add claude+codex-filter
+```
+
+`drive.py` runs the Codex-dependent arms across usage-limit windows; `work/judge_all.py` runs the
+judge over all arms.
+
+## Layout
+
+- `twomodel.py`: fetch, review arms, second-opinion arm, preflight
+- `judge.ps1`, `compare.py`, `summarize.py`: judging and tables
+- `runs/<run>/findings/<arm>/<pr_key>.json`: reviewer output in ReviewBench's judging input format
+- `runs/<run>/scoring/`: judge output, committed with the README that cites it
+- `runs/<run>/failed/<arm>/`: failure notes for PRs a reviewer could not complete
+- `PLAN.md`: pre-registered design and dated amendments
+
+## License
+
+MIT

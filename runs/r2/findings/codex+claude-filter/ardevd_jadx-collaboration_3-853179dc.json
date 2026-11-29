@@ -1,0 +1,59 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "Serialize pull and push operations across all entry points: Invoking another menu action or shortcut while a synchronization is running now starts a second worker against the same repository files and Git working tree. Both operations independently read, merge, and overwrite the same state, while their scripts can concurrently pull, commit, or reset that working tree. This can lose updates or leave repository files inconsistent. Add a shared in-progress guard or serialized worker, keeping the operation protected until its final project update completes."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "Preserve project edits made during background synchronization: If a user adds or changes a rename or comment while a pre-pull or post-push script is running, the now-responsive GUI accepts that edit after `projectToLocalRepository` has captured the project state. This completion callback then calls `localRepositoryToProject`, which replaces both project collections with the older merged snapshot, silently discarding the intervening edit. Both pull and push have this problem. Reconcile edits made since the initial snapshot before applying the result, or prevent project edits for the duration of synchronization."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "Failures on the new worker thread are now invisible. `pull()`/`push()` can throw (e.g. `ProcessBuilder.start()` in `runScript` throws IOException when the configured pre-pull/post-push script path is wrong or not executable; `context!!`/casts; Gson errors on write), and nothing in the `thread { ... }` body catches it, so the thread just dies: no \"Pull/Push failed\" dialog, no completion dialog, at best a stack trace in the log. Likewise `process.waitFor()` has no timeout and the child's stdout/stderr are never drained, so a script that blocks (credential prompt, large output filling the pipe) used to freeze the UI visibly and now hangs forever in the background with no progress indicator or way to cancel, which invites the user to trigger the action again. Wrap the worker body in try/catch that reports via `showError`, and give the user some in-progress feedback/timeout."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 540,
+      "end_line": 575,
+      "message": "The background operation re-reads mutable plugin state at every step instead of capturing it once. `options.repository`, `options.prePull`/`postPush` and `context.args.codeData` are each read several times across a run that can now last many seconds while the GUI stays usable. If the user changes the repository path in settings, or closes/opens another project, mid-run, the worker reads the local repository from one path and writes it to another, passes a different path to the script, and finally `localRepositoryToProject` applies the old project's renames/comments to whatever project is loaded at completion (or hits a stale context). This was impossible while the whole operation ran on the EDT. Snapshot the repository path/script options at the start and verify the same project is still open before applying the result. Same applies to `push()` (lines 578-648)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 195,
+      "end_line": 207,
+      "message": "`projectToLocalRepository` (called first thing in `pull()`/`push()`, lines 550 and 589) now runs on the worker thread and iterates `context.args.codeData.renames`/`comments`, Swing-owned state that jadx mutates on the EDT with no synchronization. Only the final write-back was moved into `uiRun`; the initial read was not. A rename/comment being applied at the moment the action starts can produce an inconsistent snapshot (renames from before the edit, comments from after) or a ConcurrentModificationException that silently kills the worker. Take the project snapshot on the EDT (e.g. via `invokeAndWait`) before going to the background."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt",
+      "start_line": 126,
+      "end_line": 146,
+      "message": "The tests were changed to call `plugin.pull()`/`plugin.push()` directly instead of the registered menu actions, so nothing in this PR's actual change is exercised: the thread dispatch in `init`, the deferred `uiRun` completion (the mock runs it synchronously), and the new off-EDT `invokeAndWait` branch and exception handling in `dialogConflictResolver` have no coverage. It also required widening `pull`/`push` from private to internal just for tests, and leaves the `pull`/`push` Runnable capture in `PluginMockery` dead. Consider making the executor injectable (run-inline in tests) and keeping the tests on the registered actions, plus a test for concurrent/duplicate invocations."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 48804,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

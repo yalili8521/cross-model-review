@@ -1,0 +1,70 @@
+{
+  "pr": {
+    "repo": "https://github.com/simnaut/emdash",
+    "pr_number": 2,
+    "base": "5beb0ddc334deb862ba90cedbf03f052b58e4974",
+    "head": "41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "packages/core/src/astro/routes/api/search/index.ts",
+      "start_line": 25,
+      "end_line": 26,
+      "message": "Restrict public search to published content: For search-enabled collections, an unauthenticated request such as `/_emdash/api/search?q=confidential&status=draft` now returns draft titles and snippets. The route still forwards `query.status`, and `searchWithDb()` only defaults to `published`; it does not enforce it. Force published status for public callers, or require authorization before accepting other statuses."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/core/src/astro/routes/admin.astro",
+      "start_line": 17,
+      "end_line": 18,
+      "message": "Make locale catalog imports statically discoverable: On Cloudflare deployments, this variable bare-package import cannot be bundled into the Worker. It leaves catalog resolution to runtime, where Node-style package resolution is unavailable, causing admin requests\u2014including login and setup\u2014to fail. Use an explicit locale-to-import map with literal specifiers so Vite includes every supported catalog."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+      "start_line": 141,
+      "end_line": 145,
+      "message": "Claim initial administrator creation atomically: Two concurrent OAuth callbacks during setup can both read an unset `setup_complete` flag and receive ADMIN before either calls `finalizeSetup()`. Reading an option instead of counting users does not eliminate the race, and idempotent finalization cannot undo the extra administrator. Atomically claim setup ownership together with administrator creation; the AT Protocol callback has the same check-then-create problem."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/marketplace/src/db/schema.sql",
+      "start_line": 22,
+      "end_line": 22,
+      "message": "Update existing marketplace tables before querying the new column: For a marketplace database initialized from the previous schema, rerunning this file leaves `plugins` unchanged because it uses `CREATE TABLE IF NOT EXISTS`. The updated default search then fails with `no such column: p.install_count`, and install recording also fails. Provide an executable schema update and backfill existing counts before switching these queries to the new column."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/admin/src/components/RepeaterField.tsx",
+      "start_line": 68,
+      "end_line": 72,
+      "message": "Preserve repeater item identities across value updates: Typing into a repeater calls `onChange(stripKeys(updated))`, and ContentEditor passes that keyless array back as `value`. This effect then generates fresh timestamp-based keys, remounting the item components and dropping input focus after edits; collapsed rows also lose their identities. Preserve stable keys when reconciling the parent\u2019s echoed value rather than regenerating them on each change."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/admin/src/components/FieldEditor.tsx",
+      "start_line": 278,
+      "end_line": 283,
+      "message": "Preserve and expose options for repeater select fields: Saving a repeater reconstructs each sub-field without its `options`, so editing an existing repeater with select choices silently deletes those choices. Newly created select sub-fields also have no UI for defining options, leaving their content-editor dropdowns with only \u201cSelect...\u201d. Include options in the form state and saved payload, and provide an options editor for select sub-fields."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/auth-atproto/src/routes/login.ts",
+      "start_line": 27,
+      "end_line": 28,
+      "message": "Use the public origin throughout AT Protocol authentication: Behind a TLS-terminating proxy, this ignores `siteUrl` and `EMDASH_SITE_URL` and supplies the internal HTTP origin to the OAuth client. Consequently, client metadata and redirect URIs point at the internal host or incorrectly use loopback-client mode, preventing authentication. Resolve the configured public origin consistently in login, setup-admin, callback, and client-metadata routes."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/core/src/astro/routes/sitemap-[collection].xml.ts",
+      "start_line": 38,
+      "end_line": 39,
+      "message": "Apply public-origin resolution to collection sitemaps: When the stored site URL is absent and a reverse-proxy deployment relies on configured `siteUrl` or `EMDASH_SITE_URL`, the sitemap index uses the public origin but these child sitemaps emit internal-origin content URLs. Use `getPublicOrigin(url, emdash.config)` here as in `sitemap.xml.ts` so crawlers receive reachable URLs consistently."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 230170
+  }
+}

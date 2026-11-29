@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "Serialize pull and push operations across all entry points: Invoking another menu action or shortcut while a synchronization is running now starts a second worker against the same repository files and Git working tree. Both operations independently read, merge, and overwrite the same state, while their scripts can concurrently pull, commit, or reset that working tree. This can lose updates or leave repository files inconsistent. Add a shared in-progress guard or serialized worker, keeping the operation protected until its final project update completes."
+    },
+    {
+      "producer": "codex",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "Preserve project edits made during background synchronization: If a user adds or changes a rename or comment while a pre-pull or post-push script is running, the now-responsive GUI accepts that edit after `projectToLocalRepository` has captured the project state. This completion callback then calls `localRepositoryToProject`, which replaces both project collections with the older merged snapshot, silently discarding the intervening edit. Both pull and push have this problem. Reconcile edits made since the initial snapshot before applying the result, or prevent project edits for the duration of synchronization."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 47601
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 83,
+      "message": "Exclude historical volume from the activity reset: When `volume_24h` is zero, `volume` falls back to lifetime volume, so a market with 500 historical trades and unchanged price/open interest now resets its stale count forever despite having no recent trading activity. Moreover, `filter_markets()` uses the same volume expression with a default minimum of 100, making this new check always true for default scanner candidates. A seven-cycle reproduction skips this inactive market on the base version but keeps it with count zero after this change. Preserve zero recent volume as inactivity, or use a cumulative-volume delta rather than its absolute historical total."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 72,
+      "end_line": 79,
+      "message": "Even when `volume_24h` is populated, `has_volume` compares an absolute rolling-24h level against the floor rather than activity since the previous scan. A single burst of >=10 contracts keeps `has_volume` true (and the count pinned at 0) for every scan cycle over the next 24 hours, so \"N consecutive inactive scan cycles\" is never measured per cycle as the docstring/config text claim. The persisted `entry[\"volume\"]` is now written but never read; the old code at least compared against it. Detect per-cycle activity by comparing against the stored value (e.g. cumulative `m.volume` delta vs. `entry[\"volume\"]`) instead of the 24h level."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "tests/unit/test_staleness.py",
+      "start_line": 17,
+      "end_line": 32,
+      "message": "The `_market` helper always sets `volume_24h == volume`, so no test covers the `volume_24h == 0` -> lifetime `volume` fallback path, and every \"stale\" test uses volume 0 or 9, values that `filter_markets()` (which applies `min_volume` using the same volume expression before `check_staleness` runs in `scan`) would never let through. The tests therefore pass while not demonstrating that any real scanner candidate can ever become stale. Add a case with `volume_24h=0, volume=500`, unchanged price/OI, and a case with a candidate that satisfies the scanner's minimum volume, asserting the count still increments over cycles."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/gimmes/config.py",
+      "start_line": 627,
+      "end_line": 630,
+      "message": "The user-facing description says markets are skipped when they have \"no volume\", but the implementation treats anything below a hard-coded `volume_floor=10` as inactive and anything at or above it (in the rolling 24h window, or lifetime volume as fallback) as active; the floor is not exposed in `ScannerConfig` nor passed from `cli.scan`. The docs describe behaviour the setting does not deliver, and users cannot tune the one threshold that now decides staleness. Either document the floor and the 24h/lifetime semantics or make it configurable alongside `staleness_cycles`."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 32537,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

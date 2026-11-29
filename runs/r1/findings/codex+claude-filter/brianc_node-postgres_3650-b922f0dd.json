@@ -1,0 +1,49 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 3,
+      "end_line": 3,
+      "message": "Include diagnostics.js in the published pg-pool package: The package's `files` allowlist includes only `index.js` and `esm`, so the newly required `diagnostics.js` is excluded from publication. Running npm's packlist confirms the omission. Installing the published package will therefore make `require('pg-pool')` fail with `MODULE_NOT_FOUND`, also breaking `pg`. Add the new module to the package allowlist."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 726,
+      "end_line": 729,
+      "message": "Route query timeouts through the traced callback: When `query_timeout` expires, the existing timer invokes the earlier captured `queryCallback` directly and replaces `query.callback` with a no-op. Because tracing wraps only the later `query.callback`, timed-out queries never publish `error`, `asyncStart`, or `asyncEnd`; a focused reproduction produced only `start` and `end`. Subscribers tracking query completion consequently retain unfinished spans and miss timeout failures. Ensure the timeout path invokes the traced completion callback exactly once."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 218,
+      "end_line": 221,
+      "message": "Execute pool acquisition inside the tracing scope: For subscribers using `poolConnectChannel.start.bindStore()` to establish tracing context, this function exits the bound scope immediately after assigning the callback. Actual acquisition, including `newClient()` and `client.connect()`, happens afterward, so connection tracing and asynchronous resources do not inherit the pool-connect context. A focused check confirmed the bound store was undefined inside `client.connect()`. Move acquisition and its scheduling inside the function passed to `traceCallback` so nested operations retain the expected parent context."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 689,
+      "end_line": 701,
+      "message": "Queries that fail the early guards emit no diagnostic events at all. The `!this._queryable` and `this._ending` checks (lines 689-701) schedule `query.handleError(...)` and `return result` BEFORE the tracing block (line 709). Unlike a normal query (which publishes start/asyncEnd) or even a syntax error (which publishes start/error), a query rejected because the client is closed or in a connection-error state publishes nothing \u2014 not even a `start`. Subscribers tracking query lifecycles never see these failures and have no terminal event, making closed/errored-client failures invisible to the `pg:query` channel. This is a separate gap from the query_timeout path: emit a start+error (or move the guards below the trace setup) so these failures are observable."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 722,
+      "end_line": 724,
+      "message": "Multi-statement query results produce an empty trace result context. `enrichedCb` sets `context.result = { rowCount: res.rowCount, command: res.command }`, but for a multi-statement query (e.g. `client.query('SELECT 1; SELECT 2')`) pg passes an ARRAY of Result objects to the callback. Arrays have no `rowCount`/`command`, so `context.result` becomes `{ rowCount: undefined, command: undefined }` on the `asyncEnd` event, silently dropping all result metadata for batched statements. Handle the array case (e.g. aggregate or report per-statement) rather than assuming a single Result."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 467863
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 495,
+      "end_line": 496,
+      "message": "Convert shared agents to Codex's supported format: When installing for Codex, this copies Claude Markdown agent definitions unchanged into `~/.codex/agents/`. Codex custom agents require TOML definitions, so roles such as `code-reviewer` and `typescript-developer` are not registered despite being reported as installed. Generate tool-native definitions or supply Codex-specific equivalents rather than copying these files verbatim. This affects the multi-tool support promised in [AGENTS.md:7](AGENTS.md#L7)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 10,
+      "end_line": 11,
+      "message": "Give Codex explicit paths to the installed instruction files: When Codex starts in a project directory, these bare `@` references do not automatically import the sibling files as Claude's import syntax does. The referenced files are installed under `~/.codex/`, but the template never identifies that location, leaving the shared instructions and personas dependent on the model guessing where to read them. Use explicit Codex-home paths or assemble the content into AGENTS.md during installation, consistent with the destination documented in [AGENTS.md:33\u201335](AGENTS.md#L33-L35)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 493,
+      "message": "Adapt correction-storage paths before sharing the skill: For Codex and Gemini installations, this now distributes `self-improving-agent` unchanged, including instructions to save cross-project corrections to `~/.claude/AGENTS.md` and contextual memory under `~/.claude/projects/`. Because the shared instructions mandate this skill after user corrections, those tools are directed to modify Claude's configuration instead of persisting lessons where their own future sessions read them. Make the destinations tool-aware or provide tool-specific overrides, preserving the tool separation required by [AGENTS.md:7](AGENTS.md#L7)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "README.md",
+      "start_line": 104,
+      "end_line": 127,
+      "message": "README was not updated for the source move and its documented manual/project-level install is now broken. This PR moves `agents/`, `skills/`, `AGENT-PERSONA.md.template` and `USER-PERSONA.md.template` from `src/user/.claude/` to `src/user/.agents/`, but the README still tells users to `cp -r src/user/.claude/agents`, `src/user/.claude/skills`, `src/user/.claude/AGENT-PERSONA.md.template`, `src/user/.claude/USER-PERSONA.md.template` (lines 108-115, 126-127) \u2014 those paths no longer exist, so the commands fail. The manual steps also omit the new required `INSTRUCTIONS.md` and `CLAUDE-EXTENSIONS.md`, so a manually installed `AGENTS.md` would reference files that were never copied and lose all laws/constraints/delegation/beads content. The tree at lines 17-30, the script description at 95-100 (only `~/.claude/`, no `--tools`), the 'Currently supports Claude Code' intro (line 3) and the roadmap items 'Gemini support'/'Codex support' (155-156) are likewise stale. `src/user/.claude/AGENTS.md` ('.claude template folder') is also now inaccurate about where the content comes from."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 495,
+      "end_line": 496,
+      "message": "The shared agents are also copied verbatim into `~/.gemini/agents/`, but their frontmatter is Claude-specific: `model: sonnet` / `model: inherit`-style Claude aliases, `color: ...`, and `tools: Read, Grep, Glob, Bash` (Claude tool names, comma string) in e.g. `src/user/.agents/agents/code-reviewer.md:30-32`, plus a multi-line unquoted `description` containing `Context:`/`user:` lines that is not valid strict YAML. Gemini CLI's subagent loader validates frontmatter (model must be a Gemini model, tools must be Gemini tool names in a list, unknown keys rejected), so these definitions either fail to load with errors on every Gemini start or are pinned to a non-existent model `sonnet`. The installer still counts them as 'Installed'. Shared agents need per-tool frontmatter translation (or should only be installed for Claude) \u2014 this is separate from the Codex TOML issue."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 147,
+      "end_line": 150,
+      "message": "Tool detection and the destination are hard-coded to `$HOME/.<tool>` (also line 479), ignoring the tools' own home overrides. Codex CLI reads its config from `$CODEX_HOME` when set; a user with `CODEX_HOME=/elsewhere` is either not detected at all (no `~/.codex`) or, with `--tools=codex`, gets a fresh `~/.codex/` created and populated that Codex never reads, while the summary reports a successful install. Honor `CODEX_HOME` (and equivalent per-tool overrides) when computing detection and `dest_dir`. Relatedly, auto-detect only checks for a directory, so `claude` is always installed (creating `~/.claude` on a Codex/Gemini-only machine) with no way to opt out except `--tools=`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 128,
+      "end_line": 143,
+      "message": "`--tools=` parsing has unhandled edge cases: (1) `--tools=` (empty value) silently falls back to auto-detect because the check is `-n \"$TOOLS_OVERRIDE\"`, so a scripting mistake like `--tools=$UNSET` installs into every detected tool instead of erroring; (2) `--tools=,` yields an empty `TOOLS` array that passes validation, and on Bash 4.0\u20134.3 (which the version guard explicitly allows) `\"${TOOLS[@]}\"` under `set -u` aborts with 'unbound variable', otherwise it prints 'Done.' having done nothing; (3) duplicates (`--tools=claude,claude`) are not de-duplicated, so the tool is processed twice and the summary block is printed twice; (4) `--tools=claude, codex` fails with a confusing `Unknown tool:  codex`. Trim/dedupe entries and reject an empty list."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/user/.agents/INSTRUCTIONS.md.template",
+      "start_line": 31,
+      "end_line": 36,
+      "message": "The file is labelled 'Tool-agnostic principles' and is installed into `~/.codex/` and `~/.gemini/`, but the orchestration section still hard-depends on Claude Code features: 'Plan mode', the 'plan file or bead' (beads/`bd` instructions were moved to CLAUDE-EXTENSIONS only), and a mandatory `verification-before-completion` skill that comes from the Claude Code `obra/superpowers` plugin and is not installed by this script for any tool. On Codex/Gemini these become 'NEVER mark complete without ... `verification-before-completion` skill' rules pointing at something that does not exist. Either move these lines into CLAUDE-EXTENSIONS (as was done for delegation/beads) or ship/describe the equivalents for the other tools; AGENTS.md's Prerequisites section still describes the plugins as Claude Code plugins only."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 68023,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "pr": {
+    "repo": "https://github.com/renedierking/LANdalf",
+    "pr_number": 88,
+    "base": "cc81fa3dc87a8a50654c1279b3bdb2761e94f832",
+    "head": "bc1698f4dbc3a99dee0a6dcf7629813f2027682a"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 184,
+      "end_line": 186,
+      "message": "Now that cancellationToken is passed to SendPingAsync (line 173), a cancellation during shutdown throws OperationCanceledException/TaskCanceledException. That is not matched by the PlatformNotSupportedException or PingException handlers, so it falls into this generic catch (Exception) block and is logged at Warning as \"Unexpected error pinging {IpAddress}\" and swallowed as return false. This (a) spams spurious warning logs on every in-flight ping at shutdown, misclassifying expected cancellation as an unexpected error, and (b) suppresses cancellation propagation: because PingDeviceAsync returns false instead of letting the cancellation bubble up, CheckAllDevicesAsync/CheckDeviceAsync complete normally and devices get incorrectly marked OFFLINE (IsOnline=false, OnlineSince=null) and persisted during shutdown, rather than ExecuteAsync's OperationCanceledException handler stopping the cycle cleanly. A catch for OperationCanceledException that rethrows (or at least does not log/mark offline) should precede the generic handler."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 81732
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 653,
+      "end_line": 678,
+      "message": "The `query_timeout`/readTimeout logic orphans the `pg:query` trace span. When a readTimeout is configured, this block wraps `query.callback` BEFORE the tracing block at line 709 wraps it again into `tracedCb`. If the timeout fires, it calls the originally-captured `queryCallback` directly (bypassing the trace) and then overwrites `query.callback = () => {}` at line 664, discarding the `tracedCb`. When the server response eventually arrives, the no-op callback runs instead of `tracedCb`, so the TracingChannel's `asyncStart`/`asyncEnd`/`error` events are never published. The span's `start`/`end` were published synchronously at enqueue, leaving APM tools with a started-but-never-completed span for every query that hits query_timeout."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 39,
+      "end_line": 39,
+      "message": "On Node >= 18.19 (and < 19.9), `tracingChannel` is backported but the aggregated `hasSubscribers` getter returns `undefined`, so `shouldTrace` returns `true` unconditionally. This means every query (client.js) and every connection/pool connect is wrapped in `traceCallback` with the context objects allocated on every call, even when there are zero subscribers. For a very common LTS line this is an unconditional per-query/per-connect performance and allocation overhead that cannot be avoided by not subscribing. Same issue in packages/pg-pool/diagnostics.js:37."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 307218
+  }
+}

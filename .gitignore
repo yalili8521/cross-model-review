@@ -1,0 +1,8 @@
+# scratch, logs, checkouts and judge repos
+work/*
+!work/*.py
+runs/*/raw/
+runs/*/scoring/*.checkpoint.json
+runs_codex_*.log
+__pycache__/
+*.pyc

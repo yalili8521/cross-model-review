@@ -1,0 +1,66 @@
+{
+  "pr": {
+    "repo": "https://github.com/brexhq/CrabTrap",
+    "pr_number": 15,
+    "base": "b29930e93765700608313c0f0d32c4818734e158",
+    "head": "5ef0884c59b3ee1d5a986dd02686a8232570c80f"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 331,
+      "end_line": 331,
+      "message": "Keep audit details accessible when the LLM judge is disabled: When `llm_judge.enabled` is false, `startAdminAPI` does not call `SetEvalRunner`, and `handleAuditLabelAction` rejects GET `/admin/audit/{id}` with 503 because `evalStore` is nil. Switching the list to summaries therefore removes the previously available headers and bodies without providing a working detail endpoint for that configuration. Allow audit detail GETs independently of the eval store before removing payloads from the list."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 105,
+      "end_line": 105,
+      "message": "Revalidate cached details after streamed responses complete: If a database-backed row is expanded while its response is still streaming, the fetched detail is cached before `updateResponseAudit` stores the final body, duration, and error. This guard prevents subsequent fetches indefinitely, and even changing filters to reload the list leaves the stale detail overriding the refreshed entry. Invalidate or revalidate cached details so reopening or refreshing the entry can show the completed response."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 337,
+      "end_line": 340,
+      "message": "Returning `total` makes the UI's \"Load more\" reachable for the first time (before this PR the response had no `total`, so `hasMore = entries.length < total` was always false), but the pagination it enables is offset-based against a list that grows at the head. `useAuditLog.loadMore` requests `offset + limit` while SSE `audit_entry` events prepend rows client-side without advancing the offset, and every new DB row shifts the server's offsets by one. After N live entries arrive, the next page re-returns the last N rows already on screen; `setEntries([...entries, ...data.entries])` does no dedupe, so duplicate rows are rendered (and `total` drifts because `addEntry` also increments it). Either page by keyset (timestamp,id cursor \u2014 the new `al.id DESC` tiebreak already supports it) or dedupe by `id`/`request_id` when appending."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 334,
+      "message": "Error handling is inconsistent between the two queries: a `Count` failure returns 500, but `QuerySummaries` swallows query errors and returns nil (pg_audit_reader.go:396), which is then converted to `[]`. A failed or timed-out list query therefore yields 200 with `entries: []`, `total: N` and `has_more: true` \u2014 the UI shows an empty table with a permanently available \"Load more\" instead of an error. Row scan errors are likewise skipped silently, so `offset+len(entries) < total` can report more pages when there are none. Also, `Count` honours `r.Context()` while the list query runs on `context.Background()`, so a cancelled request still runs the heavier query. Have the summary query return an error and take the request context."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 329,
+      "message": "Every list request now runs an additional `SELECT COUNT(*) FROM audit_log` with the same filters, including on each \"Load more\" page and on PolicyDetail's `limit=20` recent-entries fetch. With no filters (the default Audit Trail view) this is a full scan of the audit table on every page load, which on a large, constantly-written audit log can cost more than the payload columns the PR removes. Since the PR's goal is to lighten list responses, consider deriving `has_more` by fetching `limit+1` rows and making the exact total optional/cached, and add a test covering `has_more=true`/clamped limit (the only new test asserts `has_more=false` with one row)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 473,
+      "end_line": 480,
+      "message": "While the detail request is pending or has failed, the expanded panel still renders the Request/Response sections from the summary entry, whose headers and bodies are now always absent. The user sees \"Loading\u2026\" (or a red error) sitting above headers/body blocks rendered as empty, which is indistinguishable from an entry that genuinely had no headers or body \u2014 on failure (e.g. the 503 path, or a 404) an audit record looks like it captured nothing. Hide or placeholder the payload sections until `entryDetails[detailKey]` exists for entries that have an `id`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 104,
+      "end_line": 105,
+      "message": "Entries delivered live over SSE have no `id` (the id is generated inside `PGAuditReader.Add` and never propagated to the broadcast `AuditEntry`), so `!entry.id` short-circuits and details are never fetched for them. For streamed responses the SSE event is emitted before `UpdateResponse` writes the final status/body/duration, so these rows permanently show the incomplete response in the expanded view, and there is no fallback (e.g. lookup by `request_id`) or reload to pick up the completed record. Previously a filter change/refetch replaced them with full rows; now the refetch returns summaries, so the complete payload is only reachable after the list is reloaded and the row re-expanded. Consider including the id in the SSE event or supporting a detail lookup by request_id."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 67585,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

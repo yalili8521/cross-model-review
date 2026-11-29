@@ -1,0 +1,73 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 209,
+      "end_line": 209,
+      "message": "Preserve the literal $schema key in generated headers: PowerShell expands `$schema` inside these double-quoted strings. Since it is unset, the generated header becomes `# yaml-language-server: =https://...`, so it does not associate the manifest with its schema. This affects all three new headers. Use single-quoted strings or escape the dollar sign to emit the intended `$schema` directive."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-vs-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Include compiled UI sources in the publication filter: A merged PR changing only the extension's XAML or command-table source now skips publication entirely. These are executable build inputs, not documentation: the project compiles `UI/FIGLetOptionsControl.xaml` and the input-dialog XAML as pages, and generates its menu resource from `FIGletComment.vsct.source`. Include these source patterns so UI and command changes can reach users without an unrelated C# edit or manual dispatch."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "Narrowing the trigger to `FIGPrint/**/*.cs` (and dropping the workflow file itself from `paths`) means this PR's own winget fixes never run on merge: the PR touches no `FIGPrint/*.cs` file, only `FIGPrint/readme.md` and this workflow, so the rewritten manifest generation and upload code is untested until someone dispatches manually. The filter also misses real FIGPrint build inputs: `FIGPrint.csproj`, the bundled `fonts/*.flf` (the csproj embeds `small.flf` and copies the others), and the `FIGLet/` library it has a ProjectReference to. A renderer fix in `FIGLet/**/*.cs` republishes NuGet and the VS extension but leaves the winget/GitHub FIGPrint binary stale. Add `FIGLet/**/*.cs`, `FIGPrint/**/*.csproj`, `FIGPrint/fonts/**` and the workflow file."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-vscode-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Restricting the trigger to `*.ts`/`*.tsx` drops shipped, behaviour-defining files of the extension. `package.json` holds the whole `contributes` manifest (commands, menus, keybindings, settings \u2014 this PR itself edits it to remove `figlet.defaultFont`) plus dependencies; `package-lock.json`, `webpack.config.js`, `GettingStarted.html` (loaded by WelcomePanel), `media/**` and `README.md` (the marketplace page) are also packaged. A PR that only changes a keybinding, a setting default, a menu entry or the welcome page will merge without being published. Since the version is `major.minor.<run_number>`, nothing else will pick it up later. Include at least `package.json`, `package-lock.json`, `webpack.config.js`, `*.html` and `media/**`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figlet-py.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "The same over-narrow filter affects the library publishers. For Python, `FIGLet.Python/**/*.py` excludes `pyproject.toml` (dependencies, packaging config, the major.minor base version) and the bundled `byteforge_figlet/fonts/*.flf` data files. The previous changelog entry, `fix(py): remove redundant force-include causing duplicate ZIP entries`, was a pyproject-only fix that would no longer publish. Likewise `publish-figlet-nuget.yml` (`FIGLet/**/*.cs`) ignores `FIGLet.csproj` (target frameworks, package metadata, major.minor bump) and the embedded `fonts/small.flf`, and `publish-figlet-ts.yml` ignores `package.json` (exports, deps, version base), the tsconfig/build config and bundled fonts. A major/minor version bump or a packaging fix alone never reaches the registry. Add the project/manifest files and font assets to each filter."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "FIGLet.VSCodeExtension/src/BannerUtils.ts",
+      "start_line": 60,
+      "end_line": 76,
+      "message": "Behaviour regression: the `editor.selection.isEmpty ? insert : replace(selection)` branch was removed, so a non-empty selection is no longer replaced by the banner. The banner is now always inserted at column 0 of the line holding `selection.active`, and the selected text stays in the document. For a multi-line selection made top-down, `active` is the end of the selection, so the banner lands in the middle or at the end of the selected block rather than before it. If dropping replace-selection is intended, anchor on `selection.start.line` and update the JSDoc (\"Inserts a commented banner at the current cursor position\" is no longer accurate); otherwise restore the replace path. The commit is labelled a refactor (\"clarify banner insertion position vars\") but changes semantics, and no test covers it."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 251,
+      "end_line": 262,
+      "message": "The rewritten installer manifest drops `PortableCommandAlias: figprint` \u2014 the old manifest had it under `NestedInstallerFiles`, and the stray blank line at 255 is where it was lost. The ChangeLog-2026 entry for this change, `ci(manifest): specify InstallerType and NestedInstallerType per installer`, says the workflow defines `FIGPrint.exe` \"with `figprint` as the portable command alias\", so the changelog and the generated manifest disagree. Without the alias, winget names the command after the exe file (`FIGPrint.exe`) instead of the documented `figprint`. Re-add `    PortableCommandAlias: figprint` under both `RelativeFilePath` entries."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "FIGLet.VSCodeExtension/src/FigletPanel.ts",
+      "start_line": 131,
+      "end_line": 131,
+      "message": "No migration for the removed `figlet.defaultFont` setting. Users who had configured a default font silently fall back to `'small'` after upgrading, because `lastFontUsed` is empty in globalState until their first insert, and their stale `figlet.defaultFont` value is now an unknown setting in settings.json. Seed from the old value, e.g. `globalState.get('lastFontUsed') ?? config.get('defaultFont') ?? 'small'`, so the preference carries over. Separately, at line 227 `lastFontUsed` is persisted with the raw `msg.font` before the render/insert succeeds, and even when `fontInfo` was not found and the default font was substituted; move the update after a successful insert and store only a resolved font name."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 97839,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

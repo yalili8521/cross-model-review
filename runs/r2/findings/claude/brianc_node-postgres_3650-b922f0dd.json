@@ -1,0 +1,105 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 709,
+      "end_line": 735,
+      "message": "Query tracing breaks with query_timeout (read timeout). The traced callback wraps the timeout wrapper installed at lines 650-678, but when the timer fires it calls the captured untraced `queryCallback(error)` directly and then overwrites `query.callback = () => {}`, discarding the tracedCb. The traced callback is therefore never invoked: no `error`/`asyncStart`/`asyncEnd` is ever published for a timed-out query, so subscribers (e.g. OTel spans) leak an unfinished span and never see the timeout error. Tracing should wrap the user callback before the timeout logic (or the timeout path should go through the traced callback)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 689,
+      "end_line": 701,
+      "message": "The early-return paths (`!this._queryable` and `this._ending`) happen before the tracing block, so queries that fail with 'Client has encountered a connection error and is not queryable' / 'Client was closed and is not queryable' publish no pg:query events at all. Failed queries on broken clients are exactly what observability consumers want to see; tracing is inconsistent across error paths."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 709,
+      "end_line": 709,
+      "message": "Tracing is conditional on `query.callback`, so any submittable/event-emitter style query without a callback (e.g. `client.query(new Query(...))` consumed via 'row'/'end' events, pg-cursor, pg-query-stream) is silently never traced. This is an undocumented coverage gap, and there are no tests for it; streaming/cursor queries are often the most important to trace."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 721,
+      "end_line": 725,
+      "message": "Result enrichment happens inside the wrapped callback, which Node's traceCallback runs after it has already set `context.result = res` and published `asyncStart`. So at `asyncStart` (and `error`) subscribers see `context.result` as the full pg Result object (all rows, i.e. potentially sensitive data and inconsistent shape), and only at `asyncEnd` is it overwritten with `{rowCount, command}`. The context shape differs between events and overwrites a field TracingChannel itself owns. Also for multi-statement queries `res` is an array, so rowCount/command are undefined."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 710,
+      "end_line": 720,
+      "message": "The context is snapshotted at `query()` call time: `processID` is null for queries queued before the client finishes connecting (a common pattern), and it is never updated. The context also omits parameter `values`/whether the query is prepared, and `start` fires at enqueue time rather than when the query is actually sent, so measured duration includes time waiting in the client's query queue with no way for subscribers to distinguish queue time from execution time."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 27,
+      "end_line": 30,
+      "message": "Only the pure-JS client is instrumented. `lib/native/client.js` (pg-native / `require('pg').native`, and NODE_PG_FORCE_NATIVE) has its own connect()/query() implementations that never reference these channels, so native users get no pg:query / pg:connection events (while pg-pool still emits its events), with no documentation of that gap."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 35,
+      "end_line": 41,
+      "message": "`shouldTrace` returns true whenever `hasSubscribers` is undefined, so on Node 18.19+ (TracingChannel present, aggregated getter absent) every query, connect and pool.connect allocates a context object and extra closures and goes through traceCallback even with zero subscribers \u2014 a per-query hot-path overhead for all Node 18 users. The tests are also skipped on exactly these versions (hasStableTracingChannel), so the always-on path that runs in production there is entirely untested. Should check the individual sub-channels (start/end/asyncStart/asyncEnd/error `.hasSubscribers`) instead."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 20,
+      "end_line": 25,
+      "message": "Fallback `require('diagnostics_channel')` is a static require of a Node builtin in a module that is loaded unconditionally by client.js. The try/catch only helps at runtime; bundlers targeting non-Node environments (Cloudflare Workers, browser/edge builds via webpack/esbuild) that pg explicitly supports will try to resolve it at build time and can fail with module-not-found. Same pattern is duplicated in packages/pg-pool/diagnostics.js (duplicated code in two packages that can drift)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 213,
+      "end_line": 217,
+      "message": "`context.client` is set inside the wrapped callback, i.e. after Node's traceCallback has already published `asyncStart` (and `error`). Subscribers to asyncStart never see `client`/`reused`; meanwhile Node sets `context.result` to the raw pg Client instance (second callback arg), leaking the full client object to subscribers. The pool stats (totalCount/idleCount/waitingCount) are a snapshot from before the checkout and are never refreshed on completion."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 196,
+      "end_line": 199,
+      "message": "The `this.ending` early return ('Cannot use a pool after calling end on the pool') occurs before the tracing block, so this pool.connect failure is not published on pg:pool:connect; error coverage is inconsistent. There are also no tests for the pg:pool:connect error path (connect failure / connectionTimeoutMillis timeout) or for the promise path of pool.connect."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 421,
+      "end_line": 423,
+      "message": "The release message forwards `err` verbatim as `error`, but `client.release(true)` is a documented way to destroy a client, so subscribers receive `error: true` (or any truthy non-Error) instead of an Error. Additionally the message does not say whether the client will be removed vs returned to idle, and it is published before that decision; payload carries only processID (null for clients that failed to connect), making release/remove events hard to correlate with a pool or client."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 182,
+      "end_line": 184,
+      "message": "pg:pool:remove is published before `client.end()` completes (the 'remove' event is emitted only in the end callback), and it carries only `processID` with no pool identity or reason (error, idle timeout, maxUses, maxLifetime, pool ending). With multiple pools, or clients whose processID is null, subscribers cannot attribute the event. The new channels and their context/message shapes are also undocumented (no docs or TypeScript typings), though they become a public API contract."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/test/unit/client/diagnostics-tests.js",
+      "start_line": 165,
+      "end_line": 205,
+      "message": "Test coverage gaps: no test for the promise path of `client.connect()` (the last commit specifically changed it to preserve custom Promise types), no test for connection failure publishing `error` on pg:connection, no test for query_timeout, non-queryable/ending clients, submittables without callbacks, or that no events/overhead occur with zero subscribers. The 'publishes error on failed query' test also never asserts that asyncEnd fires or that context.error is set."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 60455
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/k1LoW/gh-copilot-review",
+    "pr_number": 9,
+    "base": "5f3765a9ef25d9c5a57699418bed105d9ac54691",
+    "head": "f98281938e63acd1d2df9b89d6af98dcf58c9fa8"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "internal/github/github.go",
+      "start_line": 116,
+      "end_line": 116,
+      "message": "Compare the reviewed commit SHA with the current PR head: If a commit is created locally before Copilot submits its review but pushed afterward, its committer timestamp predates the review even though Copilot never reviewed it. This comparison then returns true and suppresses the required review. A review can also finish after a newer commit arrives while still covering the previous head. Compare the review's `commit_id` with the current PR head SHA instead of using timestamps."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/github/github.go",
+      "start_line": 84,
+      "end_line": 84,
+      "message": "Handle pagination before determining review freshness: Both collection requests retrieve only the default first page of 30 results. On a PR with more than 30 commits, the selected last commit is not the PR head, so a review covering those earlier commits can incorrectly suppress review of subsequent changes. Likewise, with more than 30 reviews, the latest Copilot review can be omitted and a duplicate requested. Retrieve the PR head directly and paginate the reviews, or otherwise query the actual latest relevant records."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "cmd/root.go",
+      "start_line": 73,
+      "end_line": 79,
+      "message": "Check freshness before minimizing existing reviews: When an up-to-date Copilot review exists, `run` has already called `MinimizeCopilotComments`, which marks every unminimized Copilot review overview as outdated. This new early return then skips requesting a replacement, leaving the current review hidden despite reporting that it is up to date. Perform the freshness check before minimizing reviews so this no-op path preserves the current review."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/github/github.go",
+      "start_line": 106,
+      "end_line": 110,
+      "message": "Reviews are not filtered by state when determining the latest Copilot review, so any submitted Copilot review counts as 'fresh' regardless of disposition. If a maintainer DISMISSES Copilot's review (a common way to force a re-review) or Copilot posts a non-actionable 'unable to review' response, its submitted_at is still newer than the last commit, so IsCopilotReviewFresh returns true and the tool reports 'up to date' and refuses to re-request \u2014 defeating the user's intent. Filter to actionable states (e.g. APPROVED/CHANGES_REQUESTED/COMMENTED, excluding DISMISSED) before selecting the latest review."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 152027
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "pr": {
+    "repo": "https://github.com/k1LoW/gh-copilot-review",
+    "pr_number": 9,
+    "base": "5f3765a9ef25d9c5a57699418bed105d9ac54691",
+    "head": "f98281938e63acd1d2df9b89d6af98dcf58c9fa8"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 91,
+      "end_line": 116,
+      "message": "Freshness is decided by comparing the review's submitted_at with the last commit's committer date. The committer date is set by the author's local clock at commit time, not when the commit was pushed to the PR. A commit created (or rebased/amended/cherry-picked) before Copilot's last review but pushed afterwards has an older committer date, so the review is wrongly considered 'fresh' and the new, unreviewed code never gets a review request. Clock skew causes the same error in both directions. The reliable check is to compare the Copilot review's commit_id with the PR head SHA (or use the push/PR timeline time) instead of timestamps."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 84,
+      "end_line": 91,
+      "message": "The PR commits endpoint is paginated (default 30 per page, no per_page set, no pagination followed). For a PR with more than 30 commits, commits[len(commits)-1] is the 30th commit, not the head commit, so lastCommitDate is too old and a stale Copilot review is reported as fresh, causing the review request to be skipped permanently for large PRs. Should use the PR head SHA/commit (pulls/{n} head.sha) or paginate."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 100,
+      "end_line": 110,
+      "message": "The reviews list is also unpaginated (30 per page by default, returned in chronological order). On PRs with more than 30 reviews the newest Copilot reviews are on later pages and never seen, so latestCopilotReview is stale or zero and the function returns false, re-requesting a review even though an up-to-date one exists (the feature silently stops working on busy PRs). Needs per_page=100 plus pagination."
+    },
+    {
+      "producer": "claude",
+      "file": "cmd/root.go",
+      "start_line": 47,
+      "end_line": 80,
+      "message": "MinimizeCopilotComments still runs unconditionally before the new freshness check and minimizes every non-minimized Copilot review as OUTDATED. When the review is then judged fresh the command exits without requesting a new one, so the only current, valid Copilot review has just been hidden as 'outdated' and nothing replaces it. The freshness check must run before minimizing (or the fresh/latest review must be excluded from minimization)."
+    },
+    {
+      "producer": "claude",
+      "file": "cmd/root.go",
+      "start_line": 73,
+      "end_line": 80,
+      "message": "The skip is unconditional with no flag (e.g. --force) to override it. Users who intentionally want a re-review without a new commit (first review failed/was partial, Copilot instructions or base branch changed, PR description edited) can no longer get one with this tool, which is a behavior regression. The README ('Duplicate prevention' / 'How it works' sections) is also not updated to document this new skip condition, and it exits 0 with only a message, so scripts cannot tell that nothing was requested."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 105,
+      "end_line": 116,
+      "message": "All Copilot reviews are considered regardless of state or which commit they reviewed: a DISMISSED review, or a review whose commit_id is not the current head (e.g. submitted against an older commit but finishing after a newer commit's date, or after a force-push), still counts as fresh. The state and commit_id fields are not decoded at all, so the check cannot distinguish a review of the current head from one of an older revision."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 75,
+      "end_line": 117,
+      "message": "The new time-comparison logic has no tests and is not testable as written (it hits the REST client directly, with no seam for injecting responses), even though it has several edge cases (no commits, no Copilot review, null submitted_at for pending reviews, equal timestamps, pagination). It also adds two more sequential API calls per run and refetches the same pulls/{n}/reviews endpoint that HasCopilotPendingReview just fetched; the review data should be fetched once and shared."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 31627
+  }
+}

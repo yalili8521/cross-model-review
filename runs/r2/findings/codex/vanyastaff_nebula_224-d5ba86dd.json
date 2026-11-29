@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/vanyastaff/nebula",
+    "pr_number": 224,
+    "base": "c4879eb1c460e45c11ce28e3e8a305194023b64e",
+    "head": "d5ba86dd1014b79e263d93a1e324eeec0d0b306c"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 147,
+      "end_line": 148,
+      "message": "Preserve updated metadata after successful key rotation: When `get()` rotates an old-key record, the inner CAS increments its version and updates its timestamp, but this arm discards the returned record. The caller receives the pre-rotation version, so a subsequent CAS using that version fails even without concurrent writers; credential refresh also incurs an unnecessary retry. Preserve the successful write's metadata while restoring plaintext, and handle `VersionConflict` separately. See the [lazy-rotation contract](.claude/crates/credential.md#L20)."
+    },
+    {
+      "producer": "codex",
+      "file": "crates/credential/src/credentials/mod.rs",
+      "start_line": 24,
+      "end_line": 27,
+      "message": "Implement CredentialState for the replacement ConnectionUri scheme: The updated `#[derive(Credential)]` example selects `ConnectionUri`, but only these two schemes receive `CredentialState` implementations. Because the derive generates `type State = Scheme`, the advertised PostgreSQL credential cannot compile. Downstream plugins cannot supply the missing implementation through `identity_state!` either: both the trait and type are foreign, violating Rust's orphan rules. Add the implementation inside this crate so the replacement database scheme supports the documented identity-state path. See the [derive invariants](.claude/crates/macros.md#L6-L7)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 124286
+  }
+}

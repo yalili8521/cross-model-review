@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 72,
+      "end_line": 79,
+      "message": "The new absolute `has_volume = volume >= volume_floor` check uses `volume = m.volume_24h if m.volume_24h > 0 else m.volume`, which falls back to LIFETIME cumulative volume when 24h volume is 0. A truly dead market (no trades in 24h \u2192 volume_24h == 0) will use its lifetime volume, which is almost always \u2265 volume_floor (10), so has_volume becomes True and the market is never flagged stale. This defeats the entire purpose of the filter: exactly the dead markets it is meant to skip are the ones that escape it. The tests pass only because `_market(volume=0)` forces both volume and volume_24h to 0; a realistic dead market (lifetime volume > 0, 24h volume 0) is never exercised and would never be skipped."
+    },
+    {
+      "producer": "claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 79,
+      "message": "Activity is judged from `volume_24h`, a rolling 24-hour cumulative figure, but the filter and its config doc describe counting 'consecutive scan cycles' of inactivity. A rolling-24h value does not reflect whether any trade occurred *since the last scan cycle*: a market that traded once 23 hours ago still reports volume_24h well above the floor every cycle, so has_volume stays True and the staleness count keeps resetting to 0. With scan cycles typically minutes apart, the count can only accumulate after ~24h of complete inactivity, making the per-cycle `staleness_cycles` semantics documented in config.py misleading and the filter effectively inert for any market with recent trading."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 95639
+  }
+}

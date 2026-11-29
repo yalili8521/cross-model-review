@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/scottlz0310/Mcp-Docker",
+    "pr_number": 29,
+    "base": "63baf3dbbc10d271710706f56150dd8425dd4b4a",
+    "head": "e7705d269ea374d49e7999bdb8bc42e9480a6b37"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 90,
+      "end_line": 94,
+      "message": "Require PKCE for every authorization request: When `code_challenge` is omitted, authorization still succeeds and `ExchangeCode` skips verifier validation. Since `/token` also requires no client authentication, anyone intercepting the loopback authorization code can redeem it for the GitHub access token using only the redirect URI. Reject missing challenges and require S256 rather than making the only proof of client possession optional."
+    },
+    {
+      "producer": "codex",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 91,
+      "end_line": 95,
+      "message": "Prevent a second callback from completing the same session: If two valid GitHub authorization codes arrive with the same state before `/token` consumes the session, both callbacks succeed. The second overwrites the shared session's access token while both internal codes remain redeemable, so the first code can return credentials from the second authorization, including a different account. Atomically mark the session completed and reject subsequent callbacks before overwriting its credentials."
+    },
+    {
+      "producer": "codex",
+      "file": "docker-compose.yml",
+      "start_line": 47,
+      "end_line": 53,
+      "message": "Make the credential-dependent service opt-in: Existing users following the README's `docker compose up -d` command now build and start this service, but the existing `.env.template` and setup flow provide neither required OAuth credential. `loadConfig` consequently exits and `restart: unless-stopped` leaves the new container restarting indefinitely. Put this optional service behind a Compose profile or otherwise keep the existing PAT-only startup path working without additional credentials."
+    },
+    {
+      "producer": "codex",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 231,
+      "end_line": 235,
+      "message": "Distinguish GitHub rate limits from invalid credentials: When an uncached token encounters GitHub's primary or secondary rate limit, `/user` can return 403 or 429 despite valid credentials. This branch classifies both as invalid tokens, causing the middleware to return 401 and prompt unnecessary reauthorization rather than a retryable upstream failure. Recognize rate-limit responses using their status and headers and preserve their retry semantics."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 82775
+  }
+}

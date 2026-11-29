@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/brexhq/CrabTrap",
+    "pr_number": 15,
+    "base": "b29930e93765700608313c0f0d32c4818734e158",
+    "head": "5ef0884c59b3ee1d5a986dd02686a8232570c80f"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 331,
+      "end_line": 331,
+      "message": "Keep audit details accessible when the LLM judge is disabled: When `llm_judge.enabled` is false, `startAdminAPI` does not call `SetEvalRunner`, and `handleAuditLabelAction` rejects GET `/admin/audit/{id}` with 503 because `evalStore` is nil. Switching the list to summaries therefore removes the previously available headers and bodies without providing a working detail endpoint for that configuration. Allow audit detail GETs independently of the eval store before removing payloads from the list."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 105,
+      "end_line": 105,
+      "message": "Revalidate cached details after streamed responses complete: If a database-backed row is expanded while its response is still streaming, the fetched detail is cached before `updateResponseAudit` stores the final body, duration, and error. This guard prevents subsequent fetches indefinitely, and even changing filters to reload the list leaves the stale detail overriding the refreshed entry. Invalidate or revalidate cached details so reopening or refreshing the entry can show the completed response."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 329,
+      "message": "List requests now issue an unconditional SELECT COUNT(*) against audit_log on every page load to populate `total`/`has_more`. For the default, unfiltered admin view this is a full-table count whose cost grows with the size of the highest-volume table in the system (the one this PR is otherwise trying to keep light), and it runs before and in addition to QuerySummaries on the hottest admin endpoint. Previously the list endpoint ran no count at all. Consider making the count optional (e.g. only on first page / when offset==0), caching it, or using an estimate for the unfiltered case."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 448068
+  }
+}

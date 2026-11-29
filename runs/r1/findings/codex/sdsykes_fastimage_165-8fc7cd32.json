@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/sdsykes/fastimage",
+    "pr_number": 165,
+    "base": "7a0dcf780e6d8cd7686520a3a1f57e7cd85b0b46",
+    "head": "8fc7cd32904240c2c841e70aef2ba5c3bb659ffd"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 19,
+      "end_line": 19,
+      "message": "Preserve compatibility with supported Ruby versions: The gemspec still permits Ruby >= 1.9.2, but keyword parameters require Ruby 2.0 and the new `&.` expressions in `jpeg.rb` require Ruby 2.3. Both files are loaded unconditionally, so requiring the gem now raises SyntaxError on previously supported runtimes, even for unrelated image formats. Use a positional options hash and ordinary nil checks to preserve the declared compatibility."
+    },
+    {
+      "producer": "codex",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 94,
+      "end_line": 96,
+      "message": "Read resolution values at backward or shared offsets: Valid TIFF/Exif data can place rational values before the IFD or have XResolution and YResolution reference the same rational. This check silently discards earlier values; with a shared offset, reading X advances past the value and causes Y to be skipped. Both callers require both resolutions, so these images incorrectly return nil. Preserve access to earlier bytes and reuse values when offsets are shared rather than treating them as missing metadata."
+    },
+    {
+      "producer": "codex",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 36,
+      "message": "Validate the JFIF payload length before indexing: An APP0 segment whose payload is only `JFIF\\0` passes the signature check but makes `data[7]` nil, causing NoMethodError. `fetch` does not rescue that exception, so malformed input escapes even with the default `raise_on_failure: false`, contrary to the documented nil-on-error behavior. Validate the required density fields before accessing them and raise CannotParseImage for a short payload."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 70017
+  }
+}

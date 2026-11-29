@@ -1,0 +1,115 @@
+{
+  "pr": {
+    "repo": "https://github.com/simnaut/emdash",
+    "pr_number": 2,
+    "base": "5beb0ddc334deb862ba90cedbf03f052b58e4974",
+    "head": "41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/astro/routes/api/search/index.ts",
+      "start_line": 25,
+      "end_line": 26,
+      "message": "Restrict public search to published content: For search-enabled collections, an unauthenticated request such as `/_emdash/api/search?q=confidential&status=draft` now returns draft titles and snippets. The route still forwards `query.status`, and `searchWithDb()` only defaults to `published`; it does not enforce it. Force published status for public callers, or require authorization before accepting other statuses."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/astro/routes/admin.astro",
+      "start_line": 17,
+      "end_line": 18,
+      "message": "Make locale catalog imports statically discoverable: On Cloudflare deployments, this variable bare-package import cannot be bundled into the Worker. It leaves catalog resolution to runtime, where Node-style package resolution is unavailable, causing admin requests\u2014including login and setup\u2014to fail. Use an explicit locale-to-import map with literal specifiers so Vite includes every supported catalog."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+      "start_line": 141,
+      "end_line": 145,
+      "message": "Claim initial administrator creation atomically: Two concurrent OAuth callbacks during setup can both read an unset `setup_complete` flag and receive ADMIN before either calls `finalizeSetup()`. Reading an option instead of counting users does not eliminate the race, and idempotent finalization cannot undo the extra administrator. Atomically claim setup ownership together with administrator creation; the AT Protocol callback has the same check-then-create problem."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/marketplace/src/db/schema.sql",
+      "start_line": 22,
+      "end_line": 22,
+      "message": "Update existing marketplace tables before querying the new column: For a marketplace database initialized from the previous schema, rerunning this file leaves `plugins` unchanged because it uses `CREATE TABLE IF NOT EXISTS`. The updated default search then fails with `no such column: p.install_count`, and install recording also fails. Provide an executable schema update and backfill existing counts before switching these queries to the new column."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/admin/src/components/RepeaterField.tsx",
+      "start_line": 68,
+      "end_line": 72,
+      "message": "Preserve repeater item identities across value updates: Typing into a repeater calls `onChange(stripKeys(updated))`, and ContentEditor passes that keyless array back as `value`. This effect then generates fresh timestamp-based keys, remounting the item components and dropping input focus after edits; collapsed rows also lose their identities. Preserve stable keys when reconciling the parent\u2019s echoed value rather than regenerating them on each change."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/admin/src/components/FieldEditor.tsx",
+      "start_line": 278,
+      "end_line": 283,
+      "message": "Preserve and expose options for repeater select fields: Saving a repeater reconstructs each sub-field without its `options`, so editing an existing repeater with select choices silently deletes those choices. Newly created select sub-fields also have no UI for defining options, leaving their content-editor dropdowns with only \u201cSelect...\u201d. Include options in the form state and saved payload, and provide an options editor for select sub-fields."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/auth-atproto/src/routes/login.ts",
+      "start_line": 27,
+      "end_line": 28,
+      "message": "Use the public origin throughout AT Protocol authentication: Behind a TLS-terminating proxy, this ignores `siteUrl` and `EMDASH_SITE_URL` and supplies the internal HTTP origin to the OAuth client. Consequently, client metadata and redirect URIs point at the internal host or incorrectly use loopback-client mode, preventing authentication. Resolve the configured public origin consistently in login, setup-admin, callback, and client-metadata routes."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/astro/routes/sitemap-[collection].xml.ts",
+      "start_line": 38,
+      "end_line": 39,
+      "message": "Apply public-origin resolution to collection sitemaps: When the stored site URL is absent and a reverse-proxy deployment relies on configured `siteUrl` or `EMDASH_SITE_URL`, the sitemap index uses the public origin but these child sitemaps emit internal-origin content URLs. Use `getPublicOrigin(url, emdash.config)` here as in `sitemap.xml.ts` so crawlers receive reachable URLs consistently."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 160,
+      "end_line": 180,
+      "message": "Login only needs identity, but the client requests `atproto transition:generic` (full read/write access to the user's account) and persists the resulting DPoP-bound access/refresh tokens in the `sessions` store (`_plugin_storage`, namespace `auth:atproto`). Nothing ever deletes or revokes that session after the callback has read the DID/handle, so every user who signs in leaves long-lived, full-privilege PDS credentials in the CMS database; a DB leak or SQL-level access becomes account takeover on the user's PDS. Request only the `atproto` scope (also in routes/client-metadata.ts line 21) and revoke/delete the atproto session (e.g. `atprotoSession.signOut()` or `sessions.delete(did)`) once the profile is resolved in routes/callback.ts."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/auth-atproto/src/routes/login.ts",
+      "start_line": 24,
+      "end_line": 37,
+      "message": "This endpoint is public (provider `publicRoutes`), unauthenticated and unthrottled, yet each call (a) makes the server resolve an attacker-chosen handle/DID \u2014 DoH lookup, `https://<handle>/.well-known/atproto-did`, did:web document, then PDS/authorization-server metadata and a PAR request to whatever host the DID document names \u2014 and (b) writes a new row into the `states` collection. State rows are only removed lazily in `createDbStore.get()` when that exact key is read again (db-store.ts 43-46), so abandoned or bogus login attempts accumulate forever in `_plugin_storage`. This gives anonymous callers a server-side request primitive plus unbounded DB growth. Add rate limiting, validate the handle/DID syntax in `atprotoLoginBody` (currently just `min(1)`), and purge expired states periodically (as `cleanupExpiredChallenges` does for passkeys)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/auth/providers/github.ts",
+      "start_line": 25,
+      "end_line": 31,
+      "message": "`github()` / `google()` descriptors only control whether the admin UI renders a button; they declare no routes and the server never consults `authProviders`. `/_emdash/api/auth/oauth/[provider]` and its callback are still injected by `injectBuiltinAuthRoutes` and enabled purely by env vars. Consequences: (1) omitting `github()` from `authProviders` does not disable GitHub login \u2014 the endpoints stay live whenever `GITHUB_CLIENT_ID`/`_SECRET` exist, and with the new setup branch in the callback (`canSelfSignup` returns ADMIN while `setup_complete` is unset) anyone with any GitHub/Google account can become admin by hitting the URL directly during setup even though the wizard does not offer that method; (2) existing deployments that relied on env-var OAuth silently lose the login buttons after upgrading until they add `authProviders`, with no migration note. The OAuth routes should check that the provider is listed in `emdash.config.authProviders` (or the descriptor should own its routes), and the breaking change should be documented."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+      "start_line": 185,
+      "end_line": 194,
+      "message": "`isFirstUser` is derived only from the `setup_complete` flag read before the callback, not from whether this request actually created the admin. If `handleOAuthCallback` returns an already-existing user (OAuth account already linked, or auto-linked by verified email \u2014 e.g. users imported/seeded, or created by a racing callback) the code still calls `finalizeSetup()` and logs \"created admin user\", marking setup complete and deleting `setup_state` even though the signed-in user may be a non-admin. The site then has setup closed with possibly no administrator. Finalize only when the signup callback actually granted ADMIN (track it in the `canSelfSignup` closure), and apply the same fix to packages/auth-atproto/src/routes/callback.ts lines 164-168."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 136,
+      "end_line": 149,
+      "message": "For the first user the email is taken from `emdash:setup_state.email`, which is written by the unauthenticated `/_emdash/api/setup/admin` endpoint and never verified, yet the profile is marked `emailVerified: true`. `findOrCreateOAuthUser` uses `emailVerified` as the gate for auto-linking to an existing user with that email, so while `setup_complete` is unset any AT Protocol account can be linked to (and sign in as) an existing user simply by posting that user's email to the setup endpoint first; it also stores an unverified address as a verified admin email. When no email was entered the admin is created with `did-plc-\u2026@atproto.invalid` flagged as verified, which breaks magic-link/recovery mail for the only admin. Do not set `emailVerified` from wizard input, and skip email auto-linking for atproto."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 190,
+      "end_line": 212,
+      "message": "All failures redirect to `/_emdash/admin/login`, including when the flow was started from the setup wizard via `/_emdash/api/setup/atproto-admin`. The core OAuth initiation route was updated to send setup-time errors back to `/_emdash/admin/setup` (and SetupWizard now reads `?error=&message=`), but this callback (and the core OAuth callback) never does, so a denied/failed authorization or allowlist rejection during setup lands the user on the login page of a site that has no users, losing the error context. Redirect to the setup page when `setup_complete` is unset. There are also no tests covering this callback's security-critical branches (allowlist matching, first-user/admin gating, self-signup denial)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 140472,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

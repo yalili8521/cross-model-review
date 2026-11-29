@@ -1,0 +1,80 @@
+{
+  "pr": {
+    "repo": "https://github.com/wirechat/wirechat",
+    "pr_number": 183,
+    "base": "7f645146da1285f3817a9dfcb04be0a53ee50ecd",
+    "head": "6e3156e78da9b47cb4c6d596883b3ef0730b8cf8"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 654,
+      "end_line": 656,
+      "message": "Preserve unloaded messages when appending to a historical window: After `jumpToMessage()` loads a historical window, sending or receiving a message calls `pushMessage()` and advances the newer cursor past messages that were never loaded. For example, a window ending at message 22 followed by incoming message 31 sets the cursor to 31 and `canLoadNewer` to false, making messages 23\u201330 unreachable through pagination. Fill the intervening range or reset to a contiguous latest window before advancing the cursor."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 219,
+      "end_line": 225,
+      "message": "Keep initial bottom alignment until media becomes ready: When a video loads after the initial scroll, its intrinsic dimensions can increase the message height and leave the latest messages below the viewport. Initialization now ends unconditionally after 220 ms, and the replacement listeners do not handle video `loadedmetadata` or `loadeddata` events. The previous implementation waited for `loadeddata` before correcting the scroll. Restore readiness-based alignment and check both full-page and widget paths, as directed by [AGENTS.md:242](AGENTS.md#L242)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chats/partials/message-body.blade.php",
+      "start_line": 16,
+      "end_line": 20,
+      "message": "Merge conditional classes into the existing class attribute: `@class` emits a complete `class` attribute rather than extending the preceding one. Both the preview paragraph and timestamp therefore render duplicate class attributes, and browsers ignore the second attribute containing the read/unread styling. Unread previews consequently lose their bold emphasis despite the HTML substring tests passing. Put the static and conditional classes into one `@class` directive on each element."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/pages/chat.blade.php",
+      "start_line": 7,
+      "end_line": 7,
+      "message": "Removing `x-persist=\"chats\"` (here and in pages/chats.blade.php) resets the chat list on every wire:navigate: `Chats::mount()` runs again, so the search term, every page loaded past the first 10 conversations, and the scroll offset are lost each time a conversation is opened. Opening a conversation from page 2+ or from search results leaves the selected conversation absent from the sidebar, and `scrollToConversation` simply retries 10 times and gives up. The new `wire:navigate:scroll` on `#wirechat-chats-scrollable-container` cannot compensate, because Livewire only preserves scroll for elements that survive navigation (persisted ones). The new IndexTest only asserts the attribute is gone; nothing covers the lost list state."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chats/chats.blade.php",
+      "start_line": 46,
+      "end_line": 48,
+      "message": "With the sidebar no longer persisted, this `x-init` now runs on every navigation, and each run adds another `document.addEventListener('livewire:navigated', ...)` that is never removed. Listeners accumulate for the life of the SPA session; each keeps a closure over a detached `container` and old Alpine scope and starts its own 400 ms timer plus up to 10 retries on every later navigation. Previously x-init ran once because the element was persisted. Register the listener once, or remove it on destroy."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/WirechatServiceProvider.php",
+      "start_line": 240,
+      "end_line": 242,
+      "message": "This duplicates a refresh `Chats` already does: `Chats::getListeners()` subscribes to the same `echo-private:{panel}.participant...NotifyParticipant` event and calls `hardRefresh()`. With web push enabled, every incoming notification now triggers two Livewire round trips on the chat list (each resetting cursor/pagination and re-running the conversations query), and the dispatch is global, so every Chats instance on the page receives it. Because this script is only emitted when `$hasWebPushNotifications` is true, it also does not fix realtime unread sync for panels without web push, so behaviour differs by an unrelated panel option."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 63,
+      "end_line": 81,
+      "message": "The new pagination state is public and not `#[Locked]`, so it is client-writable. `chunk` feeds `take($this->chunk)` in `loadLatestWindow`, `loadOlder`, `loadNewer` and `jumpToMessage` (which uses it twice), so any participant can set it to a huge value and make the server load, eager-load and serialize the whole conversation into the component snapshot in one request. `canLoadOlder`/`canLoadNewer` and the cursor fields can likewise be forged to bypass the guards. `totalMessageCount` is already locked; `chunk` and the cursors should be locked (or the cursors derived from `loadedMessages` server-side)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 109,
+      "end_line": 129,
+      "message": "`pendingPrependRestore` is only cleared by the `older-loaded` window event or the `catch` branch. If `$wire.loadOlder()` resolves without that event, `loadingOlder` and `pendingPrependRestore` both stay true forever and `isNearTop()`/`loadOlderWithStableScroll()` never fire again, so older history becomes unreachable until reload. That happens when the server takes the first early return in `loadOlder()` (which dispatches nothing), e.g. the client's `$wire.canLoadOlder` was stale because a delete or refresh response was still in flight; it would also happen if a failed request (419, 5xx, offline) leaves the `$wire` promise unsettled rather than rejected. After the await, the flags should be cleared unconditionally (restore the anchor there), and the early-return path should dispatch `older-loaded` too."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 1083,
+      "end_line": 1085,
+      "message": "The Chats refresh after `markAsRead()` is limited to widget mode, but this PR also moved unread state from Alpine (`showUnreadStatus` cleared on `chat-opened`) to server-rendered output (`@class` in message-body, `data-show-unread-status`). On the full-page chat route the sidebar `Chats` component renders before `Chat::mount()` marks the conversation read, so the open conversation is rendered as unread and nothing re-renders it. The dot is masked by `x-show=\"selectedConversationId != conversationID\"`, but the server-rendered unread preview styling and `data-show-unread-status=\"1\"` stay stale for the open conversation until an unrelated refresh. The old client-side handler cleared this in both modes. No test covers the full-page path."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 133532,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

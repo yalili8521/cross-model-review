@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 3,
+      "end_line": 3,
+      "message": "Include diagnostics.js in the published pg-pool package: The package's `files` allowlist includes only `index.js` and `esm`, so the newly required `diagnostics.js` is excluded from publication. Running npm's packlist confirms the omission. Installing the published package will therefore make `require('pg-pool')` fail with `MODULE_NOT_FOUND`, also breaking `pg`. Add the new module to the package allowlist."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 726,
+      "end_line": 729,
+      "message": "Route query timeouts through the traced callback: When `query_timeout` expires, the existing timer invokes the earlier captured `queryCallback` directly and replaces `query.callback` with a no-op. Because tracing wraps only the later `query.callback`, timed-out queries never publish `error`, `asyncStart`, or `asyncEnd`; a focused reproduction produced only `start` and `end`. Subscribers tracking query completion consequently retain unfinished spans and miss timeout failures. Ensure the timeout path invokes the traced completion callback exactly once."
+    },
+    {
+      "producer": "codex",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 218,
+      "end_line": 221,
+      "message": "Execute pool acquisition inside the tracing scope: For subscribers using `poolConnectChannel.start.bindStore()` to establish tracing context, this function exits the bound scope immediately after assigning the callback. Actual acquisition, including `newClient()` and `client.connect()`, happens afterward, so connection tracing and asynchronous resources do not inherit the pool-connect context. A focused check confirmed the bound store was undefined inside `client.connect()`. Move acquisition and its scheduling inside the function passed to `traceCallback` so nested operations retain the expected parent context."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 87369
+  }
+}

@@ -1,0 +1,19 @@
+exit 1
+
+--- stdout/last message ---
+You've hit your 5-hour limit · resets 12:40am (America/Los_Angeles) · out of usage credits
+
+--- stderr ---
+
+--- claude envelope ---
+{
+ "subtype": "success",
+ "is_error": true,
+ "stop_reason": "stop_sequence",
+ "terminal_reason": "api_error",
+ "num_turns": 1,
+ "permission_denials": [],
+ "duration_ms": 403,
+ "has_structured_output": false,
+ "models_used": []
+}

@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/Marvell-Consulting/statswales-frontend",
+    "pr_number": 626,
+    "base": "c1707c79a5a947cf7c6912af3ad00848c42a28e0",
+    "head": "30ba27a5f20318f12fe74f26059d8b62d62874e9"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/consumer/services/consumer-api.ts",
+      "start_line": 227,
+      "end_line": 228,
+      "message": "The download language is now passed as fetch's `lang`, which is written verbatim into the outbound `Accept-Language` request header (as well as the `lang` query param), but `language` is only a blind `as Locale` cast of user input. On the GET route `/:datasetId/download/:filterId` the controller takes `req.query.download_language?.toString()` with no validation (downloadLanguageValidator only runs on the POST body). Previously the value was only URL-encoded into the query string; now an arbitrary value (e.g. containing CR/LF or non-Latin1 characters, or a comma-joined string from a repeated param) makes undici's fetch throw a TypeError for an invalid header value, giving a 500/unknown error instead of a 400, and lets a client put arbitrary content into a backend request header. The value should be validated against the Locale enum (or the method typed as `Locale` and validated in the controller) before use. Same applies to downloadPublishedPivotData at line 241."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/publisher/services/publisher-api.ts",
+      "start_line": 931,
+      "end_line": 932,
+      "message": "Same problem as the consumer API: `language as Locale` is an unchecked cast of `req.query.download_language` from the GET `publish/:datasetId/download/:filterId` route, and it is now injected into the `Accept-Language` header of an authenticated backend request. An invalid/unsupported value now throws inside fetch (invalid header value) or is forwarded as a bogus header rather than being rejected with a 400. The parameter should be typed `Locale` and validated rather than cast."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "tests-e2e/consumer/dataset-download.spec.ts",
+      "start_line": 172,
+      "end_line": 206,
+      "message": "Test coverage for the fix is narrow and fragile. Only the consumer unfiltered, non-pivot CSV path is exercised; the other two changed code paths (downloadPublishedPivotData and the publisher downloadDatasetPreview) have no test, and there is no unit test asserting that the selected download language overrides the request/UI language in the backend call (lang query + Accept-Language). The test also only runs from the English UI, so the reverse case (Welsh UI, English download) that would catch the this.lang override is not checked. The assertion `toContain(' - CY')` hard-couples to the suffix the publish fixture adds in completeTranslations, and it is asserted on the header row even though the download is requested with `use_raw_column_names: true`, so it depends on backend header translation behaviour that the option name suggests may not hold; splitting on '\\n' also ignores BOM/CRLF."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 57424
+  }
+}

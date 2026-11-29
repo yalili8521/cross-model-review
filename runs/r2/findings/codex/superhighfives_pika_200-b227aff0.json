@@ -1,0 +1,63 @@
+{
+  "pr": {
+    "repo": "https://github.com/superhighfives/pika",
+    "pr_number": 200,
+    "base": "bdda75cbeeb8cd72a2cb197f93623c3e197cf49c",
+    "head": "b227aff048155b8d2a8426b4d84bcec4504e7c01"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 153,
+      "end_line": 159,
+      "message": "Handle palette creation outside the conditional drawer: When the palettes drawer is closed, choosing \u201cNew palette\u2026\u201d does nothing. The only `.savePalette` subscriber belongs to `PaletteTabBar`, which is not mounted while `historyDrawerVisible` is false, so its drawer-opening code cannot receive the notification. Handle this action in an always-mounted view and pass the creation state into the drawer."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 147,
+      "end_line": 152,
+      "message": "Configure sandbox permission for user-selected exports: The Mac App Store target uses `Pika/Pika.entitlements`, which enables App Sandbox but does not grant `com.apple.security.files.user-selected.read-write`. Consequently, this new save-panel flow cannot export to user-selected locations in that target. Add the narrowly scoped user-selected-file entitlement while retaining sandboxing."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 95,
+      "end_line": 102,
+      "message": "Snapshot the palette that swap actually modifies: After selecting a chip in a named palette and swapping its colors, Undo does not restore that chip, and Redo does not reproduce the swap. `swap()` now modifies the named palette, but `pushUndo()`, `undo()`, and `redo()` still save and restore only `autoHistory`. Include the modified palette in the undo state so the persisted chip and displayed colors can be restored together."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 87,
+      "end_line": 93,
+      "message": "Persist swaps when the current selection belongs to history: Picking a new color while a named palette is active makes `recordHistory()` assign an auto-history ID to `activeHistoryID`. A subsequent swap changes the displayed colors but fails this lookup in the named palette and returns without updating any stored pair. Returning to history or relaunching therefore loses the swap. Resolve the pair's owning collection rather than requiring it to belong to the visible palette."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 239,
+      "end_line": 241,
+      "message": "Avoid recording history while restoring an undo snapshot: Delete a non-first history entry, switch to a named palette, and invoke Undo: `applyRestoredSnapshot()` applies the restored entry through `applyHistoryEntry()`, which now reaches this `recordHistory()` call. Since that entry differs from the restored history's first entry, it is inserted again with a new ID, `pushUndo()` runs, and the redo stack is cleared. Snapshot restoration must apply colors without recording a new user action."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 250,
+      "end_line": 258,
+      "message": "Keep the restored history selection consistent with its colors: Select an older history chip, switch to a named palette without applying a chip, then return to History. Because `lastAutoHistoryID` is nil, this fallback selects the newest history entry without changing the displayed colors. Delete then removes the wrong entry, and Swap modifies a different pair from the one displayed. Preserve the existing valid history selection, or apply the colors of whichever entry is selected."
+    },
+    {
+      "producer": "codex",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 287,
+      "end_line": 290,
+      "message": "Adjust the active index when deleting an earlier palette: With palettes `[History, A, B, C]` and B selected, deleting A leaves `activePaletteIndex` at 2, silently selecting C instead. The current bounds check only handles indices beyond the new array length. Preserve the selected palette by ID or decrement the index when an earlier palette is removed; otherwise subsequent Add and Export actions target an unrelated palette."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 125851
+  }
+}

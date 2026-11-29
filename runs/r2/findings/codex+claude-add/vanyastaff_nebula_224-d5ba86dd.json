@@ -1,0 +1,80 @@
+{
+  "pr": {
+    "repo": "https://github.com/vanyastaff/nebula",
+    "pr_number": 224,
+    "base": "c4879eb1c460e45c11ce28e3e8a305194023b64e",
+    "head": "d5ba86dd1014b79e263d93a1e324eeec0d0b306c"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 147,
+      "end_line": 148,
+      "message": "Preserve updated metadata after successful key rotation: When `get()` rotates an old-key record, the inner CAS increments its version and updates its timestamp, but this arm discards the returned record. The caller receives the pre-rotation version, so a subsequent CAS using that version fails even without concurrent writers; credential refresh also incurs an unnecessary retry. Preserve the successful write's metadata while restoring plaintext, and handle `VersionConflict` separately. See the [lazy-rotation contract](.claude/crates/credential.md#L20)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/credentials/mod.rs",
+      "start_line": 24,
+      "end_line": 27,
+      "message": "Implement CredentialState for the replacement ConnectionUri scheme: The updated `#[derive(Credential)]` example selects `ConnectionUri`, but only these two schemes receive `CredentialState` implementations. Because the derive generates `type State = Scheme`, the advertised PostgreSQL credential cannot compile. Downstream plugins cannot supply the missing implementation through `identity_state!` either: both the trait and type are foreign, violating Rust's orphan rules. Add the implementation inside this crate so the replacement database scheme supports the documented identity-state path. See the [derive invariants](.claude/crates/macros.md#L6-L7)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 137,
+      "end_line": 149,
+      "message": "Lazy rotation turns a successful read into a failure when the write-back fails. By this point the record is already decrypted, but any non-`VersionConflict` error from the opportunistic CAS (`NotFound` after a concurrent delete, a transient backend error, a read-only replica or a store without write permission) is returned from `get()`. During a key rollover that makes every old-key credential unreadable whenever the store cannot be written, even though the plaintext is in hand. Rotation is best-effort: return the decrypted credential and surface the write-back error out-of-band instead of `return Err(other)`. There is also no test for the conflict or error branches of this match."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 86,
+      "end_line": 102,
+      "message": "`with_keys` panics via `assert!` in library code, which the repo rules forbid (\"No `panic!` in library code \u2014 return `Result`\"); key config usually comes from env/config, so a typo aborts the process instead of returning an error. Validation is also incomplete: `current_key_id = \"\"` passes the assert if `\"\"` is in the map, but then every `put()` fails at runtime because `encrypt_with_key_id` rejects empty key ids. Duplicate ids in the `Vec` are silently collapsed by `collect()` (last wins), so a mis-ordered list swaps key material without any signal. Make this a fallible constructor (`Result<Self, _>`) that rejects an empty or missing current id and duplicate ids."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/crypto.rs",
+      "start_line": 78,
+      "end_line": 83,
+      "message": "This doc contradicts the implementation. It says the encryption layer rejects empty key IDs and that all records must be re-encrypted before upgrading, but `EncryptionLayer::new` registers `\"\"` as an alias for the key and transparently decrypts and lazily rotates such records (`.claude/crates/credential.md` documents the alias too). In `with_keys` mode, by contrast, pre-rotation records fail with \"encryption key '' not found\" unless the caller knows to register a `\"\"` entry, which nothing documents. An operator following this comment will either run an unnecessary migration or switch to `with_keys` and lose access to every existing record. Fix the doc and state how `with_keys` users map legacy records to a key. The legacy upgrade path (AAD-encrypted record with empty `key_id` read through `new()` and rotated to `\"default\"`) also has no test."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 128,
+      "end_line": 136,
+      "message": "The `Zeroizing` hardening is undone here. `std::mem::take(&mut *plaintext)` moves the secret out into a plain `Vec<u8>`, so the `Zeroizing` wrapper returned by `decrypt_with_aad` wipes only an empty vec. Then `..credential.clone()` deep-clones the whole record, including the just-assigned plaintext `data`, only to have that field replaced by `re_encrypted`; the cloned plaintext buffer is dropped without being zeroized (and it is an unnecessary allocation plus metadata clone on each rotating read). Build `updated` before assigning plaintext to `credential.data` (or move the fields explicitly) so no extra plaintext copy is made."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/snapshot.rs",
+      "start_line": 165,
+      "end_line": 171,
+      "message": "`AuthPattern` is a many-to-one classification, but it now replaces the unique `AuthScheme::KIND` as the scheme identity in mismatch errors. Matching still uses `TypeId` downcasts, so two different types with the same pattern (for example a plugin `MyToken` declaring `SecretToken`, or any two `Custom` schemes) produce \"scheme mismatch: expected pattern `SecretToken`, got `SecretToken`\", which is undiagnosable. The same applies to `into_project` and to `CredentialContext::resolve_credential`, which now passes the `Debug` string of the pattern as `expected_kind` to `CredentialResolverRef::resolve_scheme`; a resolver can no longer tell which concrete scheme is being requested, and the contract silently depends on `Debug` formatting of a `#[non_exhaustive]` enum. Keep a unique identifier for diagnostics and resolution (for example `std::any::type_name::<S>()` stored next to the pattern) and use the pattern only for UI classification."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/macros/src/credential.rs",
+      "start_line": 123,
+      "end_line": 123,
+      "message": "`#[derive(Credential)]` now expands to `::nebula_core::AuthScheme`, and the new `#[derive(AuthScheme)]` (`auth_scheme.rs`) emits `::nebula_core::AuthScheme` / `::nebula_core::AuthPattern`. Both derives are re-exported from `nebula_credential`, yet they only compile if the downstream crate also has a direct `nebula-core` dependency under exactly that name; a plugin that depends only on `nebula-credential` (or on `nebula-sdk`, which exposes core as `nebula_sdk::nebula_core`) gets \"failed to resolve: could not find `nebula_core`\". Before this change the Credential derive referenced only `::nebula_credential` and `::nebula_parameter`. Since `nebula_credential` now re-exports both `AuthScheme` and `AuthPattern`, emit `::nebula_credential::AuthScheme` / `::nebula_credential::AuthPattern` instead."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "crates/credential/src/credentials/mod.rs",
+      "start_line": 26,
+      "end_line": 27,
+      "message": "These renames change persisted identifiers and shapes with no migration and no version bump. `ApiKeyCredential` state kind goes from `\"bearer\"` to `\"secret_token\"`, so every stored API-key record now fails `CredentialResolver::load_and_verify` with `KindMismatch` and is unknown to `CredentialRegistry::project`. `BasicAuthCredential` goes from `\"basic_auth\"` with JSON field `username` to `\"identity_password\"` with field `identity`, so existing records fail both the kind check and deserialization, while the state version is still declared as `1`. Records written by the deleted `DatabaseCredential` / `HeaderAuthCredential` (`\"database_auth\"`, `\"header\"`) have no type left that can read them. Unlike the AAD cutover, this break is not called out anywhere in the PR. Either keep the old kind strings / add `#[serde(alias = \"username\")]`, or bump the state version and provide a migration, and document the break."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 122785,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

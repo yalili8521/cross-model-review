@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/wirechat/wirechat",
+    "pr_number": 183,
+    "base": "7f645146da1285f3817a9dfcb04be0a53ee50ecd",
+    "head": "6e3156e78da9b47cb4c6d596883b3ef0730b8cf8"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 110,
+      "end_line": 110,
+      "message": "The new 'open-attachment' => 'jumpToMessage' listener is the only trigger for the entire jump/scroll-to-message/newer-window feature set added in this PR (jumpToMessage, scroll-to-message dispatch, loadNewer, canLoadNewer, scrollToMessageCenterWithRetry in body.blade). However 'open-attachment' is never dispatched anywhere in the package (no PHP dispatch, no Livewire.dispatch/$dispatch in any blade or JS). As a result all of the 'jump to an older message' functionality is dead code from the UI: a user can never reach a non-tail window, so canLoadNewer is always false and loadNewer is never exercised outside tests. Either a dispatcher (e.g. on attachment/reply click) is missing, or the listener is wired to the wrong event name."
+    },
+    {
+      "producer": "claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 652,
+      "end_line": 656,
+      "message": "pushMessage() unconditionally appends an incoming/sent message to loadedMessages and then recomputes cursors/flags from the resulting flat list. This is only correct when the loaded window already contains the newest messages. After jumpToMessage() rebuilds the window around an older message (canLoadNewer=true, window is NOT the tail), a realtime message arriving via appendNewMessage() (line 181) \u2014 or a message the auth user sends (lines 488/506/841) \u2014 gets appended directly after the old window, non-contiguously. syncCanLoadFlags() then sees this brand-new message as the newest row and sets canLoadNewer=false, silently discarding every message that lived between the jumped window and the new one. The gap is unrecoverable: the UI believes there is nothing newer to load, and the messages render out of order."
+    },
+    {
+      "producer": "claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 914,
+      "end_line": 916,
+      "message": "loadOlder()'s guard early-return (canLoadOlder false / cursors null) returns without dispatching 'older-loaded', whereas the empty-result branch (line 936) does dispatch it. The JS loadOlderWithStableScroll() optimistically sets loadingOlder=true and pendingPrependRestore=true before awaiting $wire.loadOlder(), and relies on the @older-loaded.window handler (restoreAfterOlderLoaded) to clear those flags. If the server hits this guard branch (e.g. client canLoadOlder is stale-true relative to the server), no 'older-loaded' event fires, the await resolves with pendingPrependRestore still true, and both flags remain set permanently \u2014 isNearTop() then blocks all future older-message loading for the rest of the session."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 278906
+  }
+}

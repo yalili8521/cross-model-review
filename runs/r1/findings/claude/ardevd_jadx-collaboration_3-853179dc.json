@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "The Pull/Push menu actions and key bindings now launch each invocation on a brand-new `kotlin.concurrent.thread { }` instead of the \"shared background executor\" the PR/commit title promises. Nothing serializes these threads, so two overlapping Pull/Push invocations (or a Pull concurrent with a Push) run in parallel and perform interleaved read-modify-write cycles on the same `.local` and remote repository files (readLocalRepository/writeLocalRepository, readRemoteRepository/writeRemoteRepository), causing lost updates and/or corrupted repository files. Previously `guiContext.uiRun` ran them on the EDT, which serialized them (and modal dialogs blocked re-entry). This change therefore regresses concurrency safety while claiming the opposite, and there is no test covering concurrent invocation."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 550,
+      "end_line": 550,
+      "message": "pull() (and push() at line 589) now run entirely on a background thread, so projectToLocalRepository() -> getProjectRenames()/getProjectComments() reads and the subsequent logic touch JADX's shared code-data model (context.args.codeData) off the Event Dispatch Thread. Only the final localRepositoryToProject()+dialog is marshalled back onto the EDT via uiRun. Reading/mutating the JADX model and decompiler state from a non-EDT thread while the GUI may be editing them is not thread-safe and can race with user edits, giving inconsistent reads or ConcurrentModification-style failures."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 174716
+  }
+}

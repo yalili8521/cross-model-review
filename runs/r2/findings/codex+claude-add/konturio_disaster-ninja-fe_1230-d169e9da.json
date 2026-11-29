@@ -1,0 +1,66 @@
+{
+  "pr": {
+    "repo": "https://github.com/konturio/disaster-ninja-fe",
+    "pr_number": 1230,
+    "base": "3c1900acccaae22cb69adb02dd8351f24fe4e8b5",
+    "head": "d169e9da6b816d04a9697359406cdf154b2f8067"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 239,
+      "end_line": 240,
+      "message": "Dispatch the layer actions instead of calling the atom: `mountedLayersAtom` contains `LayerAtom` objects, not callable functions. With any overlay mounted, this callback throws `TypeError: layer is not a function`, leaving overlays removed by the style replacement unrestored; these calls also fail typechecking. Dispatch `layer.disable()` and `layer.enable()` separately, as `applyNewLayerSource` does. The test's `vi.fn() as any` hides the incompatible API."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.test.ts",
+      "start_line": 5,
+      "end_line": 5,
+      "message": "Remove the unsupported third argument to vi.mock: The configured Vitest 3 API accepts at most two arguments to `vi.mock`; `{ virtual: true }` is a Jest option. This `.test.ts` file is included by `tsconfig.json`, so the new call fails the CI typecheck with an argument-count error. Remove the third argument; the mocked package is already a declared dependency."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 234,
+      "end_line": 237,
+      "message": "Wait for the requested style replacement to complete: When the style URL is still downloading, MapLibre's default diff-based `setStyle` retains the current style. An overlay update during that interval can emit `styledata`, consuming this one-shot listener before the replacement arrives. The callback then initializes ordering against the old style and attempts restoration too early; the subsequent replacement removes the overlays without another restoration callback. Tie restoration to completion of the requested replacement rather than the next arbitrary `styledata` event."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 231,
+      "end_line": 233,
+      "message": "Reconcile current layers when the style finishes loading: The restoration list is captured before the asynchronous style download. If a user disables an overlay while that request is pending, the callback still attempts to enable that captured layer again; conversely, overlays enabled during the download are absent from the list and disappear when the style replaces them. Resolve the current registered/enabled layers at restoration time instead of replaying this stale snapshot."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 229,
+      "end_line": 235,
+      "message": "`setStyle` is called unconditionally on every `willMount`/`willSourceUpdate`/`willLegendUpdate`, even when the URL is the style the map already uses. That is the normal startup path: `boot.ts` resolves `mapBaseStyle` from this same `maplibre-style-url` layer, so the first mount re-requests the identical style. MapLibre's diff-based `setStyle` then finds no changes (`Style.setState` returns false) and emits no `styledata` for it; the same happens when the style fetch fails. The `once('styledata')` listener stays armed and fires on the next unrelated style change (an overlay being added, a visibility toggle). At that moment it clears `mapLibreParentsIds` for live layers, recomputes `_baseMapFirstLayerIdx` with overlays counted as basemap layers, and disables/enables a stale layer snapshot. Skip the call when the URL equals the applied style (track the last applied URL), and remove the listener on `error`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 236,
+      "end_line": 237,
+      "message": "`layersOrderManager.init()` is not re-entrant: each call pushes another `layersSettingsAtom.subscribe(...)` into `_unsubscribe`, released only by `destroy()` on map teardown. Every basemap switch (and every source/legend update of the basemap layer) therefore leaks one more subscription. Call `layersOrderManager.destroy()` first, or add a dedicated method that only recomputes `_baseMapFirstLayerIdx` for the new style."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 238,
+      "end_line": 241,
+      "message": "Remounting via disable/enable assumes every renderer's `willUnMount` tolerates its layers and sources already being gone, which is the case after the style swap. `BoundarySelectorRenderer.willUnMount` calls `map.removeSource(this.sourceId)` unguarded, and MapLibre throws for a missing source. `logicalLayerFabric` catches that and leaves `isMounted` true, so the following `enable` never calls `willMount` and the layer stays missing from the map while the state says mounted. Toggling `enabledLayersAtom` also runs enable side effects (mutual-exclusion actions, enabled-layers subscribers) for what should be a pure re-render. Prefer re-running the renderers' mount hooks directly, or guard the unmount paths; no test covers the restore path with a real layer atom."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 95210,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 3,
+      "end_line": 3,
+      "message": "Include diagnostics.js in the published pg-pool package: The package's `files` allowlist includes only `index.js` and `esm`, so the newly required `diagnostics.js` is excluded from publication. Running npm's packlist confirms the omission. Installing the published package will therefore make `require('pg-pool')` fail with `MODULE_NOT_FOUND`, also breaking `pg`. Add the new module to the package allowlist."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 726,
+      "end_line": 729,
+      "message": "Route query timeouts through the traced callback: When `query_timeout` expires, the existing timer invokes the earlier captured `queryCallback` directly and replaces `query.callback` with a no-op. Because tracing wraps only the later `query.callback`, timed-out queries never publish `error`, `asyncStart`, or `asyncEnd`; a focused reproduction produced only `start` and `end`. Subscribers tracking query completion consequently retain unfinished spans and miss timeout failures. Ensure the timeout path invokes the traced completion callback exactly once."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 218,
+      "end_line": 221,
+      "message": "Execute pool acquisition inside the tracing scope: For subscribers using `poolConnectChannel.start.bindStore()` to establish tracing context, this function exits the bound scope immediately after assigning the callback. Actual acquisition, including `newClient()` and `client.connect()`, happens afterward, so connection tracing and asynchronous resources do not inherit the pool-connect context. A focused check confirmed the bound store was undefined inside `client.connect()`. Move acquisition and its scheduling inside the function passed to `traceCallback` so nested operations retain the expected parent context."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 721,
+      "end_line": 725,
+      "message": "`traceCallback` itself assigns `context.result = res` (the callback's 2nd argument) before publishing `asyncStart`, and only then invokes `enrichedCb`, which overwrites it with `{ rowCount, command }`. So `asyncStart` subscribers see the full pg `Result` (all rows) in `context.result` while `asyncEnd` subscribers see the summary \u2014 the same field has two different shapes within one trace, and the full row data is exposed to subscribers despite the apparent intent to publish a summary only. For multi-statement queries `res` is an array, so `rowCount`/`command` come out `undefined`. Do the enrichment in a wrapper that runs before the traced callback (e.g. wrap the traced callback, not the original) or use a different key than `result`, and add a test asserting the shape at `asyncStart`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 213,
+      "end_line": 217,
+      "message": "Same `traceCallback` semantics issue here: Node sets `context.result` to the callback's second argument, which is the live `Client` instance. The code carefully publishes only `{ processID, reused }` under `context.client`, but subscribers on `asyncStart`/`asyncEnd` also receive the full client object (including connection parameters/password) as `context.result`, and `context.client` is not yet set at `asyncStart`. Either accept that and document it, or enrich before the traced callback runs and avoid leaking the raw client."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 709,
+      "end_line": 709,
+      "message": "Tracing is gated on `query.callback`, so any submittable passed without a callback is silently never traced: `client.query(new Query(...))` used event-emitter style, `pg-cursor`, and `pg-query-stream` (the usual way to run large queries). In addition, the two early returns above (`!this._queryable` and `this._ending`, lines 689-701) fail the query before the tracing block, so those rejected queries publish no `start`/`error` events either. An APM subscriber therefore gets an incomplete picture with no indication. Either trace these paths (e.g. hook `handleError`/`handleReadyForQuery` or the 'end'/'error' events) or document the limitation explicitly."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 27,
+      "end_line": 29,
+      "message": "`shouldTrace` returns true whenever `hasSubscribers` is `undefined`. The aggregated `TracingChannel#hasSubscribers` getter only exists on Node >= 20.13 / 22, so on every Node 18.19+ and 20.0\u201320.12 runtime (all within the supported `engines` range) every `connect`, every `query` and every `pool.connect` unconditionally allocates the context object and extra closures and runs through `traceCallback`/`runStores`, even when nobody subscribes. That is a hot-path performance regression for all users on those versions, and it also routes them through the TracingChannel implementation the tests themselves describe as having 'internal bugs' (and skip). Fall back to checking the individual sub-channels (`channel.start.hasSubscribers || channel.end.hasSubscribers || channel.asyncStart.hasSubscribers || channel.asyncEnd.hasSubscribers || channel.error.hasSubscribers`) when the aggregate getter is missing. The same applies to packages/pg-pool/diagnostics.js."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 16,
+      "end_line": 19,
+      "message": "Only the pure-JS client is instrumented. `packages/pg/lib/native/client.js` (`pg.native`, or `NODE_PG_FORCE_NATIVE`) has its own `connect`/`query` implementations that are untouched, so `pg:query` and `pg:connection` never fire for native users, while `pg:pool:*` still does \u2014 producing pool spans with no child query/connection spans. Instrument the native client as well or document that the channels are JS-client only."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 1,
+      "end_line": 31,
+      "message": "This PR adds a new public, semver-relevant API surface (channel names `pg:query`, `pg:connection`, `pg:pool:connect`, `pg:pool:release`, `pg:pool:remove` and their context/message shapes) but adds no documentation anywhere (docs/, README, CHANGELOG) and no type information. Subscribers have to read the source to learn the payload fields, and nothing states which fields are stable. Also test coverage is missing for the failure paths that matter most to tracers: connection error (`pg:connection` `error`), promise-style `client.connect()`, pool connect error/timeout, and query_timeout."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 204,
+      "end_line": 212,
+      "message": "The early return at lines 196-199 (pool is ending) happens before tracing, so `pool.connect()` calls rejected with 'Cannot use a pool after calling end on the pool' publish nothing on `pg:pool:connect`. Failed acquisitions are exactly what a tracer wants to see; move the tracing setup above the `ending` check (or publish an error) so every `connect()` call yields a start/error pair."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 73461,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

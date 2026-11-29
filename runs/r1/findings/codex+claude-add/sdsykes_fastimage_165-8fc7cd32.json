@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/sdsykes/fastimage",
+    "pr_number": 165,
+    "base": "7a0dcf780e6d8cd7686520a3a1f57e7cd85b0b46",
+    "head": "8fc7cd32904240c2c841e70aef2ba5c3bb659ffd"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 19,
+      "end_line": 19,
+      "message": "Preserve compatibility with supported Ruby versions: The gemspec still permits Ruby >= 1.9.2, but keyword parameters require Ruby 2.0 and the new `&.` expressions in `jpeg.rb` require Ruby 2.3. Both files are loaded unconditionally, so requiring the gem now raises SyntaxError on previously supported runtimes, even for unrelated image formats. Use a positional options hash and ordinary nil checks to preserve the declared compatibility."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 94,
+      "end_line": 96,
+      "message": "Read resolution values at backward or shared offsets: Valid TIFF/Exif data can place rational values before the IFD or have XResolution and YResolution reference the same rational. This check silently discards earlier values; with a shared offset, reading X advances past the value and causes Y to be skipped. Both callers require both resolutions, so these images incorrectly return nil. Preserve access to earlier bytes and reuse values when offsets are shared rather than treating them as missing metadata."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 36,
+      "message": "Validate the JFIF payload length before indexing: An APP0 segment whose payload is only `JFIF\\0` passes the signature check but makes `data[7]` nil, causing NoMethodError. `fetch` does not rescue that exception, so malformed input escapes even with the default `raise_on_failure: false`, contrary to the documented nil-on-error behavior. Validate the required density fields before accessing them and raise CannotParseImage for a short payload."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 42,
+      "message": "JFIF APP0 short-circuits resolution detection: the moment an APP0 segment matches \"JFIF\\0\" the method returns, even when the JFIF units byte is 0 (aspect-ratio only). Many real images (e.g. digital cameras) write a JFIF APP0 with units=0 and densities 1,1 together with an Exif APP1 segment carrying the true DPI. For such files FastImage returns [[1,1], :no_units] and never reaches the Exif branch below, discarding the real resolution. Only return early for JFIF when units != 0, otherwise continue scanning so the Exif resolution can be used."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 109,
+      "end_line": 110,
+      "message": "Resolution component type is inconsistent across formats/segments. Exif/TIFF rationals are computed as num.to_f/den, yielding Floats, while JFIF (jpeg.rb:36), PNG (png.rb:18) and BMP (bmp.rb:22) produce Integers. So FastImage.resolution returns [[72.0,72.0],:inches] for one JPEG and [[72,72],:inches] for another depending on which segment supplied the value (the new test suite hard-codes both forms). Callers comparing with == or hashing the result will get surprising mismatches. Normalize the numeric type (e.g. always return the rational reduced to an Integer when exact, or always Float)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 258,
+      "end_line": 262,
+      "message": "A valid image with no resolution data (the documented nil return) is never cached, so every call re-fetches. When parse_resolution returns nil, parse_packets (line 487-488) raises CannotParseImage and @resolution is never assigned; fetch swallows the exception. Because `resolution`/`resolution_units` guard on `defined?(@resolution)`, which stays false, each subsequent call re-runs fetch \u2014 re-downloading the image for HTTP URIs \u2014 even though nil is a normal, expected result per the docs. Cache the nil outcome (e.g. set @resolution = nil in the nil branch of parse_packets) so repeated calls don't re-fetch."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 409881
+  }
+}

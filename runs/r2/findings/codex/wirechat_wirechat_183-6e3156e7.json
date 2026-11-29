@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/wirechat/wirechat",
+    "pr_number": 183,
+    "base": "7f645146da1285f3817a9dfcb04be0a53ee50ecd",
+    "head": "6e3156e78da9b47cb4c6d596883b3ef0730b8cf8"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 654,
+      "end_line": 656,
+      "message": "Preserve unloaded messages when appending to a historical window: After `jumpToMessage()` loads a historical window, sending or receiving a message calls `pushMessage()` and advances the newer cursor past messages that were never loaded. For example, a window ending at message 22 followed by incoming message 31 sets the cursor to 31 and `canLoadNewer` to false, making messages 23\u201330 unreachable through pagination. Fill the intervening range or reset to a contiguous latest window before advancing the cursor."
+    },
+    {
+      "producer": "codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 219,
+      "end_line": 225,
+      "message": "Keep initial bottom alignment until media becomes ready: When a video loads after the initial scroll, its intrinsic dimensions can increase the message height and leave the latest messages below the viewport. Initialization now ends unconditionally after 220 ms, and the replacement listeners do not handle video `loadedmetadata` or `loadeddata` events. The previous implementation waited for `loadeddata` before correcting the scroll. Restore readiness-based alignment and check both full-page and widget paths, as directed by [AGENTS.md:242](AGENTS.md#L242)."
+    },
+    {
+      "producer": "codex",
+      "file": "resources/views/livewire/chats/partials/message-body.blade.php",
+      "start_line": 16,
+      "end_line": 20,
+      "message": "Merge conditional classes into the existing class attribute: `@class` emits a complete `class` attribute rather than extending the preceding one. Both the preview paragraph and timestamp therefore render duplicate class attributes, and browsers ignore the second attribute containing the read/unread styling. Unread previews consequently lose their bold emphasis despite the HTML substring tests passing. Put the static and conditional classes into one `@class` directive on each element."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 127206
+  }
+}

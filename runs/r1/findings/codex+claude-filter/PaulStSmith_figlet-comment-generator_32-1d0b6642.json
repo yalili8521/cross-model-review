@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 209,
+      "end_line": 209,
+      "message": "Preserve the literal $schema key in generated headers: PowerShell expands `$schema` inside these double-quoted strings. Since it is unset, the generated header becomes `# yaml-language-server: =https://...`, so it does not associate the manifest with its schema. This affects all three new headers. Use single-quoted strings or escape the dollar sign to emit the intended `$schema` directive."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-vs-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Include compiled UI sources in the publication filter: A merged PR changing only the extension's XAML or command-table source now skips publication entirely. These are executable build inputs, not documentation: the project compiles `UI/FIGLetOptionsControl.xaml` and the input-dialog XAML as pages, and generates its menu resource from `FIGletComment.vsct.source`. Include these source patterns so UI and command changes can reach users without an unrelated C# edit or manual dispatch."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figlet-ts.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Narrowing the trigger to `*.ts`/`*.tsx` excludes `FIGLet.TS/package.json`, which is exactly where the npm version lives and what `npm publish` ships. A release-triggering commit that only bumps the version (or edits dependencies/package metadata) in package.json will no longer fire this workflow, so new versions silently fail to publish except via manual workflow_dispatch. The previous `FIGLet.TS/**` filter correctly covered package.json."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figlet-nuget.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "Restricting the trigger to `FIGLet/**/*.cs` excludes `FIGLet/FIGLet.csproj`, which holds the `<Version>` used for the NuGet package (and the embedded `fonts/*.flf` resources). A commit that only bumps the package version in the .csproj \u2014 the normal way a release is cut \u2014 will no longer trigger publication, so version bumps won't reach NuGet without a manual dispatch."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-figlet-py.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "Restricting the trigger to `FIGLet.Python/**/*.py` excludes `FIGLet.Python/pyproject.toml`, which is where the package version is defined (the ci.yml version-sync reads it from there). A version-only bump in pyproject.toml will no longer trigger this workflow, so new releases won't publish to PyPI except via manual workflow_dispatch."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/publish-vscode-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Narrowing the trigger to `*.ts`/`*.tsx` excludes `FIGLet.VSCodeExtension/package.json`, the extension manifest that carries the version, command/activation registrations, and configuration schema (this very PR edits it to remove the defaultFont command/setting). A merged change that only touches package.json \u2014 including a version bump \u2014 will no longer trigger marketplace publication, so manifest/version changes won't reach users without a manual dispatch."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 115315
+  }
+}

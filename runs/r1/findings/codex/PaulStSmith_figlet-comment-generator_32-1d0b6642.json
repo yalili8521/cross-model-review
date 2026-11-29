@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 209,
+      "end_line": 209,
+      "message": "Preserve the literal $schema key in generated headers: PowerShell expands `$schema` inside these double-quoted strings. Since it is unset, the generated header becomes `# yaml-language-server: =https://...`, so it does not associate the manifest with its schema. This affects all three new headers. Use single-quoted strings or escape the dollar sign to emit the intended `$schema` directive."
+    },
+    {
+      "producer": "codex",
+      "file": ".github/workflows/publish-vs-extension.yml",
+      "start_line": 8,
+      "end_line": 9,
+      "message": "Include compiled UI sources in the publication filter: A merged PR changing only the extension's XAML or command-table source now skips publication entirely. These are executable build inputs, not documentation: the project compiles `UI/FIGLetOptionsControl.xaml` and the input-dialog XAML as pages, and generates its menu resource from `FIGletComment.vsct.source`. Include these source patterns so UI and command changes can reach users without an unrelated C# edit or manual dispatch."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 79781
+  }
+}

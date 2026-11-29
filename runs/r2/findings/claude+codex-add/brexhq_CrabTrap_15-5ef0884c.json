@@ -1,0 +1,77 @@
+{
+  "pr": {
+    "repo": "https://github.com/brexhq/CrabTrap",
+    "pr_number": 15,
+    "base": "b29930e93765700608313c0f0d32c4818734e158",
+    "head": "5ef0884c59b3ee1d5a986dd02686a8232570c80f"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 124,
+      "end_line": 124,
+      "message": "The UI now depends on GET /admin/audit/{id} for every expanded row, but that route is served by handleAuditLabelAction (internal/admin/api.go ~1040), which returns 503 \"Eval store not configured\" whenever a.evalStore is nil, before reaching the GET branch. In deployments without an eval store the list still works but headers/bodies can no longer be viewed at all (previously they came inline). The detail GET should not be gated on evalStore; the new test only covers the eval-store-configured path."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "internal/admin/api.go",
+      "start_line": 331,
+      "end_line": 334,
+      "message": "QuerySummaries (PGAuditReader.query) swallows DB errors and returns nil, and the handler turns that nil into an empty array. A failed or timed-out list query therefore yields 200 with entries=[] while total>0 and has_more=true, an inconsistent response that makes the UI show an empty table with a 'load more' that keeps failing silently. Count's error is surfaced as 500 but the main query's error is not; QuerySummaries should return an error. It also uses context.Background() rather than r.Context(), so cancelled requests keep running the query, and row scan errors are silently skipped (rows.Err() is never checked), making offset+len(entries) < total wrong."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 340,
+      "message": "Every list request (including every 'load more' page) now runs an extra unbounded COUNT(*) over audit_log with the filter, which is a full/large index scan on a table that grows without bound; this partly undoes the 'lighten' goal. Count and the page query also run as separate statements without a shared snapshot, so with concurrent inserts total/has_more can disagree with the returned page. Consider fetching limit+1 rows for has_more, or computing total only for offset=0."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 473,
+      "end_line": 480,
+      "message": "While the detail fetch is in flight, or after it fails, the expanded row still renders the Request/Response sections from the summary entry, so headers show blank and bodies show '(empty)' next to the loading/error text. That presents missing data as if the request had no headers or body, which is misleading in an audit view. The payload sections should be hidden or replaced with a placeholder until the detail is loaded."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 103,
+      "end_line": 104,
+      "message": "Details are cached per entry id for the lifetime of the component and never invalidated. Audit rows are written before the response finishes and later patched by UpdateResponse (response status, headers, body, duration, error), so expanding a row for an in-flight or streaming request caches a detail with an empty response; collapsing and re-expanding, or reloading the list, never refetches, and the stale detailEntry overrides fresher list data such as response_status and error. Also, rows added via SSE have no id (ids are assigned in PGAuditReader.Add), so the `!entry.id` guard skips the fetch and those rows permanently show only the pre-response SSE payload."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 97,
+      "end_line": 126,
+      "message": "The async detail fetch has no cancellation or unmount guard and no cap on the cache: state setters fire after unmount, and every expanded entry's full request/response bodies (potentially large) accumulate in entryDetails for the life of the page, even after filters change. Keeping only the currently expanded entry's detail, and aborting on collapse or unmount, would avoid this."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "internal/admin/api.go",
+      "start_line": 310,
+      "end_line": 316,
+      "message": "Limit handling changes API behaviour silently: limit values above 500 are clamped, and limit=0, negative or unparseable values now fall back to 100 instead of the previous behaviour (limit=0 gave up to 1000 rows), all without a 400. Offset stays unbounded, so deep OFFSET scans remain possible. Scripts that previously pulled large pages with full payloads from this endpoint now get truncated, payload-less results; the only signal is the echoed limit. None of this is covered by tests (clamping, default, invalid limit, has_more=true across pages, the non-nil empty entries array)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "internal/admin/pg_audit_reader.go",
+      "start_line": 305,
+      "end_line": 314,
+      "message": "The summary column list duplicates auditSelectCols and must be kept positionally in sync with scanAuditEntry by hand; the placeholder '{}'::jsonb / ''::text columns only work because of omitempty on types.AuditEntry. The list response reuses the full AuditEntry type, so clients cannot tell 'payload omitted' from 'payload was empty'. This is a breaking contract change for other consumers of GET /admin/audit (e.g. PolicyDetail's getAuditLog call, external scripts) that expected request_headers/request_body/response_* in list results, with no explicit summary type or flag."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "web/src/api/client.ts",
+      "start_line": 74,
+      "end_line": 74,
+      "message": "The new has_more field is returned by the backend and typed here, but is never consumed: useAuditLog still derives hasMore from entries.length < total and pages with offset+limit, while SSE addEntry increments both entries and total. The server-side has_more is dead API surface, and the offset pagination it describes is still skewed by live inserts (duplicate or skipped rows when loading more)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 80800
+  }
+}

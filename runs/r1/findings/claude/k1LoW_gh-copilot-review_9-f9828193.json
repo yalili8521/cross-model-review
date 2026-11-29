@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/k1LoW/gh-copilot-review",
+    "pr_number": 9,
+    "base": "5f3765a9ef25d9c5a57699418bed105d9ac54691",
+    "head": "f98281938e63acd1d2df9b89d6af98dcf58c9fa8"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 84,
+      "end_line": 91,
+      "message": "The commits endpoint is fetched with a single c.rest.Get call, which does not follow pagination. GitHub's `pulls/{n}/commits` endpoint returns only 30 commits per page by default. For a PR with more than 30 commits, this returns the FIRST (oldest) page, so `commits[len(commits)-1]` is the 30th-oldest commit rather than the actual HEAD commit. `lastCommitDate` is therefore stale/too old, causing `latestCopilotReview.After(lastCommitDate)` to return true and the tool to incorrectly skip requesting a Copilot review even though newer un-reviewed commits exist. Pagination (or `?per_page=100` / sorting by HEAD) is required for correctness."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 91,
+      "end_line": 91,
+      "message": "`lastCommitDate` is derived from `commit.committer.date`, which is git metadata that can be arbitrarily backdated (rebases, cherry-picks, amended commits, or an explicit GIT_COMMITTER_DATE). A commit that was actually pushed after the last Copilot review but carries an older committer date will make the review appear 'fresh', so a genuinely needed re-review is skipped. Freshness should be based on when the commit was pushed (e.g. the timeline/push event) rather than the committer date."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 100,
+      "end_line": 110,
+      "message": "The reviews endpoint is fetched with a single c.rest.Get call and is not paginated; GitHub returns only 30 reviews per page by default. On a PR with more than 30 reviews, the latest Copilot review may be on a later page and will be missed, so `latestCopilotReview` is computed only over the first page. This can both miss a recent Copilot review (leading to redundant re-requests) and, combined with the stale commit date, produce an incorrect freshness decision."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 94,
+      "end_line": 103,
+      "message": "A review whose author is Copilot but whose `submitted_at` is null/zero (e.g. a PENDING or dismissed review) is still considered when computing `latestCopilotReview`; more importantly, a review may be in state COMMENTED/DISMISSED. The code treats any Copilot review submission as 'reviewed' without checking review state, so a dismissed or purely commented review is counted as a valid up-to-date review, potentially skipping a real review request."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 64095
+  }
+}

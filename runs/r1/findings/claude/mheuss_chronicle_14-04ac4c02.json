@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/mheuss/chronicle",
+    "pr_number": 14,
+    "base": "17e33ca1ebf643d47201a8f94b8ab3e88848cf23",
+    "head": "04ac4c02d48083676c14dd3fa70d26ca102bd50e"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 63,
+      "end_line": 69,
+      "message": "validate_path's parent-fallback branch only canonicalizes path.parent(), not the final path component. A symlink located at the target path (whose parent is inside the storage root but which points outside) fails the fast-path canonicalize-full check (it resolves outside base) yet passes here because the parent resolves inside base. This defeats containment for the two callers that then operate on `path` by following the link: write_file() opens with create+truncate and will truncate/overwrite the symlink's external target, and harden_file() set_permissions() follows the symlink and chmods the external target. The doc comment explicitly claims 'symlinks and `..` segments cannot bypass the check', which is false for not-yet-existing paths. The whole purpose of this function is path containment in a security-hardening module."
+    },
+    {
+      "producer": "claude",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 107,
+      "end_line": 112,
+      "message": "move_file renames `from` to `to`, then on set_permissions failure deletes `to` and returns Err. Because the rename already consumed the source, this destroys the only copy of the moved data. In process_audio_segment (pipeline.rs:195) this means a recorded audio segment is silently and permanently lost whenever chmod on the destination fails, with no fallback to preserve the file. The failure is swallowed into an error return with no recovery path."
+    },
+    {
+      "producer": "claude",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 96,
+      "end_line": 104,
+      "message": "The reversed cleanup order (delete files first, then commit the DB row delete) is documented as 'crash-safe: orphan DB rows are easy to detect', but no detection/repair mechanism for orphan DB rows exists. sweep_orphans only removes untracked files, not DB rows that reference already-deleted files. A crash between the file deletion loop and the tx.commit leaves rows pointing at missing media; those rows are surfaced by search()/status() and the referenced files fail to open, and they are only cleaned on a subsequent full run_cleanup pass (when they re-match the cutoff). The comment overstates the crash-safety guarantee compared to the pre-PR order (DB rows first, then files, where the resulting orphan files were self-healed by sweep_orphans at startup)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 210197
+  }
+}

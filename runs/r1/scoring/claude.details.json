@@ -1,0 +1,2124 @@
+[
+  {
+    "pr_key": "AA-Factory_aafactory-prototype_17-a1978cb7",
+    "candidate_findings": [
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 41,
+        "end_line": 51,
+        "message": "The test is named test_send_request_to_llm but never calls the production function send_request_to_llm. It mocks send_request_to_open_ai and then invokes that mock directly, asserting the mock's own side_effect return value. No production code is exercised, so the test passes regardless of any bug in send_request_to_llm (history concatenation, voice-model branching, video generation, CHAT_HISTORY append) and provides zero coverage despite its name.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "testing"
+      },
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 41,
+        "end_line": 43,
+        "message": "The mocked send_request_to_open_ai is called with 10 positional args and treated as returning a 3-tuple (\"\", history, video_path), but the real send_request_to_open_ai(messages) takes a single messages list and returns a plain string. The test's assumed signature and return shape do not match the real function, so even if the call path were real it would be wrong; the mock hides this mismatch entirely.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3,
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "testing"
+      },
+      {
+        "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+        "start_line": 31,
+        "end_line": 39,
+        "message": "The patch of _load_avatar_infos_for_chat is ineffective. The function is imported by name at module top (from aafactory.chat.interface import _load_avatar_infos_for_chat), so line 39 calls that local binding, which still points to the original function; mocker.patch only rebinds the attribute on the aafactory.chat.interface module. As a result line 39 executes the REAL _load_avatar_infos_for_chat, which opens TinyDB(DB_PATH) and reads live DB state, making the test depend on external data and likely raising AttributeError when avatar_page_settings_table.get(doc_id=1) returns None.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "testing"
+      }
+    ]
+  },
+  {
+    "pr_key": "AY2526S2-CS2103T-W14-3_tp_152-e0a9ce03",
+    "candidate_findings": [
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 335,
+        "end_line": 335,
+        "message": "This description is now stale/misleading. It states the note \"will be persisted in future milestones\" and that \"Currently, it validates syntax via CLI and confirms receipt\", implying no backend. But this PR actually implements the backend: NoteCommand now calls model.setNote, notes are stored in AddressBook and serialized to/from JSON, and the note is shown in the planner. The guide should reflect that notes are persisted now and appear in the planner.",
+        "status": "matched_tp",
+        "matched_golden_index": 29,
+        "covered_golden_indices": [
+          29
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "documentation",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "documentation"
+      },
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 342,
+        "end_line": 349,
+        "message": "The guide documents a `note d-/DATE` delete command (and the command summary table still lists Delete Note | note d-/DATE), but this functionality is not implemented. NoteCommandParser requires BOTH n/ and d/ prefixes and has no delete path, so `note d-/2026-03-24` throws a parse error (invalid command format). This PR even removed the delete format from NoteCommand.MESSAGE_USAGE, so AddressBook.removeNote is dead/unreachable production code while the guide still advertises the feature. Users following the guide hit an error.",
+        "status": "novel_fp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "fp",
+        "classifier_severity": "medium",
+        "classifier_category": "documentation",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "fp",
+        "result_severity": "medium",
+        "result_category": "documentation"
+      },
+      {
+        "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+        "start_line": 29,
+        "end_line": 29,
+        "message": "Notes are persisted in a HashMap<String,String>, which does not preserve insertion order. The in-memory AddressBook deliberately uses a LinkedHashMap and ModelManager.updatePlannerNote concatenates all notes matching a date in iteration order (the feature's own test comments 'Use LinkedHashMap in AddressBook to ensure order'). After a save/reload cycle the HashMap scrambles note order, so the combined planner note for a day with multiple matching notes (e.g. an 'everyday' note plus a specific note) is displayed in a non-deterministic order that differs from before the restart. Use an ordered map (e.g. LinkedHashMap) for persistence to preserve the intended ordering.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      },
+      {
+        "file": "docs/UserGuide.md",
+        "start_line": 358,
+        "end_line": 358,
+        "message": "The undo section lists which commands are undoable (add, edit, delete, clear, shortcut set, shortcut remove) but omits `note`. This PR makes NoteCommand state-mutating (isStateMutating() returns true), so note is now undoable/redoable; the documentation no longer matches the implemented undo behavior.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "documentation",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "documentation"
+      }
+    ]
+  },
+  {
+    "pr_key": "DisciplinedSoftware_Codebase-Conversion_1-4b46d68c",
+    "candidate_findings": [
+      {
+        "file": "fortran_to_rust/benchmarker.py",
+        "start_line": 185,
+        "end_line": 186,
+        "message": "The generated Rust benchmark never calls the converted function — the call is commented out and the loop only does `black_box(&first_array)`. So `_run_rust_bench` always times an empty loop (near-zero), yet `run_benchmark` still computes `speedup = fortran_ms / rust_ms` (line 327) and the report/CLI present a 'Rust is Nx faster' figure. The performance comparison that the README advertises is fabricated: it does not benchmark the Rust code at all and reports a meaningless speedup as fact.",
+        "status": "matched_tp",
+        "matched_golden_index": 37,
+        "covered_golden_indices": [
+          37
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "fortran_to_rust/benchmarker.py",
+        "start_line": 143,
+        "end_line": 143,
+        "message": "`_generate_fortran_bench` always emits a `CALL routine(...)` statement and ignores `routine.kind`. For the many BLAS entries that are Fortran FUNCTIONs rather than SUBROUTINEs (ddot, dnrm2, dasum, idamax, dsdot, dzasum, dznrm2, lsame), `CALL FUNC(...)` is invalid Fortran, the benchmark fails to compile, and `fortran_ms` is None. Unlike the accuracy harness (which handles function vs subroutine via `_fortran_assign_call`), the benchmarker has no function path, so benchmarking any BLAS function silently fails.",
+        "status": "matched_tp",
+        "matched_golden_index": 48,
+        "covered_golden_indices": [
+          48
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "fortran_to_rust/reporter.py",
+        "start_line": 147,
+        "end_line": 147,
+        "message": "The Markdown report is written with `report_path.write_text(\"\\n\".join(lines))` and no `encoding=` argument, while the HTML report explicitly uses `encoding='utf-8'`. The Markdown content contains non-cp1252 characters (✅ U+2705, ❌ U+274C emitted throughout the tables). On Windows (the documented/used platform) `write_text` defaults to the locale codepage (cp1252), so this raises UnicodeEncodeError and crashes the final report step of every run.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "fortran_to_rust/test_harness.py",
+        "start_line": 493,
+        "end_line": 496,
+        "message": "`_find_support_files` probes both `lsame.f`/`LSAME.f` and `xerbla.f`/`XERBLA.f`. On case-insensitive filesystems (Windows, default macOS) both names resolve to the same physical file, so each support source is appended twice and passed to gfortran twice, causing 'multiple definition of lsame_/xerbla_' link errors. The Fortran reference then fails to compile for DGEMM and any routine needing LSAME/XERBLA, so the accuracy check (and the Fortran benchmark, which calls the same helper) silently produces no results on those platforms.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "fortran_to_rust/test_harness.py",
+        "start_line": 471,
+        "end_line": 471,
+        "message": "For FUNCTION routines the Fortran driver prints the return value LAST (appended after all array prints at line 471), but the Rust FN template (_RUST_EXAMPLE_TEMPLATE_FN, line 557) prints `_result` FIRST and the array outputs after. When a function has array arguments (e.g. DDOT's DX/DY), the two output streams have equal length but the scalar result and array values are misaligned, so the element-wise comparison in run_accuracy_check compares unrelated values and reports a spurious large max_abs_error / failure.",
+        "status": "matched_tp",
+        "matched_golden_index": 43,
+        "covered_golden_indices": [
+          43
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "fortran_to_rust/llm_client.py",
+        "start_line": 189,
+        "end_line": 189,
+        "message": "`is_available` returns `bool(self.api_key)`, and `_resolve_api_key` only consults `gh`/VS Code stores for github_models. For `LLM_PROVIDER=openai_compatible` (e.g. a local Ollama server, which needs no key), if LLM_API_KEY is unset `is_available` is False, so every strategy treats the LLM as unavailable and falls back to the rule-based skeleton — the local endpoint is never contacted. This contradicts the README, which documents `LLM_API_KEY=<optional>` for the openai_compatible provider.",
+        "status": "matched_tp",
+        "matched_golden_index": 49,
+        "covered_golden_indices": [
+          49
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "fortran_to_rust/llm_client.py",
+        "start_line": 242,
+        "end_line": 245,
+        "message": "On HTTP 429 the retry loop sleeps and `continue`s without recording an exception. If every attempt returns 429, the loop exhausts `retry+1` iterations with `last_exc` still None and then raises `LLMError('... after N attempts: None') from None`, masking the real rate-limit cause. Additionally each 429 consumes a retry slot, so the configured number of genuine error retries is reduced when rate-limiting is interleaved.",
+        "status": "matched_tp",
+        "matched_golden_index": 5,
+        "covered_golden_indices": [
+          5
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      }
+    ]
+  },
+  {
+    "pr_key": "Marvell-Consulting_statswales-frontend_626-30ba27a5",
+    "candidate_findings": []
+  },
+  {
+    "pr_key": "NCATSTranslator_translator-ingests_336-efb31e9c",
+    "candidate_findings": [
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 413,
+        "end_line": 413,
+        "message": "`break` here exits the entire `for record in data` loop, not just this record. An 'Allosteric modulator' record with Action 'Neutral' (or None) will abort processing and silently discard every remaining record in the dataset. This should be `continue` (skip this record). The same catastrophic `break`-instead-of-`continue` bug recurs at lines 530, 710, 925, and 1063.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 530,
+        "end_line": 530,
+        "message": "`break` on an Antagonist + 'Partial agonist' record terminates the whole record loop, dropping all subsequent records' edges. 'Partial agonist' is in antagonist_list_with_separate_... so this branch is reachable. Must be `continue`.",
+        "status": "novel_tp",
+        "covered_golden_indices": [
+          0
+        ],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "high",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 710,
+        "end_line": 710,
+        "message": "`break` on a Fusion protein + 'Binding' record terminates the entire record loop, discarding all later records. 'Binding' is in the fusion_protein list so this is reachable. Must be `continue`.",
+        "status": "novel_tp",
+        "covered_golden_indices": [
+          0
+        ],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "high",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 1063,
+        "end_line": 1063,
+        "message": "`break` on a Subunit-specific + 'Mixed' record terminates the entire record loop, discarding all later records. 'Mixed' hits the `not in subunit_specific_list` branch so it is reachable. Must be `continue`.",
+        "status": "novel_tp",
+        "covered_golden_indices": [
+          0
+        ],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "high",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 100,
+        "end_line": 104,
+        "message": "groupby(group_cols) uses pandas' default dropna=True, so any record whose Type, Action, or Endogenous is NaN is silently dropped during aggregation. Records with a missing Action/Type never reach transform_ingest_all, which makes the entire `record['Action'] is None` and `record['Type'] is None` handling (e.g. lines 595-598, 651-654, 769-772, 918-1007) dead code and loses that data. Pass dropna=False (and handle NaN explicitly) if those rows are meant to produce edges.",
+        "status": "matched_tp",
+        "matched_golden_index": 4,
+        "covered_golden_indices": [
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 257,
+        "end_line": 257,
+        "message": "'Agnoist' is a typo for 'Agonist' in agnoist_list_with_separate_directly_physically_interacts_with_edge. A real record with Type='Agonist' and Action='Agonist' is therefore NOT in this list, and there is no `and record['Action'] not in ...` fallback block for Type 'Agonist', so these very common records produce no edge at all (data loss). The inner `elif record['Action'] == 'Agonist'` dispatch at line 263 is also dead for the same reason.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 167,
+        "end_line": 167,
+        "message": "'Agnoist' typo in activator_list_with_separate_... (should be 'Agonist'). Consequently the inner `if record['Action'] == 'Agonist'` at line 170 is unreachable, and an Activator + 'Agonist' record falls into the `not in list` branch (line 217) whose if/elif chain has no 'Agonist' case, so it emits an edge with causal_mechanism_qualifier=None instead of agonism.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 712,
+        "end_line": 712,
+        "message": "For Type='Fusion protein' + Action='Inhibition' the causal_mechanism_qualifier is set to molecular_channel_blockage (copied from the Channel blocker block) rather than inhibition, mislabeling the mechanism. The outer default at line 704 correctly set inhibition but this elif overrides it incorrectly.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 138,
+        "end_line": 138,
+        "message": "Default `predicate = \"None\"` is the literal string 'None', not Python None. In fall-through paths that build an association without reassigning predicate (e.g. Type is None with an Action other than None/Potentiation at lines 970-1000, or any unhandled Action), the edge is emitted with predicate=\"None\", an invalid Biolink predicate CURIE.",
+        "status": "matched_tp",
+        "matched_golden_index": 5,
+        "covered_golden_indices": [
+          5
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 159,
+        "end_line": 164,
+        "message": "The affects-vs-regulates / increased-vs-upregulated decision hinges on `record[\"Endogenous\"] == \"TRUE\"` (exact uppercase string). If the source column encodes the flag as a boolean, 'true'/'t', or 'True', this comparison is always False and the entire 'regulates' / upregulated / downregulated feature silently never fires. There is no validation that the value is one of the expected tokens.",
+        "status": "matched_fp",
+        "matched_golden_index": 7,
+        "covered_golden_indices": [
+          7
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+        "start_line": 130,
+        "end_line": 131,
+        "message": "No tests accompany this large, branch-heavy transform (no test file exists for gtopdb). Given the many Type/Action combinations, the `break` bugs, the 'Agnoist' typos, and the groupby NaN-dropping are exactly the kind of regressions a parametrized pytest over representative records would have caught. The project guidelines call for functional pytest coverage; it is missing here.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "testing",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "testing"
+      }
+    ]
+  },
+  {
+    "pr_key": "PaulStSmith_figlet-comment-generator_32-1d0b6642",
+    "candidate_findings": [
+      {
+        "file": ".github/workflows/publish-figprint.yml",
+        "start_line": 254,
+        "end_line": 262,
+        "message": "The refactored installer manifest dropped the `PortableCommandAlias: figprint` field that the previous version had under NestedInstallerFiles (for both x64 and arm64). The commit message claims it defines `figprint` as the portable command alias, but it no longer does. Without PortableCommandAlias, winget derives the command name from the relative file path (`FIGPrint.exe`), so the intended lowercase `figprint` command the README/docs tell users to run is no longer explicitly guaranteed by the manifest.",
+        "status": "matched_fp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-nuget.yml",
+        "start_line": 8,
+        "end_line": 8,
+        "message": "The trigger path filter was narrowed from `FIGLet/**` to `FIGLet/**/*.cs`. The NuGet package version lives in FIGLet/FIGLet.csproj (and embedded assets like fonts/small.flf are non-.cs). A release PR that only bumps the version in the .csproj — the canonical publish trigger — will no longer match the path filter and the publish job will not run on merge.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-ts.yml",
+        "start_line": 8,
+        "end_line": 9,
+        "message": "The trigger path filter was narrowed to `*.ts`/`*.tsx` only. The npm package version lives in FIGLet.TS/package.json, which is now excluded. A PR that bumps only the version in package.json will not trigger the npm publish on merge.",
+        "status": "matched_tp",
+        "matched_golden_index": 9,
+        "covered_golden_indices": [
+          9
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-figlet-py.yml",
+        "start_line": 8,
+        "end_line": 8,
+        "message": "The trigger path filter was narrowed to `FIGLet.Python/**/*.py` only. The PyPI package version lives in FIGLet.Python/pyproject.toml, which is not a .py file and is now excluded. A version-only release PR will no longer trigger the PyPI publish on merge.",
+        "status": "matched_tp",
+        "matched_golden_index": 8,
+        "covered_golden_indices": [
+          8
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": ".github/workflows/publish-vscode-extension.yml",
+        "start_line": 8,
+        "end_line": 9,
+        "message": "The trigger path filter was narrowed to `*.ts`/`*.tsx` only. The VS Code extension version (used by vsce publish) lives in package.json, and bundled resources (fonts, webpack config, package.json command/config contributions) are also non-.ts. A version bump or resource change alone will no longer trigger the marketplace publish on merge.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "FIGLet.VSCodeExtension/src/BannerUtils.ts",
+        "start_line": 74,
+        "end_line": 76,
+        "message": "insertBanner no longer honors an active selection. The previous code called editBuilder.replace(editor.selection, ...) when a selection was non-empty; the new code always inserts at column 0 of the current line and never replaces. Users who selected a placeholder/word intending the banner to replace it will now get the banner inserted above while the selected text is left intact — a silent behavioral regression.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "PierreJanineh_TechDebtMCP_135-16a54f0f",
+    "candidate_findings": [
+      {
+        "file": "src/core/customRulesEngine.ts",
+        "start_line": 153,
+        "end_line": 153,
+        "message": "The ReDoS mitigation is purely length-based (1000-char pattern cap, 500KB input cap) and does not prevent catastrophic backtracking, which is the actual ReDoS mechanism. Backtracking-explosive patterns are tiny — e.g. `(a+)+$` is 6 chars, well under the 1000-char cap — and executeRules runs each regex per line against user-supplied `code`, so a single crafted ~40-character line matched by such a pattern hangs the event loop indefinitely regardless of the 500KB total cap. There is no execution timeout, no backtracking-safe engine (e.g. re2), and no complexity analysis. The CHANGELOG (#127) and PR claim of 'preventing ReDoS attacks' is therefore overstated: the ReDoS vulnerability remains fully exploitable within all the new limits.",
+        "status": "matched_fp",
+        "matched_golden_index": 16,
+        "covered_golden_indices": [
+          16
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "medium",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "medium",
+        "result_category": "security"
+      },
+      {
+        "file": "CHANGELOG.md",
+        "start_line": 36,
+        "end_line": 36,
+        "message": "CHANGELOG states the length/flag caps are 'preventing ReDoS attacks', but length limits do not address catastrophic backtracking (the core of ReDoS). A short pattern like `(a+)+$` within the 1000-char cap, run against a crafted short line, still causes exponential backtracking. This security claim is misleading and gives users a false sense that ReDoS is mitigated.",
+        "status": "matched_tp",
+        "matched_golden_index": 18,
+        "covered_golden_indices": [
+          18
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "documentation",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "documentation"
+      },
+      {
+        "file": "src/core/customRulesEngine.ts",
+        "start_line": 216,
+        "end_line": 216,
+        "message": "The flag allowlist `^[gimsuy]*$` omits two valid, safe JavaScript RegExp flags: `d` (hasIndices) and `v` (unicodeSets, ES2024). Before this change arbitrary valid flags were accepted; now add_custom_rule and validate_custom_pattern reject any rule using `d` or `v`, and executePattern silently strips them. Neither flag is ReDoS-relevant, so this is an unnecessary functional regression that breaks previously-valid rules (e.g. anyone using the `v` flag as the modern alternative to `u`).",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "allan-mobley-jr_gimmes_468-e1477f8b",
+    "candidate_findings": [
+      {
+        "file": "src/gimmes/strategy/staleness.py",
+        "start_line": 72,
+        "end_line": 79,
+        "message": "The new absolute `has_volume = volume >= volume_floor` check uses `volume = m.volume_24h if m.volume_24h > 0 else m.volume`, which falls back to LIFETIME cumulative volume when 24h volume is 0. A truly dead market (no trades in 24h → volume_24h == 0) will use its lifetime volume, which is almost always ≥ volume_floor (10), so has_volume becomes True and the market is never flagged stale. This defeats the entire purpose of the filter: exactly the dead markets it is meant to skip are the ones that escape it. The tests pass only because `_market(volume=0)` forces both volume and volume_24h to 0; a realistic dead market (lifetime volume > 0, 24h volume 0) is never exercised and would never be skipped.",
+        "status": "matched_tp",
+        "matched_golden_index": 4,
+        "covered_golden_indices": [
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/gimmes/strategy/staleness.py",
+        "start_line": 79,
+        "end_line": 79,
+        "message": "Activity is judged from `volume_24h`, a rolling 24-hour cumulative figure, but the filter and its config doc describe counting 'consecutive scan cycles' of inactivity. A rolling-24h value does not reflect whether any trade occurred *since the last scan cycle*: a market that traded once 23 hours ago still reports volume_24h well above the floor every cycle, so has_volume stays True and the staleness count keeps resetting to 0. With scan cycles typically minutes apart, the count can only accumulate after ~24h of complete inactivity, making the per-cycle `staleness_cycles` semantics documented in config.py misleading and the filter effectively inert for any market with recent trading.",
+        "status": "matched_fp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "ardevd_jadx-collaboration_3-853179dc",
+    "candidate_findings": [
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 44,
+        "end_line": 54,
+        "message": "The Pull/Push menu actions and key bindings now launch each invocation on a brand-new `kotlin.concurrent.thread { }` instead of the \"shared background executor\" the PR/commit title promises. Nothing serializes these threads, so two overlapping Pull/Push invocations (or a Pull concurrent with a Push) run in parallel and perform interleaved read-modify-write cycles on the same `.local` and remote repository files (readLocalRepository/writeLocalRepository, readRemoteRepository/writeRemoteRepository), causing lost updates and/or corrupted repository files. Previously `guiContext.uiRun` ran them on the EDT, which serialized them (and modal dialogs blocked re-entry). This change therefore regresses concurrency safety while claiming the opposite, and there is no test covering concurrent invocation.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+        "start_line": 550,
+        "end_line": 550,
+        "message": "pull() (and push() at line 589) now run entirely on a background thread, so projectToLocalRepository() -> getProjectRenames()/getProjectComments() reads and the subsequent logic touch JADX's shared code-data model (context.args.codeData) off the Event Dispatch Thread. Only the final localRepositoryToProject()+dialog is marshalled back onto the EDT via uiRun. Reading/mutating the JADX model and decompiler state from a non-EDT thread while the GUI may be editing them is not thread-safe and can race with user edits, giving inconsistent reads or ConcurrentModification-style failures.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "brexhq_CrabTrap_15-5ef0884c",
+    "candidate_findings": [
+      {
+        "file": "internal/admin/api.go",
+        "start_line": 325,
+        "end_line": 329,
+        "message": "handleAuditLog now hard-depends on a.reader.Count succeeding: any error (e.g. a slow/timed-out COUNT on a large audit_log) returns HTTP 500 and the entire audit list view becomes unavailable. Previously the list rendered without needing a count. A transient count failure should not take down the list; consider returning entries with total omitted/unknown instead of failing the whole request.",
+        "status": "matched_fp",
+        "matched_golden_index": 13,
+        "covered_golden_indices": [
+          13
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/admin/pg_audit_reader.go",
+        "start_line": 424,
+        "end_line": 424,
+        "message": "The newly-added Count path issues an unbounded SELECT COUNT(*) FROM audit_log with the filter's WHERE clause on every list load AND on every loadMore pagination step (handleAuditLog calls Count unconditionally). On a large audit table this is an expensive full scan recomputed per page, roughly doubling DB work for the list endpoint; the previous implementation did no count at all. Consider caching/estimating the total or only counting on the first page.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "performance",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "performance"
+      },
+      {
+        "file": "web/src/hooks/useAuditLog.ts",
+        "start_line": 102,
+        "end_line": 102,
+        "message": "The backend now returns has_more and it was added to the AuditResponse type, but useAuditLog ignores it and still derives hasMore as entries.length < total. Since the SSE handler (addEntry) prepends live entries without incrementing total, entries.length can exceed total and suppress the 'load more' control even when older unloaded entries exist. The newly-added has_more field is dead; the component should consume it (or track a separate loaded-count) rather than comparing a locally-inflated length against total.",
+        "status": "novel_fp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "fp",
+        "classifier_severity": "low",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "fp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "brianc_node-postgres_3650-b922f0dd",
+    "candidate_findings": [
+      {
+        "file": "packages/pg/lib/client.js",
+        "start_line": 653,
+        "end_line": 678,
+        "message": "The `query_timeout`/readTimeout logic orphans the `pg:query` trace span. When a readTimeout is configured, this block wraps `query.callback` BEFORE the tracing block at line 709 wraps it again into `tracedCb`. If the timeout fires, it calls the originally-captured `queryCallback` directly (bypassing the trace) and then overwrites `query.callback = () => {}` at line 664, discarding the `tracedCb`. When the server response eventually arrives, the no-op callback runs instead of `tracedCb`, so the TracingChannel's `asyncStart`/`asyncEnd`/`error` events are never published. The span's `start`/`end` were published synchronously at enqueue, leaving APM tools with a started-but-never-completed span for every query that hits query_timeout.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "packages/pg/lib/diagnostics.js",
+        "start_line": 39,
+        "end_line": 39,
+        "message": "On Node >= 18.19 (and < 19.9), `tracingChannel` is backported but the aggregated `hasSubscribers` getter returns `undefined`, so `shouldTrace` returns `true` unconditionally. This means every query (client.js) and every connection/pool connect is wrapped in `traceCallback` with the context objects allocated on every call, even when there are zero subscribers. For a very common LTS line this is an unconditional per-query/per-connect performance and allocation overhead that cannot be avoided by not subscribing. Same issue in packages/pg-pool/diagnostics.js:37.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "performance",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "performance"
+      }
+    ]
+  },
+  {
+    "pr_key": "cmik_apilix_12-0c34439a",
+    "candidate_findings": [
+      {
+        "file": "client/src/utils/sync/s3Adapter.ts",
+        "start_line": 28,
+        "end_line": 31,
+        "message": "The S3 adapter calls `window.electronAPI.getPresignedUrl(...)`, but this IPC method is never exposed in electron/preload.js nor handled in electron/main.js (the diff adds getDataDir/readJsonFile/encryptString/etc. but no presigned-URL channel). Because `api?.getPresignedUrl` is always undefined, every S3 push/pull/timestamp call throws 'S3 presigned URL generation requires Electron', even when running inside Electron. The entire Amazon S3 sync provider — which is offered in the Sync tab and extensively documented in README/WORKSPACES.md — is completely non-functional.",
+        "status": "matched_tp",
+        "matched_golden_index": 19,
+        "covered_golden_indices": [
+          19
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "client/src/utils/sync/s3Adapter.ts",
+        "start_line": 35,
+        "end_line": 36,
+        "message": "S3 credential key mismatch: the adapter reads `config.keyId` and `config.secret`, but the Sync-tab form (WorkspaceManagerModal PROVIDER_FIELDS.s3) stores the credentials under the keys `accessKeyId` and `secretAccessKey`. The config object is passed straight through untransformed, so even if presigned-URL generation were wired up, the Access Key ID and Secret Access Key would arrive as undefined and signing would fail.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "client/src/utils/storageDriver.ts",
+        "start_line": 186,
+        "end_line": 191,
+        "message": "writeSyncConfig persists the provider config (including secrets: AWS secret key, git PAT/password, JWT, bearer tokens) verbatim via writeJsonFile and lsWrite, with no encryption. The encryptValue/decryptValue helpers defined in this same file are never called anywhere, and no secret field is encrypted before storage. This directly contradicts the documentation (WORKSPACES.md 'Sensitive sync credentials … are encrypted using Electron's safeStorage API before being written to sync-config.json' and the field tables stating 'stored encrypted'). Credentials are written in plaintext to disk and to localStorage.",
+        "status": "matched_tp",
+        "matched_golden_index": 26,
+        "covered_golden_indices": [
+          26
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "security"
+      },
+      {
+        "file": "client/src/utils/syncEngine.ts",
+        "start_line": 49,
+        "end_line": 50,
+        "message": "Conflict detection is effectively dead. The pre-pull check requires `syncConfig.lastSynced` to be set, but `lastSynced` is never written anywhere — writeSyncConfig/readSyncConfig only persist {provider, config}, and neither handlePush nor handlePull updates it — so `localTs` is always null and the `remoteTs && localTs && remoteTs > localTs` condition can never be true. The documented conflict banner / ConflictError never fires. Separately, even if lastSynced were populated, `remoteTs > localTs` is a lexical string comparison: remote timestamps are HTTP-date strings (e.g. 'Wed, 21 Oct 2015 07:28:00 GMT' from Last-Modified) or git log dates, while lastSynced would be an ISO-8601 string, so the comparison would not reflect chronological order.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3,
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "server/index.js",
+        "start_line": 1037,
+        "end_line": 1044,
+        "message": "The git-sync routes are unauthenticated and trust attacker-controllable request-body fields. `dataDir` is taken directly from req.body, and the path-traversal guard checks `repoDir.startsWith(path.resolve(repoBase))` where repoBase is itself derived from that same attacker-supplied dataDir — so the guard is meaningless and the server will create/write git repos and workspace.json anywhere on the filesystem the process can reach. (The startsWith check also lacks a trailing path separator, so a sibling like `<base>-evil` passes.) Additionally `config.remote` is passed straight to simple-git; with the local API server exposed on localhost and CORS enabled, a malicious page could POST a crafted remote (e.g. an `ext::`/`file://` transport) to achieve command execution or arbitrary file writes.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1,
+          2,
+          29
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "security"
+      },
+      {
+        "file": "client/src/store.tsx",
+        "start_line": 648,
+        "end_line": 665,
+        "message": "The debounced persistence effect calls SnapshotEngine.createSnapshot on every run, and its dependency array includes state.storageReady, state.workspaces and state.activeWorkspaceId. As a result a snapshot is created not only on genuine edits but also immediately after initial hydrate on every app launch (storageReady false→true) and on every workspace switch/rename/color change. This contradicts the documented 'snapshot every time the active workspace is saved' intent and rapidly fills the 50-entry ring buffer with no-op launch/switch snapshots, evicting real history.",
+        "status": "matched_tp",
+        "matched_golden_index": 21,
+        "covered_golden_indices": [
+          21
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "gagneurlab_PROTRIDER_10-b462b109",
+    "candidate_findings": [
+      {
+        "file": "src/protrider/model/model_helper.py",
+        "start_line": 73,
+        "end_line": 86,
+        "message": "UnboundLocalError in train_and_eval_q when the trained model's loss is non-finite: the non-finite branch assigns `auc_prec_rec = np.nan` but the function returns `auprc`, which is never defined on that path (the variable was renamed during the refactor but this branch was not updated). Any NaN/Inf loss during `gs` or `bs` latent-dimension search — a realistic outcome with unstable training — raises UnboundLocalError and aborts the whole run instead of recording AUPRC=NaN for that q.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/protrider/pipeline.py",
+        "start_line": 509,
+        "end_line": 510,
+        "message": "`model_was_loaded` is recomputed from `checkpoint_path.exists() and q is not None` rather than from whether load_model actually succeeded. If a checkpoint file exists but fails to load (corrupt file, or architecture mismatch where load_model caught the exception and returned (None,None)), the code falls into the `model is None` branch and builds a FRESH, UNTRAINED model, yet model_was_loaded is still True because the file is on disk and q is now set. should_train becomes False, so training is silently skipped and statistics/p-values are computed from an untrained model, producing meaningless results with no error.",
+        "status": "matched_tp",
+        "matched_golden_index": 16,
+        "covered_golden_indices": [
+          16
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/protrider/stats.py",
+        "start_line": 213,
+        "end_line": 229,
+        "message": "In the non-common-df branch of _fit_t, the fallback df0 and the per-gene df assignment are computed inside the per-gene loop. `df` starts all-NaN and is only filled at the end of each iteration, so `np.sum(~np.isnan(df))` and `np.nanmedian(df)` reflect only the genes processed so far. The fallback df used for a non-converged gene therefore depends on its column position: early non-converged genes get df=10, later ones get a running median. Identical residual columns can receive different degrees of freedom (and thus different p-values) purely due to ordering. The df0 computation should be done once over all converged fits, as in the common-df branch.",
+        "status": "matched_tp",
+        "matched_golden_index": 7,
+        "covered_golden_indices": [
+          7
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/protrider/pipeline.py",
+        "start_line": 445,
+        "end_line": 452,
+        "message": "Checkpointing is on by default: when `checkpoint_path` is unset the code defaults to `<out_dir>/model.pt`, auto-saves after training, and auto-loads on any later run. This defeats the PR's stated 'checkpoint opt-in' goal (commenting out checkpoint_path in config.yaml changes nothing). Worse, reuse is keyed solely on file existence, so re-running with the same out_dir after changing training-relevant settings (n_epochs, lr, find_q_method, n_layers, seed) silently loads the stale model, skips retraining, and reports q/results from the previous configuration without warning.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/protrider/pipeline.py",
+        "start_line": 62,
+        "end_line": 62,
+        "message": "load_model calls torch.load(..., weights_only=False) on a checkpoint path that, by default, is an auto-discovered `<out_dir>/model.pt`. weights_only=False deserializes arbitrary pickles, allowing code execution if a malicious .pt is placed in the output directory. Use weights_only=True (loading only a state_dict + plain metadata, which is all this code needs) to avoid the risk.",
+        "status": "matched_fp",
+        "matched_golden_index": 12,
+        "covered_golden_indices": [
+          12
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "security"
+      },
+      {
+        "file": "src/protrider/model/model_helper.py",
+        "start_line": 188,
+        "end_line": 188,
+        "message": "Leftover debug `print(data_shape)` in _get_gs_params (and `print(\"Setting q is a fixed user-provided value\")` at line 163) write to stdout on every grid/binary search and fixed-q run, polluting CLI output. Should be logger.debug or removed.",
+        "status": "matched_tp",
+        "matched_golden_index": 6,
+        "covered_golden_indices": [
+          6
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      },
+      {
+        "file": "src/protrider/pipeline.py",
+        "start_line": 125,
+        "end_line": 126,
+        "message": "Result.save docstring still states 'Returns: DataFrame if format=\"long\", None if format=\"wide\"', but the method no longer returns anything (both return statements were removed). Callers relying on the documented long-format return value will silently get None.",
+        "status": "matched_tp",
+        "matched_golden_index": 21,
+        "covered_golden_indices": [
+          21
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "documentation",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "documentation"
+      },
+      {
+        "file": "src/protrider/model/model_helper.py",
+        "start_line": 44,
+        "end_line": 45,
+        "message": "find_latent_dim now unconditionally runs dataset.perform_svd() + find_enc_dim_optht() at entry, even for the fixed-integer method (where the result is unused) and for the 'gs' method (which runs perform_svd()/find_enc_dim_optht() again at lines 92-93), causing redundant and potentially expensive/failure-prone SVD work.",
+        "status": "matched_tp",
+        "matched_golden_index": 15,
+        "covered_golden_indices": [
+          15
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      }
+    ]
+  },
+  {
+    "pr_key": "k1LoW_gh-copilot-review_9-f9828193",
+    "candidate_findings": [
+      {
+        "file": "internal/github/github.go",
+        "start_line": 84,
+        "end_line": 91,
+        "message": "The commits endpoint is fetched with a single c.rest.Get call, which does not follow pagination. GitHub's `pulls/{n}/commits` endpoint returns only 30 commits per page by default. For a PR with more than 30 commits, this returns the FIRST (oldest) page, so `commits[len(commits)-1]` is the 30th-oldest commit rather than the actual HEAD commit. `lastCommitDate` is therefore stale/too old, causing `latestCopilotReview.After(lastCommitDate)` to return true and the tool to incorrectly skip requesting a Copilot review even though newer un-reviewed commits exist. Pagination (or `?per_page=100` / sorting by HEAD) is required for correctness.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/github/github.go",
+        "start_line": 91,
+        "end_line": 91,
+        "message": "`lastCommitDate` is derived from `commit.committer.date`, which is git metadata that can be arbitrarily backdated (rebases, cherry-picks, amended commits, or an explicit GIT_COMMITTER_DATE). A commit that was actually pushed after the last Copilot review but carries an older committer date will make the review appear 'fresh', so a genuinely needed re-review is skipped. Freshness should be based on when the commit was pushed (e.g. the timeline/push event) rather than the committer date.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/github/github.go",
+        "start_line": 100,
+        "end_line": 110,
+        "message": "The reviews endpoint is fetched with a single c.rest.Get call and is not paginated; GitHub returns only 30 reviews per page by default. On a PR with more than 30 reviews, the latest Copilot review may be on a later page and will be missed, so `latestCopilotReview` is computed only over the first page. This can both miss a recent Copilot review (leading to redundant re-requests) and, combined with the stale commit date, produce an incorrect freshness decision.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "internal/github/github.go",
+        "start_line": 94,
+        "end_line": 103,
+        "message": "A review whose author is Copilot but whose `submitted_at` is null/zero (e.g. a PENDING or dismissed review) is still considered when computing `latestCopilotReview`; more importantly, a review may be in state COMMENTED/DISMISSED. The code treats any Copilot review submission as 'reviewed' without checking review state, so a dismissed or purely commented review is counted as a valid up-to-date review, potentially skipping a real review request.",
+        "status": "matched_fp",
+        "matched_golden_index": 4,
+        "covered_golden_indices": [
+          4
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      }
+    ]
+  },
+  {
+    "pr_key": "konturio_disaster-ninja-fe_1230-d169e9da",
+    "candidate_findings": [
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 238,
+        "end_line": 241,
+        "message": "The remount logic is broken: `mountedLayersAtom` stores reatom `LayerAtom` instances, not plain functions. Toggling a layer requires `store.dispatch([layer.disable()])` / `store.dispatch([layer.enable()])` (see applyNewLayerSource.ts). Calling the atom as a function `layer('disable')` / `layer('enable')` neither creates the action (that is `layer.disable()`) nor dispatches it through the store, so no layer is actually disabled/enabled (and calling the atom with an invalid transaction may throw inside the event callback). Because `map.setStyle()` wipes all existing sources/layers from the map, every other mounted layer vanishes when the Kontur basemap is switched and is never remounted — the exact behavior this PR claims to implement.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 237,
+        "end_line": 237,
+        "message": "`layersOrderManager.init()` is re-invoked on every basemap style switch, but `init` pushes a new `layersSettingsAtom.subscribe(...)` into its internal `_unsubscribe` array without unsubscribing the previous subscriptions (it is otherwise only called once on map 'load' in ConnectedMap.tsx, with a matching `destroy()` on unmount). Each basemap switch therefore leaks a subscription and accumulates stale subscription callbacks that keep firing, a growing memory/subscription leak.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.test.ts",
+        "start_line": 24,
+        "end_line": 57,
+        "message": "The test mocks each mounted layer as a plain `vi.fn()` and then asserts `otherLayer.mock.calls` contains a `'disable'` call. This matches the (incorrect) `layer('disable')` call shape used in the implementation, so the test passes while the production code — where the value is a real reatom `LayerAtom`, not a callable — does not actually disable/enable anything. The test gives false confidence that basemap switching remounts other layers when it does not.",
+        "status": "matched_tp",
+        "matched_golden_index": 5,
+        "covered_golden_indices": [
+          5
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "testing",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "testing"
+      },
+      {
+        "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+        "start_line": 235,
+        "end_line": 235,
+        "message": "`map.once('styledata', ...)` fires on the first styledata event after setStyle, which can occur before the new basemap style is fully loaded (sources/sprites/glyphs). The pre-existing init in ConnectedMap.tsx deliberately waits for the 'load'/fully-ready event; using 'styledata' here can run `layersOrderManager.init` (which snapshots `_baseMapFirstLayerIdx` from `map.getStyle().layers.length`) and the remount against an incomplete style, producing wrong layer z-ordering for overlay layers.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      }
+    ]
+  },
+  {
+    "pr_key": "mheuss_chronicle_14-04ac4c02",
+    "candidate_findings": [
+      {
+        "file": "chronicle-daemon/crates/storage/src/media.rs",
+        "start_line": 63,
+        "end_line": 69,
+        "message": "validate_path's parent-fallback branch only canonicalizes path.parent(), not the final path component. A symlink located at the target path (whose parent is inside the storage root but which points outside) fails the fast-path canonicalize-full check (it resolves outside base) yet passes here because the parent resolves inside base. This defeats containment for the two callers that then operate on `path` by following the link: write_file() opens with create+truncate and will truncate/overwrite the symlink's external target, and harden_file() set_permissions() follows the symlink and chmods the external target. The doc comment explicitly claims 'symlinks and `..` segments cannot bypass the check', which is false for not-yet-existing paths. The whole purpose of this function is path containment in a security-hardening module.",
+        "status": "matched_fp",
+        "matched_golden_index": 7,
+        "covered_golden_indices": [
+          7
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "security"
+      },
+      {
+        "file": "chronicle-daemon/crates/storage/src/media.rs",
+        "start_line": 107,
+        "end_line": 112,
+        "message": "move_file renames `from` to `to`, then on set_permissions failure deletes `to` and returns Err. Because the rename already consumed the source, this destroys the only copy of the moved data. In process_audio_segment (pipeline.rs:195) this means a recorded audio segment is silently and permanently lost whenever chmod on the destination fails, with no fallback to preserve the file. The failure is swallowed into an error return with no recovery path.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "chronicle-daemon/crates/storage/src/retention.rs",
+        "start_line": 96,
+        "end_line": 104,
+        "message": "The reversed cleanup order (delete files first, then commit the DB row delete) is documented as 'crash-safe: orphan DB rows are easy to detect', but no detection/repair mechanism for orphan DB rows exists. sweep_orphans only removes untracked files, not DB rows that reference already-deleted files. A crash between the file deletion loop and the tx.commit leaves rows pointing at missing media; those rows are surfaced by search()/status() and the referenced files fail to open, and they are only cleaned on a subsequent full run_cleanup pass (when they re-match the cutoff). The comment overstates the crash-safety guarantee compared to the pre-PR order (DB rows first, then files, where the resulting orphan files were self-healed by sweep_orphans at startup).",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "renedierking_LANdalf_88-bc1698f4",
+    "candidate_findings": [
+      {
+        "file": "src/API/Services/DeviceMonitoringService.cs",
+        "start_line": 184,
+        "end_line": 186,
+        "message": "Now that cancellationToken is passed to SendPingAsync (line 173), a cancellation during shutdown throws OperationCanceledException/TaskCanceledException. That is not matched by the PlatformNotSupportedException or PingException handlers, so it falls into this generic catch (Exception) block and is logged at Warning as \"Unexpected error pinging {IpAddress}\" and swallowed as return false. This (a) spams spurious warning logs on every in-flight ping at shutdown, misclassifying expected cancellation as an unexpected error, and (b) suppresses cancellation propagation: because PingDeviceAsync returns false instead of letting the cancellation bubble up, CheckAllDevicesAsync/CheckDeviceAsync complete normally and devices get incorrectly marked OFFLINE (IsOnline=false, OnlineSince=null) and persisted during shutdown, rather than ExecuteAsync's OperationCanceledException handler stopping the cycle cleanly. A catch for OperationCanceledException that rethrows (or at least does not log/mark offline) should precede the generic handler.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "scotthamilton77_agents-config_1-1fc78970",
+    "candidate_findings": [
+      {
+        "file": "src/user/.codex/AGENTS.md.template",
+        "start_line": 10,
+        "end_line": 11,
+        "message": "This Codex instruction file relies on `@INSTRUCTIONS.md` / `@CODEX-EXTENSIONS.md` references to pull in the shared laws/constraints/workflow that were removed from the inline AGENTS.md in this PR. The `@file` import mechanism is a Claude Code feature; the OpenAI Codex CLI does not expand `@`-imports in AGENTS.md (it only concatenates AGENTS.md files hierarchically). As a result, the core shared instructions (L0–L3 laws, constraints, TDD workflow, orchestration) that previously lived inline will silently fail to load for Codex, so Codex runs with far weaker guidance than before. The same risk applies to the shared personas. Either inline the shared content for Codex or verify Codex actually resolves these references.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "scripts/install.sh",
+        "start_line": 555,
+        "end_line": 566,
+        "message": "The summary's 'not detected, skipped' section prints for every tool in ALL_TOOLS not present in TOOLS, including tools the user explicitly excluded via `--tools`. If the user runs `--tools=codex`, the output labels claude and gemini as '(not detected, skipped)', which is misleading — they were deliberately excluded, not undetected. The wording conflates auto-detect exclusion with explicit user selection.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "maintainability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      },
+      {
+        "file": "scripts/install.sh",
+        "start_line": 492,
+        "end_line": 496,
+        "message": "Phases 2–3 copy the shared `skills/` and `agents/` trees into every detected tool's home dir, including `~/.codex/` and `~/.gemini/`. Neither the Codex CLI nor the Gemini CLI consumes a `skills/` or `agents/` directory (those are Claude Code concepts), so this installs inert content into those tools and, on subsequent runs, produces 'up to date' / orphan-warning noise for files those tools never read. Only genuinely tool-consumable shared content should be fanned out per tool.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "api-architecture",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "api-architecture"
+      }
+    ]
+  },
+  {
+    "pr_key": "scottlz0310_Mcp-Docker_29-e7705d26",
+    "candidate_findings": [
+      {
+        "file": "services/copilot-review-mcp/internal/auth/handler.go",
+        "start_line": 90,
+        "end_line": 94,
+        "message": "PKCE is optional: code_challenge is only validated when present, and Authorize accepts requests with no code_challenge at all. Combined with the /token endpoint performing no client authentication (see the Token comment), an authorization code with no PKCE binding can be redeemed by anyone who obtains it (e.g. via redirect_uri interception/log leakage). OAuth 2.1 / the MCP authorization spec require PKCE for public clients; the Discovery doc advertises S256 support but the server never enforces it, enabling an authorization-code-injection downgrade.",
+        "status": "matched_tp",
+        "matched_golden_index": 24,
+        "covered_golden_indices": [
+          24,
+          29
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "security"
+      },
+      {
+        "file": "services/copilot-review-mcp/internal/auth/handler.go",
+        "start_line": 216,
+        "end_line": 250,
+        "message": "ValidateToken authorizes /mcp access by calling GitHub /user and accepting ANY token GitHub considers valid, and it never checks the token's granted scopes. The granted scope captured at /callback (Session.Scope) is discarded for access-control purposes. As a result GITHUB_OAUTH_SCOPES only influences what the facade requests — a token with fewer/different scopes, or any GitHub token issued by a completely different app, still passes auth. The OAuth/PKCE flow therefore provides no access-control benefit over 'present any GitHub-valid bearer', and the configured scope restriction is not enforced at the protected boundary.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "security",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "security"
+      },
+      {
+        "file": "services/copilot-review-mcp/internal/auth/handler.go",
+        "start_line": 231,
+        "end_line": 236,
+        "message": "Invalid tokens are never negatively cached (CacheToken is only called on success). Every request to /mcp with an invalid/unknown bearer triggers a fresh outbound GitHub /user call. An unauthenticated attacker can send a flood of requests with bogus tokens, each forcing an upstream API round-trip, exhausting the server's GitHub API rate limit (api.github.com returns 401 and counts the attempt) and starving legitimate token validations — a cheap amplification/DoS vector.",
+        "status": "matched_tp",
+        "matched_golden_index": 27,
+        "covered_golden_indices": [
+          27
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "services/copilot-review-mcp/internal/auth/session.go",
+        "start_line": 57,
+        "end_line": 65,
+        "message": "The sessions and codes maps grow without any size bound or rate limiting. /authorize is unauthenticated and SaveSession allocates a server-side session per request keyed by attacker-controlled state; entries live for SESSION_TTL (default 10 min) and the janitor only reclaims after expiry. An unauthenticated attacker issuing many /authorize requests with distinct state values can drive unbounded memory growth (memory-exhaustion DoS), especially given the 256M container memory limit.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "security"
+      },
+      {
+        "file": "services/copilot-review-mcp/internal/auth/handler.go",
+        "start_line": 111,
+        "end_line": 118,
+        "message": "The facade reflects the client-supplied state verbatim as the GitHub OAuth state and also uses it as the sole session map key, instead of generating its own random state for the GitHub leg. There is no binding (e.g. a cookie) between the user-agent that began /authorize and the one that returns to /callback, so the facade cannot detect a cross-session/login-CSRF at the callback: an attacker who knows a victim's state value can drive the GitHub leg. Because PKCE is optional, nothing else compensates for this.",
+        "status": "matched_fp",
+        "matched_golden_index": 13,
+        "covered_golden_indices": [
+          13,
+          14
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "security"
+      },
+      {
+        "file": "services/copilot-review-mcp/internal/auth/session.go",
+        "start_line": 91,
+        "end_line": 95,
+        "message": "The internal authorization code issued at /callback inherits the session's original ExpiresAt (set at /authorize to now+SESSION_TTL), rather than receiving a fresh short lifetime from the moment it is minted. If the user's GitHub login/consent takes a while, the code the client receives may already be near expiry or expired, causing legitimate /token exchanges to fail intermittently; conversely the code lifetime is coupled to and capped by the authorize-time clock rather than being an independent, short code TTL.",
+        "status": "matched_tp",
+        "matched_golden_index": 32,
+        "covered_golden_indices": [
+          32
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      },
+      {
+        "file": "services/copilot-review-mcp/cmd/server/main.go",
+        "start_line": 113,
+        "end_line": 120,
+        "message": "getEnvInt accepts any integer, including zero or negative values, for SESSION_TTL_MIN / TOKEN_CACHE_TTL_MIN. A misconfigured non-positive TTL makes every session/code expire at creation time (time.Now().After(ExpiresAt) is immediately true), silently breaking the entire OAuth flow with confusing 'invalid state' / 'code not found or expired' errors rather than failing fast at startup with a clear message.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "sdsykes_fastimage_165-8fc7cd32",
+    "candidate_findings": [
+      {
+        "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+        "start_line": 34,
+        "end_line": 42,
+        "message": "The JFIF APP0 branch returns immediately on the first JFIF segment and never consults the Exif APP1 segment. Many JPEGs (e.g. written by cameras/editors) carry a JFIF APP0 with units=0 and placeholder density 1x1 (aspect ratio only) while the true DPI lives in the Exif APP1 block. In that case this method returns [[1,1],:no_units] and silently discards the real Exif resolution, giving a misleading result.",
+        "status": "matched_tp",
+        "matched_golden_index": 11,
+        "covered_golden_indices": [
+          11
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "lib/fastimage/fastimage.rb",
+        "start_line": 487,
+        "end_line": 489,
+        "message": "When parse_resolution returns nil (the common case: GIF, PSD, WEBP, PNG without pHYs, BMP core header, etc.), parse_packets raises CannotParseImage, conflating 'image legitimately has no resolution metadata' with 'image is unparseable/corrupt'. With options raise_on_failure:true, FastImage.resolution then raises CannotParseImage for perfectly valid images instead of returning nil as the documentation promises ('Returns nil if the image does not contain resolution information').",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "lib/fastimage/fastimage.rb",
+        "start_line": 258,
+        "end_line": 262,
+        "message": "@resolution is never memoized for the common no-resolution case: parse_packets raises CannotParseImage (swallowed in fetch) before instance_variable_set runs, so defined?(@resolution) stays false. Every call to #resolution (and #resolution_units, which also calls #resolution) therefore re-fetches the entire source. For a network URL this repeats the HTTP fetch, and for a non-rewindable IO passed as the source the second fetch reads from an already-consumed stream.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "performance",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "performance"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+        "start_line": 36,
+        "end_line": 36,
+        "message": "Numeric-type inconsistency: the JFIF path returns x/y density as Integers (unpack 'nn'), while the Exif path (exif.rb num.to_f/den) returns Floats. So FastImage.resolution returns [[72,72],...] for a JFIF-sourced value but [[72.0,72.0],...] for an Exif-sourced one for the same logical DPI, which breaks exact type checks/serialization by consumers (and is masked in the tests because == treats 72 and 72.0 as equal).",
+        "status": "matched_tp",
+        "matched_golden_index": 6,
+        "covered_golden_indices": [
+          6
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "api-architecture",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "api-architecture"
+      },
+      {
+        "file": "lib/fastimage/fastimage_parsing/exif.rb",
+        "start_line": 96,
+        "end_line": 96,
+        "message": "read_rational_resolution does 'next if skip_amount < 0', silently skipping an X/Y resolution rational whose data is stored at a file offset earlier than the current stream position. This is a legal TIFF/Exif layout (value data may precede the IFD), and when it occurs x_resolution/y_resolution stay nil and the image reports no resolution despite valid resolution tags being present.",
+        "status": "matched_tp",
+        "matched_golden_index": 2,
+        "covered_golden_indices": [
+          2
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "simnaut_emdash_2-41d75006",
+    "candidate_findings": [
+      {
+        "file": "packages/auth-atproto/src/routes/client-metadata.ts",
+        "start_line": 13,
+        "end_line": 20,
+        "message": "The AT Protocol routes build client_id, redirect_uris and the authorize/callback base URL from the raw request origin (`new URL(request.url).origin` here, and `url.origin` in login.ts:28, setup-admin.ts:56, callback.ts:42) instead of `getPublicOrigin(url, config)`. This whole PR refactors the passkey and GitHub/Google flows to use getPublicOrigin precisely because behind a TLS-terminating reverse proxy the internal request origin (e.g. http://localhost:4321) differs from the public origin. The atproto package was missed, so in exactly that deployment the client-metadata document advertises an unreachable/wrong client_id and redirect_uri; the PDS cannot fetch the metadata and the redirect_uri will not match, breaking the OAuth flow. The GitHub/Google callback now registers redirect_uri from the public origin, making atproto inconsistent with the rest of the system.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "correctness",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "packages/auth-atproto/src/db-store.ts",
+        "start_line": 43,
+        "end_line": 52,
+        "message": "The DB-backed OAuth store derives TTL by reading a top-level numeric `expiresAt` off the stored value (`(value as {expiresAt?: number}).expiresAt ?? null`) and treating it as UNIX seconds (`Date.now() > entry.expiresAt * 1000`). @atcute/oauth-node-client's StoredState/StoredSession are not guaranteed to expose such a top-level field (the client manages token expiry internally), so expiresAt resolves to null and the TTL branch never fires: OAuth `states` and `sessions` rows are never expired or cleaned up and accumulate unbounded in `_plugin_storage`. (If the field exists but is in milliseconds, `* 1000` instead pushes expiry far into the future — same effect.) `clear()` further only removes up to 10000 rows, so even bulk cleanup is capped. The TTL/expiry logic is effectively dead unless the value shape happens to match the hard-coded seconds assumption.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "packages/auth-atproto/src/oauth-client.ts",
+        "start_line": 205,
+        "end_line": 216,
+        "message": "resolveAtprotoProfile falls back to `handle = did` when the getSession call fails (network/transient PDS error). In callback.ts:90 that handle is fed to verifyHandleDID for the handle allowlist check; a DID string has no '.' so verifyHandleDID returns null and handleAllowed stays false. A user who is legitimately permitted only via `allowedHandles` (no `allowedDIDs`) is therefore rejected with 'not in the allowlist' on any transient getSession failure, rather than the login being retried or failing closed with a transient-error message — a reliability hole in security-critical allowlist gating that can lock out all handle-allowlisted users during a brief PDS hiccup.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  },
+  {
+    "pr_key": "superhighfives_pika_200-b227aff0",
+    "candidate_findings": [
+      {
+        "file": "Pika/Services/Eyedroppers.swift",
+        "start_line": 289,
+        "end_line": 291,
+        "message": "deletePalette only resets activePaletteIndex when it becomes out of bounds, but never decrements it when a palette at a lower index is removed. Deleting a tab that sits before the currently-active tab shifts all later indices down by one, so activePaletteIndex now silently points at a different (neighbouring) palette than the one the user was viewing. E.g. with [auto,A,B,C] and active=2 (B), deleting A leaves [auto,B,C] with active still 2, now showing C.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "Pika/Services/Eyedroppers.swift",
+        "start_line": 82,
+        "end_line": 102,
+        "message": "swap() calls pushUndo() (which snapshots and restores only autoHistory, i.e. palettes[0]) but then mutates palettes[activePaletteIndex]. When a named palette is active, the swap is written to that palette while the undo snapshot captures auto-history. undo() therefore cannot revert the swap and instead consumes a stack entry overwriting auto-history, leaving the named-palette swap irreversible and corrupting undo state.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0,
+          11
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "Pika/Views/NavigationMenu.swift",
+        "start_line": 45,
+        "end_line": 45,
+        "message": "The compliance toggle icon uses the same symbol in both branches: `showCompliance ? \"checkmark.shield\" : \"checkmark.shield\"`. Unlike the adjacent preview/history toggles (eye/eye.slash, clock variants), the icon never changes to reflect the on/off state — only the tint changes — which is almost certainly an unintended copy/paste (likely meant a filled/slash variant).",
+        "status": "matched_tp",
+        "matched_golden_index": 7,
+        "covered_golden_indices": [
+          7
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "correctness"
+      },
+      {
+        "file": "Pika/Services/Eyedroppers.swift",
+        "start_line": 236,
+        "end_line": 244,
+        "message": "applyEntry records into auto-history and calls recordHistory() → pushUndo() whenever the active palette is non-zero. Because navigatePrevious/navigateNext route through applyEntry, every left/right arrow press while browsing a named palette appends a new auto-history entry and clears the redo stack. Simply scrolling through a named palette floods history and silently destroys redo state.",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "Pika/Views/ContentView.swift",
+        "start_line": 152,
+        "end_line": 152,
+        "message": "Palette/history export writes the file with `try?`, swallowing any error. If the write fails (permissions, disk, encoding), the save panel has already dismissed and the user gets no indication the export failed — they believe the file was saved when it was not.",
+        "status": "matched_tp",
+        "matched_golden_index": 9,
+        "covered_golden_indices": [
+          9
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "Pika/Assets/en.lproj/Localizable.strings",
+        "start_line": 80,
+        "end_line": 108,
+        "message": "The new user-facing strings (palette.new/rename/delete/remove/name.prompt/name.placeholder/add/export, history.export, history.clear.confirm, compliance.toggle) and the changed history.toggle value were only added to en.lproj. The other 7 localizations (de, es, fr, hr, pl, zh-Hans, zh-Hant) lack these keys, so non-English users will see raw keys like \"palette.new\" / \"compliance.toggle\" in the UI.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "low",
+        "classifier_category": "accessibility",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "low",
+        "result_category": "accessibility"
+      }
+    ]
+  },
+  {
+    "pr_key": "superyyrrzz_ForgeMap_106-2f3977ed",
+    "candidate_findings": [
+      {
+        "file": ".github/workflows/docs.yml",
+        "start_line": 27,
+        "end_line": 27,
+        "message": "Changing the Pages workflow to cancel-in-progress: true can abort an in-progress production deployment. The concurrency block governs the whole workflow (build + the deploy job that uploads to the github-pages environment). If a second push to main lands while an earlier run is mid-deploy (actions/deploy-pages), the earlier run — including its deploy step — is cancelled, which can leave the GitHub Pages environment in a partially-updated or stale state. GitHub's own Pages starter workflow deliberately uses cancel-in-progress: false precisely so production deployments are allowed to complete; this reverses that guidance for what is an unrelated theming PR.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "reliability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      },
+      {
+        "file": "docfx/templates/forgemap/public/main.css",
+        "start_line": 29,
+        "end_line": 29,
+        "message": "The theme loads three font families via a render-blocking @import from fonts.googleapis.com. This makes the docs site's typography depend on an external CDN at runtime (it degrades/breaks if the CDN is unreachable or blocked), and it transmits every visitor's IP address to Google on each page load — hotlinking Google Fonts this way has been ruled a GDPR violation in the EU. Fonts should be self-hosted and bundled with the template rather than fetched from a third party.",
+        "status": "matched_fp",
+        "matched_golden_index": 5,
+        "covered_golden_indices": [
+          5
+        ],
+        "golden_tp_fp": "fp",
+        "golden_severity": "low",
+        "golden_category": "security",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "fp",
+        "result_severity": "low",
+        "result_category": "security"
+      }
+    ]
+  },
+  {
+    "pr_key": "vanyastaff_nebula_224-d5ba86dd",
+    "candidate_findings": [
+      {
+        "file": "crates/credential/src/layer/encryption.rs",
+        "start_line": 130,
+        "end_line": 152,
+        "message": "Lazy re-encryption on get() returns a stale version. After the CompareAndSwap put at lines 137-149 succeeds, the backing store bumps the record to credential.version + 1, but get() discards the put result (Ok(_) => {}) and returns the original `credential` struct still carrying the pre-rotation version. A caller that uses the returned version for optimistic concurrency (e.g. the refresh/CAS path, or any external read-modify-write) will then hit a spurious VersionConflict even though it made no change, because a read silently mutated the record and invalidated the version token the caller holds. The updated StoredCredential returned by inner.put should be propagated instead.",
+        "status": "matched_tp",
+        "matched_golden_index": 0,
+        "covered_golden_indices": [
+          0
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "crates/credential/src/layer/encryption.rs",
+        "start_line": 86,
+        "end_line": 102,
+        "message": "with_keys() does not register the empty-string legacy alias that new() does (line 69). Pre-rotation records deserialize with key_id == \"\" (via #[serde(default)]), and data written by the public crypto::encrypt/encrypt_with_aad also carries key_id == \"\". A layer built with new() can decrypt and lazily rotate those records because it maps \"\" to the key, but the moment an operator switches to multi-key rotation via with_keys(), key_for_id(\"\") returns a hard StoreError::Backend and every not-yet-rotated legacy record becomes undecryptable. This defeats the documented migration path precisely at the point rotation is introduced.",
+        "status": "matched_tp",
+        "matched_golden_index": 1,
+        "covered_golden_indices": [
+          1
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "high",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "high",
+        "result_category": "correctness"
+      },
+      {
+        "file": "crates/credential/src/context.rs",
+        "start_line": 203,
+        "end_line": 217,
+        "message": "resolve_scheme() is now passed format!(\"{:?}\", S::pattern()) instead of the previously-unique S::KIND. AuthPattern is a coarse classification shared by many scheme types (the doc itself lists SecretToken as covering API key, bearer token, and session token), so a resolver can no longer use this argument to disambiguate which concrete scheme to materialize — two distinct scheme types that map to the same pattern are indistinguishable to the resolver. The old KIND contract guaranteed a one-to-one scheme identifier; this silently weakens the composition contract (the parameter is still named/documented as expected_kind).",
+        "status": "matched_tp",
+        "matched_golden_index": 3,
+        "covered_golden_indices": [
+          3
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      },
+      {
+        "file": "crates/credential/src/snapshot.rs",
+        "start_line": 165,
+        "end_line": 171,
+        "message": "scheme_pattern stores the AuthPattern debug string (set at line 152) rather than a unique scheme identifier, so SchemeMismatch diagnostics are misleading: when a stored scheme and the requested S share a pattern (common — e.g. two SecretToken-pattern schemes), a genuine type mismatch that downcast_ref correctly rejects produces the nonsensical error \"scheme mismatch: expected SecretToken, got SecretToken\". The error no longer tells the operator which concrete types actually differed.",
+        "status": "matched_tp",
+        "matched_golden_index": 4,
+        "covered_golden_indices": [
+          4
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "maintainability",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "maintainability"
+      },
+      {
+        "file": "crates/credential/src/description.rs",
+        "start_line": 63,
+        "end_line": 63,
+        "message": "The new required `pattern` field is added to the Serialize/Deserialize CredentialDescription without #[serde(default)]. CredentialDescription is a serializable contract shared with the API/desktop layers, so any previously-serialized or cached description (which has no `pattern` key) now fails to deserialize. This is inconsistent with the analogous EncryptedData.key_id field, which was deliberately given #[serde(default)] in this same PR for migration compatibility; pattern should do the same (or document the serialized-contract break).",
+        "status": "novel_fp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "fp",
+        "classifier_severity": "low",
+        "classifier_category": "api-architecture",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "fp",
+        "result_severity": "low",
+        "result_category": "api-architecture"
+      }
+    ]
+  },
+  {
+    "pr_key": "wirechat_wirechat_183-6e3156e7",
+    "candidate_findings": [
+      {
+        "file": "src/Livewire/Chat/Chat.php",
+        "start_line": 110,
+        "end_line": 110,
+        "message": "The new 'open-attachment' => 'jumpToMessage' listener is the only trigger for the entire jump/scroll-to-message/newer-window feature set added in this PR (jumpToMessage, scroll-to-message dispatch, loadNewer, canLoadNewer, scrollToMessageCenterWithRetry in body.blade). However 'open-attachment' is never dispatched anywhere in the package (no PHP dispatch, no Livewire.dispatch/$dispatch in any blade or JS). As a result all of the 'jump to an older message' functionality is dead code from the UI: a user can never reach a non-tail window, so canLoadNewer is always false and loadNewer is never exercised outside tests. Either a dispatcher (e.g. on attachment/reply click) is missing, or the listener is wired to the wrong event name.",
+        "status": "matched_tp",
+        "matched_golden_index": 5,
+        "covered_golden_indices": [
+          5
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "low",
+        "golden_category": "api-architecture",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "low",
+        "result_category": "api-architecture"
+      },
+      {
+        "file": "src/Livewire/Chat/Chat.php",
+        "start_line": 652,
+        "end_line": 656,
+        "message": "pushMessage() unconditionally appends an incoming/sent message to loadedMessages and then recomputes cursors/flags from the resulting flat list. This is only correct when the loaded window already contains the newest messages. After jumpToMessage() rebuilds the window around an older message (canLoadNewer=true, window is NOT the tail), a realtime message arriving via appendNewMessage() (line 181) — or a message the auth user sends (lines 488/506/841) — gets appended directly after the old window, non-contiguously. syncCanLoadFlags() then sees this brand-new message as the newest row and sets canLoadNewer=false, silently discarding every message that lived between the jumped window and the new one. The gap is unrecoverable: the UI believes there is nothing newer to load, and the messages render out of order.",
+        "status": "matched_tp",
+        "matched_golden_index": 14,
+        "covered_golden_indices": [
+          14
+        ],
+        "golden_tp_fp": "tp",
+        "golden_severity": "medium",
+        "golden_category": "correctness",
+        "matched_to_ground_truth": true,
+        "llm_judged_match": true,
+        "match_method": "llm",
+        "matched_truth_label": "tp",
+        "result_severity": "medium",
+        "result_category": "correctness"
+      },
+      {
+        "file": "src/Livewire/Chat/Chat.php",
+        "start_line": 914,
+        "end_line": 916,
+        "message": "loadOlder()'s guard early-return (canLoadOlder false / cursors null) returns without dispatching 'older-loaded', whereas the empty-result branch (line 936) does dispatch it. The JS loadOlderWithStableScroll() optimistically sets loadingOlder=true and pendingPrependRestore=true before awaiting $wire.loadOlder(), and relies on the @older-loaded.window handler (restoreAfterOlderLoaded) to clear those flags. If the server hits this guard branch (e.g. client canLoadOlder is stale-true relative to the server), no 'older-loaded' event fires, the await resolves with pendingPrependRestore still true, and both flags remain set permanently — isNearTop() then blocks all future older-message loading for the rest of the session.",
+        "status": "novel_tp",
+        "covered_golden_indices": [],
+        "classifier_tp_fp": "tp",
+        "classifier_severity": "medium",
+        "classifier_category": "reliability",
+        "matched_to_ground_truth": false,
+        "llm_judged_match": false,
+        "match_method": "none",
+        "llm_classification": "tp",
+        "result_severity": "medium",
+        "result_category": "reliability"
+      }
+    ]
+  }
+]

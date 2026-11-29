@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/NCATSTranslator/translator-ingests",
+    "pr_number": 336,
+    "base": "58d880509f9cf6d37715153b7cf261205dfa0f96",
+    "head": "efb31e9c764865f416230073c6d0b1686a0f44b7"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+      "start_line": 411,
+      "end_line": 413,
+      "message": "Skip unsupported records without terminating the ingest: When an Allosteric modulator has action `Neutral`, this `break` exits the entire `for record in data` loop, silently discarding every subsequent interaction and returning a partial graph. The same issue occurs in the new Antagonist, Fusion protein, missing-Type, and Subunit-specific branches. Handle unsupported records locally, rather than stopping processing of unrelated records."
+    },
+    {
+      "producer": "codex",
+      "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+      "start_line": 257,
+      "end_line": 258,
+      "message": "Correct the Agonist spelling in the action allowlists: The allowlist contains `Agnoist`, but the action handled below is `Agonist`. Consequently, records with Type `Agonist` and Action `Agonist` now produce no nodes or edges, whereas the base implementation handled them. The same typo drops Allosteric modulator/Agonist records and causes Activator/Agonist records to lose their mechanism qualifier and additional interaction edge. Correct all three allowlists."
+    },
+    {
+      "producer": "codex",
+      "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+      "start_line": 97,
+      "end_line": 103,
+      "message": "Preserve missing grouping values during aggregation: Pandas `groupby` defaults to `dropna=True`, so records with missing Type, Action, or Endogenous values disappear here even when both identifiers are valid. This removes records previously retained by `prepare`, including the missing-Type and missing-Action cases explicitly supported by the transform. Retain null-valued groups and normalize their missing values consistently with the transform's `is None` checks."
+    },
+    {
+      "producer": "codex",
+      "file": "src/translator_ingest/ingests/gtopdb/gtopdb.py",
+      "start_line": 711,
+      "end_line": 712,
+      "message": "Preserve the inhibition mechanism for fusion proteins: For every Fusion protein/Inhibition record, this assignment overwrites the generic `inhibition` qualifier with `molecular_channel_blockage`. Neither the fusion-protein type nor the inhibition action establishes channel blockage, so interactions with non-channel targets acquire an incorrect mechanism. Preserve the original inhibition qualifier unless source evidence specifically supports channel blockage."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 94258
+  }
+}

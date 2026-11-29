@@ -1,0 +1,49 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 495,
+      "end_line": 496,
+      "message": "Convert shared agents to Codex's supported format: When installing for Codex, this copies Claude Markdown agent definitions unchanged into `~/.codex/agents/`. Codex custom agents require TOML definitions, so roles such as `code-reviewer` and `typescript-developer` are not registered despite being reported as installed. Generate tool-native definitions or supply Codex-specific equivalents rather than copying these files verbatim. This affects the multi-tool support promised in [AGENTS.md:7](AGENTS.md#L7)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 10,
+      "end_line": 11,
+      "message": "Give Codex explicit paths to the installed instruction files: When Codex starts in a project directory, these bare `@` references do not automatically import the sibling files as Claude's import syntax does. The referenced files are installed under `~/.codex/`, but the template never identifies that location, leaving the shared instructions and personas dependent on the model guessing where to read them. Use explicit Codex-home paths or assemble the content into AGENTS.md during installation, consistent with the destination documented in [AGENTS.md:33\u201335](AGENTS.md#L33-L35)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 493,
+      "message": "Adapt correction-storage paths before sharing the skill: For Codex and Gemini installations, this now distributes `self-improving-agent` unchanged, including instructions to save cross-project corrections to `~/.claude/AGENTS.md` and contextual memory under `~/.claude/projects/`. Because the shared instructions mandate this skill after user corrections, those tools are directed to modify Claude's configuration instead of persisting lessons where their own future sessions read them. Make the destinations tool-aware or provide tool-specific overrides, preserving the tool separation required by [AGENTS.md:7](AGENTS.md#L7)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 493,
+      "message": "Phase 2 copies the shared `skills/` tree into `~/.codex/skills/` and `~/.gemini/skills/` for every detected tool, and reports each as \"Installed\". But Agent Skills (a `skills/` directory of `SKILL.md` files auto-loaded by description) is a Claude-specific mechanism; neither Codex CLI nor Gemini CLI has a skill-loading feature that reads `~/.codex/skills/` or `~/.gemini/skills/`. The files are therefore inert in those tools, yet the per-tool summary counts them as installed capabilities, overstating what actually works. This undercuts the multi-tool promise in AGENTS.md:10 the same way the first reviewer noted for `agents/` \u2014 it is a distinct concern (skills, not agent format) that applies even to tools where the agents point does not. Gate the shared-skills phase to tools that consume skills, or document that these are Claude-only."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/user/.agents/INSTRUCTIONS.md.template",
+      "start_line": 17,
+      "end_line": 38,
+      "message": "This file is billed as \"Tool-agnostic principles for all AI coding assistants\" (line 3) and is installed verbatim into every tool (`~/.claude/`, `~/.codex/`, `~/.gemini/`) by Phase 1, yet it embeds Claude/plugin-specific mechanisms that do not exist in Codex or Gemini: `context7` MCP lookups (line 17), \"Plan mode\" and the beads `bd` tracker (line 32 'bead for small-context specs'), and the superpowers-plugin skills `verification-before-completion` (line 36). Codex and Gemini have no Plan mode, no beads, no context7, and cannot resolve those skill names, so the shared instructions direct those tools to invoke machinery they lack. Move the Claude/plugin-specific items into CLAUDE-EXTENSIONS.md.template (which already holds delegation/beads/git), keeping INSTRUCTIONS.md genuinely tool-agnostic as its own header claims."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 228943
+  }
+}

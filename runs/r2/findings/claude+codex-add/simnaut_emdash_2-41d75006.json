@@ -1,0 +1,154 @@
+{
+  "pr": {
+    "repo": "https://github.com/simnaut/emdash",
+    "pr_number": 2,
+    "base": "5beb0ddc334deb862ba90cedbf03f052b58e4974",
+    "head": "41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 125,
+      "end_line": 168,
+      "message": "First-user/admin gate is still a TOCTOU race despite the comment claiming otherwise. `setup_complete` is read (line 130), then the user is created with Role.ADMIN, and only afterwards `finalizeSetup()` sets the flag; nothing is atomic (no transaction / compare-and-set). Two concurrent callbacks (or an atproto callback racing a GitHub/Google/passkey setup) both see setup incomplete and both create Admin accounts. `finalizeSetup` being idempotent only protects the option write, not the privilege grant. Also, until setup is finished any DID that completes OAuth via the public /auth/atproto/login route (not just the setup route) is made admin."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+      "start_line": 137,
+      "end_line": 194,
+      "message": "New `canSelfSignup` branch grants Role.ADMIN to any GitHub/Google account whenever `emdash:setup_complete` is not set, bypassing the allowed_domains check. The built-in /auth/oauth/* routes are injected whenever env credentials exist, independent of whether `github()`/`google()` is listed in `authProviders`, so this is reachable even when the provider is not configured as a login option. The flag is read twice (once in canSelfSignup, once at line 186) with no atomicity, so concurrent callbacks each create an admin (the comment claiming the TOCTOU is avoided is wrong). `isFirstUser` is also derived only from the flag, so `finalizeSetup` runs and logs 'created admin user' even when the callback merely linked/returned an existing non-admin user."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 42,
+      "end_line": 42,
+      "message": "`baseUrl = url.origin` (same in routes/login.ts:28, routes/setup-admin.ts and routes/client-metadata.ts:13) ignores the configured public origin, while this same PR threads `getPublicOrigin(url, emdash.config)` through every other auth route. Behind a TLS-terminating reverse proxy / with `siteUrl` set, the request origin is the internal one, so `client_id` and `redirect_uri` are wrong (http://internal-host...), the PDS rejects the client or redirects to an unreachable host, and the callback's client is built with a different client_id than the one the PDS saw. It also makes the client metadata document (cached publicly for 1h) and client identity depend on the untrusted Host header."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 163,
+      "end_line": 176,
+      "message": "Login requests scope `atproto transition:generic`, which grants broad read/write access to the user's whole atproto account (posts, follows, etc.), although the CMS only needs identity (`atproto`). Combined with the DB-backed session store, the DPoP key plus access/refresh tokens for every user who logs in are persisted in `_plugin_storage` indefinitely: the callback never revokes or deletes the atproto session after establishing the EmDash session. A DB leak or any code with plugin-storage access gets usable full-access tokens for users' Bluesky accounts. Request the minimal scope and drop/revoke the session after the callback. client-metadata.ts hardcodes the same scope."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 59,
+      "end_line": 102,
+      "message": "Module-level mutable singletons (`_client`, `_currentStorage`) are shared by all concurrent requests in an isolate. `_currentStorage` is overwritten on every call and read lazily by the store getters during async OAuth operations, so request A's in-flight `authorize()`/`callback()` can end up using request B's per-request DB binding (on Workers this can throw cross-request I/O errors or read with the wrong D1 session/consistency). The client is also cached for a single baseUrl and rebuilt whenever a different host is seen, so multi-host deployments thrash it. Storage should be passed per call rather than via a global."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/db-store.ts",
+      "start_line": 43,
+      "end_line": 53,
+      "message": "TTL handling is fragile and never garbage-collects. `set` copies a top-level `value.expiresAt` and `get` compares `expiresAt * 1000` to Date.now(), assuming the library stores seconds; if @atcute/oauth-node-client stores milliseconds (Date.now()-based) entries effectively never expire, and StoredSession has no top-level expiresAt so sessions get `null` (never expire). Expired rows are only deleted when the same key is read again, so abandoned login attempts (state rows) accumulate forever in `_plugin_storage`. There is no test covering expiry units or cleanup."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/login.ts",
+      "start_line": 16,
+      "end_line": 43,
+      "message": "Unauthenticated, un-rate-limited endpoint that for every POST performs server-side fetches to attacker-chosen hosts (https://<handle>/.well-known/atproto-did, DoH, did:web documents, the PDS/authorization-server metadata and PAR endpoint) and writes a new state row to the database. This is an SSRF-style request amplifier and an unbounded storage-growth/DoS vector (state rows are never reaped). The `handle` schema is only `string().trim().min(1)` with no length/format validation before being cast to ActorIdentifier. The same applies to routes/setup-admin.ts while setup is incomplete."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 133,
+      "end_line": 149,
+      "message": "Identity/email handling is unsound. Non-first users get a synthetic `<did>@atproto.invalid` address, so magic-link, recovery and notification emails silently go nowhere and the user list shows fake addresses. For the first user the address typed into the wizard (taken from unauthenticated `emdash:setup_state`, never verified by anyone) is stored with `emailVerified: true`, and because `findOrCreateOAuthUser` auto-links on a 'verified' email match, the DID is linked to any pre-existing user with that address. Conversely, there is no way to link an atproto identity to an existing passkey/GitHub user: once setup is complete an existing admin signing in with atproto either gets 'signup not allowed' (no allowlist) or a brand-new separate Subscriber account (allowlist), so adding `atproto()` to an existing site shows a login option that cannot work for existing users."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 170,
+      "end_line": 181,
+      "message": "The user's name is overwritten with the atproto displayName/handle on every login, clobbering a name set in the setup wizard or edited by the user/admin in the CMS (and for an auto-linked existing account). The write also happens before the `user.disabled` check, so disabled accounts are still mutated on each attempt."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 190,
+      "end_line": 213,
+      "message": "All failure paths redirect to /_emdash/admin/login, including when the flow was started from the setup wizard. SetupWizard added `?error=&message=` handling, but neither this callback nor the GitHub/Google callback ever redirects to /_emdash/admin/setup (only the OAuth initiation route looks at the referer). During setup the user is bounced from login back to the wizard at step 1 with the error dropped, and must redo the site step (re-running POST /setup and seeding). The `SetupStep` `onComplete` prop is never called (admin.tsx just `void`s it), and setup-admin.ts writes `step: \"atproto_admin\"`, which setup/status.ts does not recognise."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 205,
+      "end_line": 217,
+      "message": "The handle used for the `allowedHandles` check comes from a best-effort `com.atproto.server.getSession` call and silently falls back to the DID on any failure. A transient PDS error therefore turns into a hard 'Your account is not in the allowlist' rejection for a legitimately allowed user (the DID never matches a handle pattern), with only a console.warn. The handle should be taken from the resolved identity (DID document alsoKnownAs / the resolved actor) or the failure surfaced as a retryable error."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/admin/src/components/LoginPage.tsx",
+      "start_line": 206,
+      "end_line": 281,
+      "message": "Breaking change with no migration path/changeset: GitHub and Google buttons used to be rendered unconditionally (hardcoded OAUTH_PROVIDERS), now they only appear if the site adds `github()`/`google()` to `authProviders`. Existing sites that configured OAuth via env vars lose their login buttons after upgrading, while the backend routes stay active. Also: only providers exporting `LoginButton` are listed, so a provider that exports just `LoginForm` or `SetupStep` (allowed by AuthProviderAdminExports, where all exports are optional) is never reachable; the 'Or continue with' divider renders even with zero providers; the provider form view uses hardcoded atproto-specific copy ('Enter your handle to sign in.') and an untranslated 'Back to login'."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/core/src/astro/middleware.ts",
+      "start_line": 187,
+      "end_line": 201,
+      "message": "The 'fast path' skips runtime initialisation and the whole auth/setup middleware chain for any auth-provider route whose pattern is outside /_emdash, so `locals.emdash` (db, config) is undefined there. This is an undocumented contract on `AuthRouteDescriptor`: a third-party provider that injects e.g. a callback or webhook route outside /_emdash will silently run without database, auth or CSRF handling. Matching is also by exact string equality with the pattern, so dynamic patterns ([param]) or trailing-slash variants do not get the fast path and behave differently from the documented intent."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/package.json",
+      "start_line": 6,
+      "end_line": 13,
+      "message": "The package has no build step and `main`/`exports` point at raw TypeScript (`src/auth.ts`, `src/admin.tsx`, `./routes/*`). `atproto()` is meant to be imported from astro.config, which is loaded by Node with dependencies externalised; Node refuses to type-strip .ts under node_modules, so this only works inside the monorepo (workspace symlink) and breaks for a published install. The same applies to the new `emdash/auth/providers/github|google` and `emdash/api/route-utils|schemas` exports in packages/core/package.json that map to `./src/*.ts`. This PR itself merges validation (`findSourceExports`) that flags source-pointing exports as an error for plugins. Additionally core now peer-depends on `@emdash-cms/auth-atproto` (workspace:*) while auth-atproto peer-depends on `emdash`, a circular peer relationship, and the route modules self-import the package by name (`@emdash-cms/auth-atproto/oauth-client`) instead of relatively."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 31,
+      "end_line": 188,
+      "message": "The security-critical callback logic has no tests: allowlist evaluation (DID vs. handle, wildcard matching, independent handle verification), first-user/admin promotion, the no-allowlist 'deny signup' policy, defaultRole fallback, disabled-user handling and error mapping are all untested. The added tests only cover the descriptor shape, client construction and handle resolver. The same gap exists for the new setup-time admin path in the GitHub/Google callback and for the DB-backed store's TTL logic."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 57,
+      "end_line": 60,
+      "message": "[P1] Bind OAuth completion to the browser that initiated it. Both initiation routes store OAuth state globally without setting a browser-bound nonce, and this callback accepts only query parameters before setting the current browser's session. An attacker with an allowed account can complete authorization, intercept their unused callback URL, and make a victim visit it, logging the victim into the attacker's CMS account. Server-side PKCE does not prevent this because the callback retrieves the attacker's verifier from the shared store. Validate a nonce tied to the initiating browser before establishing the session; see [RFC 9700 \u00a74.7.1](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.7.1)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/core/src/astro/integration/index.ts",
+      "start_line": 210,
+      "end_line": 217,
+      "message": "[P1] This unconditionally disables Astro's CSRF protection for the entire host application, including deployments without a reverse proxy. EmDash's replacement checks cover selected EmDash routes, while ordinary site routes pass through handlePublicRouteAuth without an origin check. Consequently, existing application form handlers that relied on Astro's default protection now accept cross-origin submissions. Preserve the framework protection or provide equivalent coverage for all affected routes before disabling it. [Astro documents checkOrigin as the protection for SSR form submissions](https://v6.docs.astro.build/en/reference/configuration-reference/#securitycheckorigin)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/core/src/astro/routes/api/auth/mode.ts",
+      "start_line": 46,
+      "end_line": 46,
+      "message": "[P2] Report the effective development auth mode. With Cloudflare Access configured, this public endpoint returns cloudflare-access even in development, whereas handleEmDashAuth explicitly falls back to session authentication in DEV. LoginPage now successfully fetches this endpoint and immediately redirects to the dashboard; without a session, middleware redirects back to login, producing a continuous redirect/reload loop. Previously the unauthenticated manifest request failed and did not trigger this external-auth redirect."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/admin/src/components/RepeaterField.tsx",
+      "start_line": 69,
+      "end_line": 76,
+      "message": "[P2] Preserve item keys across edits. emitChange strips every _key before updating ContentEditor, which passes the new array back as value. This effect then calls ensureKeys, generating fresh Date.now()-based keys for every row. Ordinary keystrokes therefore remount the input components and lose focus; editing or reordering also invalidates collapsedItems. An in-memory check of these functions confirms that a parent update changes the key. Retain stable internal identities when synchronizing locally emitted values."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 188,
+      "end_line": 189,
+      "message": "[P2] Preserve the requested post-login destination through AT Protocol authorization. LoginPage receives a sanitized redirect URL, including /_emdash/admin/device?user_code=... during CLI authentication, but the provider form never forwards it and this callback always sends the user to the dashboard. An initially logged-out user choosing AT Protocol consequently never reaches device approval, leaving the CLI waiting until timeout. Carry the validated return path through OAuth state and use it after successful login."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 282919
+  }
+}

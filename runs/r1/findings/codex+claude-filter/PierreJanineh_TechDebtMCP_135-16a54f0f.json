@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 266,
+      "end_line": 268,
+      "message": "Validate flag types before normalizing them: When a `.techdebtrc.json` custom pattern contains non-string flags such as `\"flags\": 123`, `validate_config` now throws instead of returning a validation report. Its `isCustomPatternShape()` guard checks required fields but not `flags`, so this `.replace()` executes outside the try/catch. The base version returned a validation error for this input; the current version produces an internal MCP error and aborts validation of the remaining configuration. Reject non-string flags before normalization and return the error through the existing validation result."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 138,
+      "end_line": 153,
+      "message": "The core ReDoS vulnerability this PR claims to fix remains fully open. The guards added \u2014 a 1,000-char pattern cap, a `gimsuy` flag allowlist, and a 500,000-byte input cap \u2014 do not address catastrophic backtracking, which is the actual ReDoS mechanism. A short, allowlist-clean pattern such as `(a+)+$` (11 chars, no flags) is accepted by `validatePattern` and `add_custom_rule`, then compiled here and run via `regex.exec` per line in `matchLineIssues`. Against input like 35\u201340 `a` characters followed by a non-`a` (well under the 500,000 cap), `execute_custom_rules` hangs with exponential backtracking and pegs the event loop. The CHANGELOG.md:22 claim 'preventing ReDoS attacks (#127)' and the PR title are therefore misleading: input/pattern-length caps bound memory, not matching time. Effective mitigation requires a matching timeout, a re-DoS-safe engine (e.g. RE2), or static pattern-safety analysis \u2014 none of which is present."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 176040
+  }
+}

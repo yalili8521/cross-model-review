@@ -1,0 +1,31 @@
+{
+  "run": "r1",
+  "set": "test (25 PRs)",
+  "started": "2026-11-24 PT",
+  "codex": {
+    "cli": "codex-cli 0.172.0",
+    "model": "gpt-6-astra (account default from ~/.codex/config.toml at run time)",
+    "effort": "high (passed as -c model_reasoning_effort, overriding the config.toml default of medium)",
+    "invocation": "codex exec --cd <repo> -s read-only --ephemeral --ignore-rules review --base <base> --title <title>",
+    "status": "quota-bound: ChatGPT Plus 5-hour and weekly caps; retried across windows by drive.py, one successful pass per PR"
+  },
+  "claude": {
+    "cli": "2.1.207 (Claude Code)",
+    "model": "claude-opus-4-8[1m] (account default; probed via `claude -p` modelUsage on 2026-11-25; the harness passes no --model)",
+    "permission_mode": "dontAsk",
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "status": "single arm 25/25 on 2026-11-25; second-opinion arms in progress"
+  },
+  "judge": {
+    "planned": "ReviewBench npm run judge, provider anthropic, model claude-sonnet-5",
+    "status": "interim judge passes at 8 and 14 PRs (claude arm at 25); final = one pass per arm at 25"
+  },
+  "reviewbench_commit": "86b8fd6"
+}

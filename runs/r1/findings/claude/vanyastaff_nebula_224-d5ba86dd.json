@@ -1,0 +1,49 @@
+{
+  "pr": {
+    "repo": "https://github.com/vanyastaff/nebula",
+    "pr_number": 224,
+    "base": "c4879eb1c460e45c11ce28e3e8a305194023b64e",
+    "head": "d5ba86dd1014b79e263d93a1e324eeec0d0b306c"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 130,
+      "end_line": 152,
+      "message": "Lazy re-encryption on get() returns a stale version. After the CompareAndSwap put at lines 137-149 succeeds, the backing store bumps the record to credential.version + 1, but get() discards the put result (Ok(_) => {}) and returns the original `credential` struct still carrying the pre-rotation version. A caller that uses the returned version for optimistic concurrency (e.g. the refresh/CAS path, or any external read-modify-write) will then hit a spurious VersionConflict even though it made no change, because a read silently mutated the record and invalidated the version token the caller holds. The updated StoredCredential returned by inner.put should be propagated instead."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 86,
+      "end_line": 102,
+      "message": "with_keys() does not register the empty-string legacy alias that new() does (line 69). Pre-rotation records deserialize with key_id == \"\" (via #[serde(default)]), and data written by the public crypto::encrypt/encrypt_with_aad also carries key_id == \"\". A layer built with new() can decrypt and lazily rotate those records because it maps \"\" to the key, but the moment an operator switches to multi-key rotation via with_keys(), key_for_id(\"\") returns a hard StoreError::Backend and every not-yet-rotated legacy record becomes undecryptable. This defeats the documented migration path precisely at the point rotation is introduced."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/context.rs",
+      "start_line": 203,
+      "end_line": 217,
+      "message": "resolve_scheme() is now passed format!(\"{:?}\", S::pattern()) instead of the previously-unique S::KIND. AuthPattern is a coarse classification shared by many scheme types (the doc itself lists SecretToken as covering API key, bearer token, and session token), so a resolver can no longer use this argument to disambiguate which concrete scheme to materialize \u2014 two distinct scheme types that map to the same pattern are indistinguishable to the resolver. The old KIND contract guaranteed a one-to-one scheme identifier; this silently weakens the composition contract (the parameter is still named/documented as expected_kind)."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/snapshot.rs",
+      "start_line": 165,
+      "end_line": 171,
+      "message": "scheme_pattern stores the AuthPattern debug string (set at line 152) rather than a unique scheme identifier, so SchemeMismatch diagnostics are misleading: when a stored scheme and the requested S share a pattern (common \u2014 e.g. two SecretToken-pattern schemes), a genuine type mismatch that downcast_ref correctly rejects produces the nonsensical error \"scheme mismatch: expected SecretToken, got SecretToken\". The error no longer tells the operator which concrete types actually differed."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/description.rs",
+      "start_line": 63,
+      "end_line": 63,
+      "message": "The new required `pattern` field is added to the Serialize/Deserialize CredentialDescription without #[serde(default)]. CredentialDescription is a serializable contract shared with the API/desktop layers, so any previously-serialized or cached description (which has no `pattern` key) now fails to deserialize. This is inconsistent with the analogous EncryptedData.key_id field, which was deliberately given #[serde(default)] in this same PR for migration compatibility; pattern should do the same (or document the serialized-contract break)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 321968
+  }
+}

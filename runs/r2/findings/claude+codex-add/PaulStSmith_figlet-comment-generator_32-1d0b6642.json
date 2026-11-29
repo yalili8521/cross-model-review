@@ -1,0 +1,98 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 209,
+      "end_line": 243,
+      "message": "The schema header lines are PowerShell double-quoted strings containing `$schema`, which PowerShell interpolates as an (undefined) variable. The generated manifests get `# yaml-language-server: =https://aka.ms/...` instead of `# yaml-language-server: $schema=https://...`, so the header the winget-pkgs pipeline requires (the stated reason for this change) is malformed in all three manifests. Needs a backtick escape (`` `$schema ``) or single-quoted strings."
+    },
+    {
+      "producer": "claude+codex",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 243,
+      "end_line": 265,
+      "message": "The rewritten installer manifest drops `PortableCommandAlias: figprint` from NestedInstallerFiles (it was present before), so the winget install no longer registers the `figprint` alias explicitly. The ChangeLog entry claims the opposite (\"Define FIGPrint.exe as the nested installer file with figprint as the portable command alias\"). There is also a stray blank line in the middle of the string array between the x64 and arm64 entries."
+    },
+    {
+      "producer": "claude+codex",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 7,
+      "end_line": 8,
+      "message": "Publish path filters were narrowed to source files only (`FIGPrint/**/*.cs`; likewise `FIGLet/**/*.cs`, `FIGLet.Python/**/*.py`, `FIGLet.TS/**/*.ts(x)`, `FIGLet.VSCodeExtension/**/*.ts(x)` in the other publish workflows). A PR that changes only the version or packaging files (.csproj `<Version>`, pyproject.toml, package.json, .vsixmanifest, embedded .flf fonts, README, XAML/resources) or the workflow itself no longer triggers a publish, so version bumps and non-code fixes are silently never released. Since the workflows skip when the tag already exists, .cs-only changes without a version bump do nothing while version-bump-only PRs don't trigger at all. FIGPrint also depends on the FIGLet library but `FIGLet/**` is not in its filter."
+    },
+    {
+      "producer": "claude+codex",
+      "file": ".github/workflows/publish-vscode-extension.yml",
+      "start_line": 7,
+      "end_line": 9,
+      "message": "Path filter now only matches `*.ts`/`*.tsx` under FIGLet.VSCodeExtension. Changes to package.json (version, contributed commands/settings \u2014 e.g. this PR's own removal of `figlet.defaultFont`/`selectDefaultFont`), webpack config, resources/fonts, README or CSS no longer trigger a marketplace publish; the workflow-file trigger was also removed. A manifest-only release can no longer be shipped except via manual dispatch."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/src/BannerUtils.ts",
+      "start_line": 60,
+      "end_line": 76,
+      "message": "Behavior regression unrelated to the PR's purpose: the banner is now always inserted at column 0 of the cursor line and the `editor.selection.isEmpty`/`replace` branch was removed, so a non-empty selection is no longer replaced by the banner (the selected text is left in place and the banner is inserted above it). With a multi-line selection, the indentation and the insertion line are taken from `selection.active`, which may be the end or start of the selection depending on selection direction, giving inconsistent placement. The JSDoc still says \"Inserts a commented banner at the current cursor position\". No tests cover the new behavior."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/src/FigletPanel.ts",
+      "start_line": 227,
+      "end_line": 227,
+      "message": "`lastFontUsed` is persisted from the unvalidated webview message before rendering/insertion and regardless of whether the font was actually found (`fontInfo` may be undefined, in which case the default font is rendered but the unknown name is still stored). It is also stored if render/insert subsequently throws. The update should happen after a successful insert and only for a font that resolved; additionally, the awaited globalState write delays the insertion and a rejection there prevents the banner from being inserted at all."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/src/FigletPanel.ts",
+      "start_line": 185,
+      "end_line": 189,
+      "message": "Allow-listing the entire `github.com` host lets the webview ask the host to open any https://github.com/... URL (any user/repo/gist/raw-hosted content), which considerably weakens the openExternal allow-list. The fix only needs the project's issues URL; restrict by path prefix (e.g. `/PaulStSmith/figlet-comment-generator/`) or hard-code the allowed URL."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/package.json",
+      "start_line": 109,
+      "end_line": 112,
+      "message": "`figlet.defaultFont` setting and the `figlet.selectDefaultFont` command are removed outright with no migration: users who configured a default font silently lose it (the panel now falls back to `small` until a banner is inserted, since `lastFontUsed` is not seeded from the old setting), any keybinding to the removed command breaks, and the stale value remains in users' settings.json flagged as unknown. This is a breaking, user-visible change bundled into a PR titled as a link bug fix, with no version bump; docs (CLAUDE.md settings list still documents `defaultFont`) were not updated."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/src/webview/SettingsApp.tsx",
+      "start_line": 264,
+      "end_line": 266,
+      "message": "After removing `defaultFont`, the settings panel's font table is still selectable (`handleFontRowClick` sets `selectedFont`) but the selection is no longer saved anywhere; it only drives the preview. Users who previously picked the default font by clicking a row and pressing Save now get no effect and no indication of that, and the initial selection is always hard-coded to 'small' rather than the last used font. The UI should either be relabelled as preview-only or seeded from/persisted to `lastFontUsed`."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/src/LanguageCommentStyles.ts",
+      "start_line": 72,
+      "end_line": 75,
+      "message": "New enum member is named `BATCHFile` (inconsistent with the `BatchFile` static property and with the ChangeLog, which says `BatchFile` was added to the `CommentStyle` enum), and the change is made only in the TypeScript file. The project rule requires language/comment-style changes to be mirrored in `FIGLet.VisualStudioExtension/LanguageCommentStyles.cs`, which still uses `CommentStyle.Custom` for dos/batch, so the two enums now diverge (different members/ordinals)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "FIGLet.VSCodeExtension/tsconfig.json",
+      "start_line": 11,
+      "end_line": 17,
+      "message": "An explicit `types` list disables automatic inclusion of all other `@types/*` packages and forces these global typings into every file of the single program: mocha globals (`describe`, `it`) and Node globals become visible in webview/React code, and `react`/`react-dom` types in extension-host code, hiding real environment errors. Any other ambient @types package used now or later (e.g. webpack-env, test runners) silently stops being picked up, and the build fails outright if any listed package is not installed (e.g. production-only install). Separate tsconfigs for host, webview and tests would be safer."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "ChangeLog-2026.md",
+      "start_line": 9,
+      "end_line": 13,
+      "message": "ChangeLog entries do not match the actual commits/state: the 'docs(license)' ASCII-art entry is listed although the head history contains 'docs(license): reverted ASCII art header' (not recorded), and the latest commits (tsconfig @types fix, BATCHFile\u2192BatchFile rename, await globalState update, banner insertion position change) have no entries. The 'feat(config)' entry also says `figlet.inspectConfig` was added to the command palette, though it already existed. Project rules require entries to be taken verbatim from git commit messages, newest first."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 87456
+  }
+}

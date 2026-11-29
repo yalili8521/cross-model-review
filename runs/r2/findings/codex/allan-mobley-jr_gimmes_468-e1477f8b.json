@@ -1,0 +1,21 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 83,
+      "message": "Exclude historical volume from the activity reset: When `volume_24h` is zero, `volume` falls back to lifetime volume, so a market with 500 historical trades and unchanged price/open interest now resets its stale count forever despite having no recent trading activity. Moreover, `filter_markets()` uses the same volume expression with a default minimum of 100, making this new check always true for default scanner candidates. A seven-cycle reproduction skips this inactive market on the base version but keeps it with count zero after this change. Preserve zero recent volume as inactivity, or use a cumulative-volume delta rather than its absolute historical total."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 56051
+  }
+}

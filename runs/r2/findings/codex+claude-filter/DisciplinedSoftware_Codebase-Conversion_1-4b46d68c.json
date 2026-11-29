@@ -1,0 +1,255 @@
+{
+  "pr": {
+    "repo": "https://github.com/DisciplinedSoftware/Codebase-Conversion",
+    "pr_number": 1,
+    "base": "ed10728c91f7858a0bd95a97c754f4bd6c0487ec",
+    "head": "4b46d68c215dd2448a62f751e81218a0da789165"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/strategies/hybrid.py",
+      "start_line": 165,
+      "end_line": 168,
+      "message": "Preserve function declarations following f2c comments: f2c emits subroutine definitions beginning with `/* Subroutine */ int dgemm_(...)`. This filter removes the entire declaration, so `_build_unsafe_rust` never enters the function body and produces an empty Rust function. Consequently, the default offline conversion can compile successfully while performing no computation. Remove comment text without discarding the declaration."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/fetcher.py",
+      "start_line": 81,
+      "end_line": 85,
+      "message": "Reject archive links that escape the extraction directory: On supported Python versions with unrestricted default extraction, including the Python 3.12 devcontainer, checking member names before extraction does not prevent symlink traversal. An archive can contain a symlink to an outside directory followed by a file beneath that link; both names pass this check before extraction creates the link. Because the tarball is downloaded over HTTP, a substituted archive can overwrite files outside the output directory. Use a safe extraction filter or reject links and other non-regular members."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 763,
+      "end_line": 768,
+      "message": "Require completed comparisons before passing accuracy checks: When the Rust crate fails to build, callers pass `crate_dir=None`, yet this branch marks accuracy as passed whenever the Fortran reference runs. Missing binaries and output-length mismatches also do not count as failures, allowing partially executed suites to pass. In-memory checks reproduced both cases. Report these cases as failed or explicitly skipped, and only pass a suite whose required numerical comparisons completed successfully."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/benchmarker.py",
+      "start_line": 183,
+      "end_line": 186,
+      "message": "Execute the converted routine inside the Rust benchmark: The generated benchmark comments out the function call and times only `black_box` on an array reference. Nevertheless, `run_benchmark` reports that duration as Rust execution time and computes a speedup against actual Fortran computation. Every reported comparison is therefore invalid. Import and invoke the converted function, preserving observable results, or report the Rust benchmark as unavailable."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/parser.py",
+      "start_line": 141,
+      "end_line": 142,
+      "message": "Join continuation lines before extracting routine arguments: For a fixed-form routine header whose closing parenthesis occurs on a continuation line, `_extract_args(line)` returns an empty list. A continued DGEMM header reproduces this directly. Hybrid conversion then generates a zero-argument function, and the test harness calls the Fortran routine without its required arguments. Parse the complete logical header rather than only its first physical line."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 556,
+      "end_line": 560,
+      "message": "Match the Fortran and Rust output ordering: For functions such as DDOT, the Fortran driver prints the argument arrays first and the return value last, whereas this Rust template prints the return value first. The comparator compares positions directly, so even a correct translation fails accuracy checks. Emit arrays and the function result in the same order in both drivers."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 395,
+      "end_line": 396,
+      "message": "Generate valid values for each BLAS character argument: Assigning `'N'` to every character argument produces invalid inputs for routines using `UPLO` or `SIDE`: these require `U/L` and `L/R`, respectively. Functions exposed by the CLI, including DSYMM and DTRSM, therefore enter XERBLA instead of performing the operation. Choose valid argument-specific values consistently in the accuracy and benchmark drivers."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 205,
+      "end_line": 209,
+      "message": "Allocate assumed-size arrays using their required extents: Using four elements for every `*` dimension underallocates supported BLAS inputs. For example, DSPR with the generated `N=4` requires ten elements in packed array `AP(*)`, but both drivers allocate four. Once valid flags are supplied, the reference can write beyond its allocation and the Rust implementation can panic. Derive required extents from routine semantics or explicitly skip unsupported layouts."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 376,
+      "end_line": 380,
+      "message": "Preserve REAL precision in generated reference arguments: `array_args` includes both REAL and DOUBLE PRECISION arrays, but this declaration converts both to DOUBLE PRECISION. DSDOT, which is in the selectable function list, expects REAL arrays; its reference routine consequently interprets double-precision storage as single-precision elements. The generated reference no longer computes the intended inputs. Preserve each Fortran argument's declared precision and initialize matching Rust inputs."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 597,
+      "end_line": 600,
+      "message": "Support mutable scalar outputs in the accuracy drivers: DROTG and DROTMG, both included in the default ten-function selection, modify scalar arguments. This generator passes every real scalar by value, while the Fortran driver omits scalar outputs entirely. A correct mutable-reference Rust signature therefore fails to compile, and a value-only stub cannot be checked for the actual output changes. Model scalar output arguments and compare their post-call values."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/strategies/llm_first.py",
+      "start_line": 100,
+      "end_line": 106,
+      "message": "Derive conversion success from the final validation result: After all compile-and-repair attempts fail, this method still returns `success=True`; an in-memory test with three failed checks confirms it. Agentic conversion has the same unconditional status, and Hybrid also marks unimplemented fallback stubs successful. The CLI and reports consequently label unusable conversions as successful. Preserve a failure or incomplete status instead of equating generated text with successful conversion."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/llm_client.py",
+      "start_line": 186,
+      "end_line": 189,
+      "message": "Allow explicitly configured keyless local model endpoints: The documented Ollama configuration permits an omitted API key, but `is_available` returns false without one. All strategies then skip the configured server or fall back, and `chat` rejects the request before contacting it. Availability should account for keyless `openai_compatible` endpoints rather than requiring a bearer token for every provider."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "setup.py",
+      "start_line": 6,
+      "end_line": 6,
+      "message": "Include the entry-point module in installed distributions: The console script imports `convert:main`, but `find_packages()` only includes package directories and does not package the top-level `convert.py`. A non-editable installation therefore installs an entry point that raises `ModuleNotFoundError` outside the checkout. Include `convert` through `py_modules` or move the entry point into the installed package."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "convert.py",
+      "start_line": 265,
+      "end_line": 267,
+      "message": "Return a failing exit status when the CI pipeline fails: The non-interactive pipeline returns normally regardless of conversion, build, test, or accuracy failures. A mocked run where all four failed still returned normally, so the documented CI invocation exits successfully and cannot enforce correctness. After writing the report, propagate failure through a nonzero exit status."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/rust_project.py",
+      "start_line": 52,
+      "end_line": 54,
+      "message": "Isolate generated examples between conversion runs: Scaffolding reuses the same crate directory but leaves previous `examples/accuracy_*.rs` files in place. Running once for DGEMM and then for another function leaves an example referencing a function no longer exported by the rewritten library; `cargo test` compiles examples and fails on that stale file. Remove obsolete pipeline-generated examples or use a fresh crate directory for each run."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "convert.py",
+      "start_line": 40,
+      "end_line": 42,
+      "message": "Normalize quoted dotenv values before populating the environment: For a normal entry such as `LLM_API_KEY=\"token\"`, this early loader preserves the quotes. The later `_load_dotenv` implementation knows how to strip them but refuses to overwrite an existing environment variable, leaving authentication broken. Quoted provider or endpoint values are similarly corrupted. Use the shared loader or apply the same normalization here."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 642,
+      "end_line": 644,
+      "message": "Locate the platform-specific Cargo executable: On Windows, Cargo produces `accuracy_<name>.exe`, but this code checks only the extensionless path and returns `None` even after a successful build. `_run_rust_bench` has the same problem, so neither Rust accuracy nor performance execution works on that platform. Use Cargo's reported executable path or append the platform executable suffix."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/reporter.py",
+      "start_line": 147,
+      "end_line": 147,
+      "message": "Write the Markdown report explicitly as UTF-8: On Windows installations using a legacy default encoding such as cp1252, this write raises `UnicodeEncodeError` because the report always includes Unicode status symbols. It aborts report generation before the HTML report is written. Specify UTF-8 here, as the HTML writer already does, and use it for generated source files containing Unicode as well."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/fetcher.py",
+      "start_line": 88,
+      "end_line": 89,
+      "message": "Exclude cached files from the tarball copy traversal: The recursive traversal includes `output_dir/fortran/blas` itself. If an individual download already populated the cache, copying that file onto its identical destination raises `SameFileError` and aborts the entire loop. When cached files are visited first, newly extracted routines never reach the cache, defeating the fallback for partially successful downloads. Restrict copying to extracted archive members or skip identical source and destination paths."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 493,
+      "end_line": 496,
+      "message": "Deduplicate support files on case-insensitive filesystems: On Windows, both `lsame.f` and `LSAME.f` resolve to the same cached file, as do the XERBLA variants. This helper consequently passes each source twice to gfortran, causing duplicate symbol definitions when linking accuracy and benchmark drivers. Deduplicate by filesystem identity or select only one casing for each helper."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/fetcher.py",
+      "start_line": 118,
+      "end_line": 131,
+      "message": "The \"more reliable\" GitHub source can never succeed: the URL is built with `fn.upper()` (`.../BLAS/SRC/DGEMM.f`), but the files in Reference-LAPACK are lowercase (`dgemm.f`) and raw.githubusercontent.com is case-sensitive, so every request 404s. All sources are therefore silently fetched from the plain-HTTP netlib fallback (`http://www.netlib.org/blas/`), i.e. unauthenticated code that is then compiled and executed locally. Use the lowercase name for the HTTPS source and prefer https for netlib."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/fetcher.py",
+      "start_line": 20,
+      "end_line": 35,
+      "message": "Several listed routines no longer exist as fixed-form `.f` files in current reference BLAS (3.10+): `dnrm2`, `drotg` and `dznrm2` ship as `.f90`. The fetcher only requests `<name>.f`, and the tarball fallback only copies `rglob(\"*.f\")`, so these come back as \"not available\" (or, if an old mirror copy is found, differ from the 3.11 tarball). `dnrm2` is in BLAS_SAMPLE and `drotg` is in the first-10 default selection, and the parser/driver generator are fixed-form only. Either handle `.f90` or drop these from the selectable lists."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 735,
+      "end_line": 744,
+      "message": "NaN outputs can pass the accuracy check. `max(case_errors)` uses `>` comparisons, so a NaN error is only propagated if it is the first element; `max([0.0, nan])` returns `0.0`. A Rust translation that yields NaN (or a Fortran/Rust NaN mismatch) in any position but the first is reported as `max_abs_error=0.00e+00 OK`. Check `math.isnan`/`isfinite` on every element (and treat inf-inf) before taking the max."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/test_harness.py",
+      "start_line": 636,
+      "end_line": 647,
+      "message": "Subprocess failures are not handled, so one bad routine aborts the whole pipeline before any report is written. `subprocess.run(..., timeout=10)` raises `TimeoutExpired` when LLM-generated Rust loops forever (a realistic failure mode), and `cargo`/`gfortran` missing raises `FileNotFoundError`. Neither is caught here, in `_compile_run_fortran`, in benchmarker's `_run_*_bench`, in `rust_project.build_crate/test_crate/quick_check`, nor by the callers in convert.py/cli.py. Catch these and return a failed result for that function."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/benchmarker.py",
+      "start_line": 71,
+      "end_line": 77,
+      "message": "The Fortran timing is below the clock's resolution. With every dimension defaulting to 4 and `_REPS = 10`, the timed region is ~10 calls of a 4x4 kernel (well under a microsecond in total), while `CPU_TIME` typically has microsecond-or-coarser granularity. The measured value is 0 or pure noise; a 0.0 result is then treated as falsy, so `summary` says \"Incomplete benchmark data\" and the report prints N/A, and any non-zero value produces a meaningless speedup. Use realistic problem sizes and enough repetitions (or `SYSTEM_CLOCK` with a calibrated loop)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/benchmarker.py",
+      "start_line": 142,
+      "end_line": 143,
+      "message": "The benchmark driver always emits `CALL <NAME>(...)`, ignoring `routine.kind`. For FUNCTIONs (DDOT, DASUM, DNRM2, IDAMAX, DSDOT \u2014 several are in the sample list) this invokes a function as a subroutine, which is non-conforming Fortran (gfortran may reject it or the call has undefined behaviour and can be optimised differently). The accuracy driver already distinguishes functions via `_fortran_assign_call`; the benchmark needs the same handling, including the result/EXTERNAL declarations."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/strategies/hybrid.py",
+      "start_line": 83,
+      "end_line": 93,
+      "message": "The LLM polish result is written out verbatim: unlike strategies 1 and 2 it is not passed through `_strip_fences`, and the polish prompt does not forbid markdown, so a typical fenced reply (```rust ... ```) becomes the module source and the whole crate fails to build. Nothing verifies the polished code either \u2014 the module docstring and README promise a `cargo check` step for Strategy 3 that is never run \u2014 and the prompt does not require keeping the function name/signature that the accuracy example depends on. Strip fences, compile-check, and fall back to the unpolished source on failure."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/strategies/agentic.py",
+      "start_line": 132,
+      "end_line": 139,
+      "message": "The idiomisation pass runs after the compile/repair loop and its output replaces the verified source without being re-checked. A polish reply that no longer compiles (or renames/changes the signature) silently overwrites code that just passed `cargo check`, while `compiler_errors`/`repair_rounds` still describe the earlier version. This strategy also never applies `_ensure_top_level_pub_fn`, so a non-`pub` function compiles in `quick_check` (dead_code is allowed) but is not exported from the crate and the accuracy example cannot call it. Re-run the check after polishing and keep the pre-polish source if it fails."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/llm_client.py",
+      "start_line": 242,
+      "end_line": 245,
+      "message": "429 handling blocks for whatever the server says: `time.sleep(int(Retry-After))` has no upper bound, and GitHub Models returns very large Retry-After values once the daily quota is hit, so the pipeline (including the CI mode) can hang for hours per attempt, times three attempts, times every LLM call. If the final attempt is also a 429, `last_exc` is never set and the error reads \"failed after 3 attempts: None\". Cap the wait, record the rate-limit as the failure cause, and fail fast when the delay exceeds a threshold."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/parser.py",
+      "start_line": 94,
+      "end_line": 99,
+      "message": "The call extraction treats any identifier of two or more characters followed by `(` as a call. That matches the routine's own header line (`SUBROUTINE DGEMM(` yields DGEMM), so every routine gets a self-edge in the call graph (rendered as `DGEMM -> DGEMM, ...`, and `topological_order` then sees every routine as part of a cycle), and it matches array references and declarations such as `DX(`, `DY(`, `AP(`, `TEMP(`. These bogus names are also sent to the LLM as \"This routine calls: ...\". Exclude the header, the routine's own name, and declared arrays/arguments."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "convert.py",
+      "start_line": 254,
+      "end_line": 264,
+      "message": "The non-interactive/CI path calls `generate_report` with the default `open_browser=True`, so a headless run tries to launch a web browser. On a CI box or SSH session this can spawn a blocking text-mode browser or stall on `xdg-open`, and it is never desirable for a mode documented as prompt-free. Pass `open_browser=False` here (and ideally make it opt-in for the wizard too)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "fortran_to_rust/strategies/llm_first.py",
+      "start_line": 55,
+      "end_line": 61,
+      "message": "The README and module docstring say the routine is fed to the LLM in chunks of at most 200 lines, but `routine.chunks` is never used: the whole source is sent in one request with `max_tokens=4096`, and `chat()` never inspects `finish_reason`. For longer routines (the level-2/3 banded and triangular routines) the reply is truncated mid-function and the truncated text is treated as the translation, burning the repair rounds on an unfixable syntax error. Either implement the chunking or detect `finish_reason == \"length\"` and raise the token limit/continue."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "convert.py",
+      "start_line": 13,
+      "end_line": 23,
+      "message": "The CLI help is inaccurate in ways that change behaviour for users. `--functions N` is documented as \"a random sample of that size\" but `_parse_functions_arg` returns the first N entries of BLAS_FUNCTIONS (and silently turns 0 or negative values into 1); the default applies in all modes, not only with `--non-interactive`; and the documented providers/default (`copilot | openai | openai_compatible`, default copilot) disagree with llm_client (`github_models` default). `LLM_BASE_URL` is described as a base URL but is used as the full chat-completions endpoint, so a conventional value like `http://localhost:11434/v1` returns 404."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "README.md",
+      "start_line": 168,
+      "end_line": 172,
+      "message": "The PR adds roughly 3,500 lines of parsing, code generation and comparison logic with no automated tests (\"once tests are added\"), and the only smoke test needs network, gfortran and cargo. Most of the defects found in review (argument parsing, driver output ordering, NaN handling, call extraction, fence stripping) are pure functions that are cheap to unit-test offline with the embedded DGEMM source. Add at least parser/driver-generator/comparator unit tests before relying on the reported accuracy numbers."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 168279,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

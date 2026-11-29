@@ -1,0 +1,91 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "claude+codex-filter",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 6,
+      "end_line": 11,
+      "message": "The Codex instruction file relies on `@AGENT-PERSONA.md`, `@USER-PERSONA.md`, `@INSTRUCTIONS.md`, `@CODEX-EXTENSIONS.md` references, but Codex CLI does not expand `@file` imports in AGENTS.md (that is a Claude Code / Gemini memory-import feature). In Codex these are just literal text, so the shared laws/constraints/workflow/persona are never actually loaded into context (at best the model may or may not decide to go read files relative to an unknown directory). The Codex install is effectively a no-op for instructions; content needs to be inlined/concatenated at install time for Codex."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "scripts/install.sh",
+      "start_line": 331,
+      "end_line": 339,
+      "message": "sync_directory is now called twice for the same destination directory (shared skills/agents in phases 2-3, then tool-specific skills/agents in phase 5), but each call treats its own source as the only source of truth. Consequences: (a) the 'exists in ~/.<tool> but not in <label> source (keeping)' warning fires for every item that came from the other source as soon as a tool has both shared and tool-specific skills/agents, producing false orphan warnings; (b) if the same item name exists in both shared and tool-specific sources, phase 2 and phase 5 hash-compare against different sources, so every run reports it as changed twice and with --yes rewrites it back and forth (rm -rf + copy) and inflates the 'Updated' count, never converging to 'up to date'. The same override ping-pong applies to sync_templates in phases 1 and 4 for a same-named *.md.template. The 'tool-specific overrides' described in the header are not actually implemented as overrides."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "scripts/install.sh",
+      "start_line": 4,
+      "end_line": 7,
+      "message": "New hard requirement on Bash 4+ (only for `declare -A` counters) breaks the installer on stock macOS, where /bin/bash is 3.2 and `#!/usr/bin/env bash` resolves to it unless the user has installed and PATH-prioritised a newer bash. The previous script ran on macOS out of the box, and the script itself targets macOS users (brew hints). This is a regression in portability for a trivial feature; the per-tool counters could be done without associative arrays. The requirement is also not documented in AGENTS.md/README prerequisites."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "scripts/install.sh",
+      "start_line": 554,
+      "end_line": 566,
+      "message": "The summary prints '-- <tool> (not detected, skipped) --' for every tool not in TOOLS, including when the user explicitly excluded it with --tools=. E.g. `--tools=codex` on a machine with ~/.claude reports 'claude (not detected, skipped)', which is false and misleading; the message should distinguish 'not selected' from 'not detected'."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "scripts/install.sh",
+      "start_line": 128,
+      "end_line": 143,
+      "message": "--tools parsing is fragile: entries are not trimmed or de-duplicated, so `--tools=claude,claude` runs the full install twice for the same tool (double prompts, doubled counters, summary printed twice), `--tools='claude, codex'` fails with 'Unknown tool:  codex', and `--tools=` (empty value) silently falls back to auto-detect instead of erroring because the check is `-n \"$TOOLS_OVERRIDE\"`. A value like `--tools=,` yields an empty TOOLS array and the script proceeds to 'Done.' having installed nothing (and on bash < 4.4 `${TOOLS[@]}` on an empty array aborts under `set -u`)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/user/.agents/INSTRUCTIONS.md.template",
+      "start_line": 17,
+      "end_line": 36,
+      "message": "The file is billed as 'Tool-agnostic principles for all AI coding assistants' and is installed into Codex and Gemini, but it contains Claude Code-specific instructions: 'Plan mode', writing specs in a 'bead', 'Subagents', invoking the `self-improving-agent` skill, and `verification-before-completion` (a skill from the Claude-only obra/superpowers plugin), plus context7 MCP. In Codex/Gemini these reference mechanisms/skills that do not exist, so the agents are told to use capabilities they don't have. These belong in CLAUDE-EXTENSIONS (as was done for delegation/beads) or need to be reworded generically."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/user/.agents/INSTRUCTIONS.md.template",
+      "start_line": 33,
+      "end_line": 33,
+      "message": "The 'Decide, don't defer' rule was silently reworded during what is presented as a pure extraction/move from the Claude AGENTS.md template: the original scoped it to 'When presenting plans or designs for review', the new text applies to all implementation decisions and adds 'Don't ask clarifying questions for decisions you can reasonably make yourself'. This is a behavioural change for existing Claude users hidden inside a refactor and should be called out or reverted to keep the move content-preserving."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/user/.claude/CLAUDE-EXTENSIONS.md.template",
+      "start_line": 3,
+      "end_line": 4,
+      "message": "The explanatory prose contains a live `@INSTRUCTIONS.md` import. AGENTS.md already imports @INSTRUCTIONS.md and then @CLAUDE-EXTENSIONS.md, so Claude Code's recursive import resolution pulls INSTRUCTIONS.md in a second time via this file (duplicate context / wasted tokens, and it counts against the import depth limit). The mention should be plain text or backticked (`INSTRUCTIONS.md`) rather than an @-import."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/user/.agents/skills/self-improving-agent/SKILL.md",
+      "start_line": 34,
+      "end_line": 38,
+      "message": "Now that this skill is installed for Codex and Gemini, its persistence destinations are incorrect: cross-project corrections are written to ~/.claude/AGENTS.md and contextual notes to Claude's memory directory. Following the skill therefore modifies another tool's configuration without making the correction persist for the active tool. Select instruction and memory destinations appropriate to the invoking tool, or keep this version Claude-specific."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "README.md",
+      "start_line": 108,
+      "end_line": 117,
+      "message": "The documented manual installation is broken by the directory moves: the agents, skills, and persona sources referenced here no longer exist under src/user/.claude. It also omits INSTRUCTIONS.md and CLAUDE-EXTENSIONS.md, which the replacement AGENTS.md now requires. Following these commands produces copy failures and an incomplete instruction installation. Update both the manual and project-level examples for the new layout and dependencies."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "scripts/install.sh",
+      "start_line": 477,
+      "end_line": 480,
+      "message": "The new Codex installation ignores CODEX_HOME. With CODEX_HOME pointing elsewhere, even an explicit --tools=codex writes into ~/.codex and reports success while leaving the active Codex configuration untouched; auto-detection likewise checks the wrong directory. Resolve the Codex destination from CODEX_HOME, falling back to ~/.codex, and use it consistently for detection and installation. Codex documents this lookup in its [AGENTS.md guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 114233
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "pr": {
+    "repo": "https://github.com/Marvell-Consulting/statswales-frontend",
+    "pr_number": 626,
+    "base": "c1707c79a5a947cf7c6912af3ad00848c42a28e0",
+    "head": "30ba27a5f20318f12fe74f26059d8b62d62874e9"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/consumer/services/consumer-api.ts",
+      "start_line": 227,
+      "end_line": 228,
+      "message": "`language as Locale` is an unchecked cast of attacker-controlled input that now reaches the outgoing `Accept-Language` header. On the GET route (`/:datasetId/download/:filterId`) the controller takes `req.query.download_language?.toString()` with no validation (the `downloadLanguageValidator` only runs on the POST body), so a crafted link such as `?download_language=%E4%BD%A0` (non-Latin-1) or a value containing CR/LF makes Node's fetch throw a TypeError for an invalid header value, which `fetch()` turns into an UnknownException/500. Before this change the value only went into the URL-encoded query string and was then overwritten by `this.lang`, so it never reached the backend at all. Arbitrary values (e.g. `fr`, or `a,b` from a repeated param) are now also forwarded as `lang=` to the backend and become part of the Front Door cache key. Validate against `Object.values(Locale)` (fall back to `req.language` or 400) before passing it to `fetch`; same applies to `downloadPublishedPivotData` at line 241."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/publisher/services/publisher-api.ts",
+      "start_line": 931,
+      "end_line": 932,
+      "message": "Same unchecked `language as Locale` cast as the consumer API: `downloadCubePreview`'s GET path in `publisher/controllers/publish.ts` (line 761) reads `req.query.download_language` unvalidated and it is now placed verbatim in the `Accept-Language` header and `lang` query of the backend request. A non-Latin-1 or CR/LF-containing value makes fetch throw (500), and unsupported locales are forwarded to the backend. Validate the value against the `Locale` enum rather than casting. Also note there is no test covering this publisher preview path or the consumer pivot download path; the new e2e test only exercises the non-pivot consumer CSV download."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "tests-e2e/consumer/dataset-download.spec.ts",
+      "start_line": 204,
+      "end_line": 205,
+      "message": "The assertion `expect(cyHeaders).toContain(' - CY')` hard-codes a naming convention of the seeded fixture dataset (Welsh dimension names suffixed with ' - CY') without referencing it from the fixture, so the test fails for any other reason the fixture changes and gives no signal about why. It also only passes if the backend translates headers when `use_raw_column_names: true` is sent (the 'raw' view choice used here); if raw column names are fact-table names the two header rows are identical and the test fails regardless of the fix. Consider deriving the expected Welsh header from the fixture definition, and using the 'formatted' view choice or asserting on a translated data value."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 41542,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

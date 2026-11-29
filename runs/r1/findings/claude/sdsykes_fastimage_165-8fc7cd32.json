@@ -1,0 +1,49 @@
+{
+  "pr": {
+    "repo": "https://github.com/sdsykes/fastimage",
+    "pr_number": 165,
+    "base": "7a0dcf780e6d8cd7686520a3a1f57e7cd85b0b46",
+    "head": "8fc7cd32904240c2c841e70aef2ba5c3bb659ffd"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 42,
+      "message": "The JFIF APP0 branch returns immediately on the first JFIF segment and never consults the Exif APP1 segment. Many JPEGs (e.g. written by cameras/editors) carry a JFIF APP0 with units=0 and placeholder density 1x1 (aspect ratio only) while the true DPI lives in the Exif APP1 block. In that case this method returns [[1,1],:no_units] and silently discards the real Exif resolution, giving a misleading result."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 487,
+      "end_line": 489,
+      "message": "When parse_resolution returns nil (the common case: GIF, PSD, WEBP, PNG without pHYs, BMP core header, etc.), parse_packets raises CannotParseImage, conflating 'image legitimately has no resolution metadata' with 'image is unparseable/corrupt'. With options raise_on_failure:true, FastImage.resolution then raises CannotParseImage for perfectly valid images instead of returning nil as the documentation promises ('Returns nil if the image does not contain resolution information')."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 258,
+      "end_line": 262,
+      "message": "@resolution is never memoized for the common no-resolution case: parse_packets raises CannotParseImage (swallowed in fetch) before instance_variable_set runs, so defined?(@resolution) stays false. Every call to #resolution (and #resolution_units, which also calls #resolution) therefore re-fetches the entire source. For a network URL this repeats the HTTP fetch, and for a non-rewindable IO passed as the source the second fetch reads from an already-consumed stream."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 36,
+      "end_line": 36,
+      "message": "Numeric-type inconsistency: the JFIF path returns x/y density as Integers (unpack 'nn'), while the Exif path (exif.rb num.to_f/den) returns Floats. So FastImage.resolution returns [[72,72],...] for a JFIF-sourced value but [[72.0,72.0],...] for an Exif-sourced one for the same logical DPI, which breaks exact type checks/serialization by consumers (and is masked in the tests because == treats 72 and 72.0 as equal)."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 96,
+      "end_line": 96,
+      "message": "read_rational_resolution does 'next if skip_amount < 0', silently skipping an X/Y resolution rational whose data is stored at a file offset earlier than the current stream position. This is a legal TIFF/Exif layout (value data may precede the IFD), and when it occurs x_resolution/y_resolution stay nil and the image reports no resolution despite valid resolution tags being present."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 264160
+  }
+}

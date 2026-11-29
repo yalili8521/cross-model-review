@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/simnaut/emdash",
+    "pr_number": 2,
+    "base": "5beb0ddc334deb862ba90cedbf03f052b58e4974",
+    "head": "41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/client-metadata.ts",
+      "start_line": 13,
+      "end_line": 20,
+      "message": "The AT Protocol routes build client_id, redirect_uris and the authorize/callback base URL from the raw request origin (`new URL(request.url).origin` here, and `url.origin` in login.ts:28, setup-admin.ts:56, callback.ts:42) instead of `getPublicOrigin(url, config)`. This whole PR refactors the passkey and GitHub/Google flows to use getPublicOrigin precisely because behind a TLS-terminating reverse proxy the internal request origin (e.g. http://localhost:4321) differs from the public origin. The atproto package was missed, so in exactly that deployment the client-metadata document advertises an unreachable/wrong client_id and redirect_uri; the PDS cannot fetch the metadata and the redirect_uri will not match, breaking the OAuth flow. The GitHub/Google callback now registers redirect_uri from the public origin, making atproto inconsistent with the rest of the system."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/db-store.ts",
+      "start_line": 43,
+      "end_line": 52,
+      "message": "The DB-backed OAuth store derives TTL by reading a top-level numeric `expiresAt` off the stored value (`(value as {expiresAt?: number}).expiresAt ?? null`) and treating it as UNIX seconds (`Date.now() > entry.expiresAt * 1000`). @atcute/oauth-node-client's StoredState/StoredSession are not guaranteed to expose such a top-level field (the client manages token expiry internally), so expiresAt resolves to null and the TTL branch never fires: OAuth `states` and `sessions` rows are never expired or cleaned up and accumulate unbounded in `_plugin_storage`. (If the field exists but is in milliseconds, `* 1000` instead pushes expiry far into the future \u2014 same effect.) `clear()` further only removes up to 10000 rows, so even bulk cleanup is capped. The TTL/expiry logic is effectively dead unless the value shape happens to match the hard-coded seconds assumption."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 205,
+      "end_line": 216,
+      "message": "resolveAtprotoProfile falls back to `handle = did` when the getSession call fails (network/transient PDS error). In callback.ts:90 that handle is fed to verifyHandleDID for the handle allowlist check; a DID string has no '.' so verifyHandleDID returns null and handleAllowed stays false. A user who is legitimately permitted only via `allowedHandles` (no `allowedDIDs`) is therefore rejected with 'not in the allowlist' on any transient getSession failure, rather than the login being retried or failing closed with a transient-error message \u2014 a reliability hole in security-critical allowlist gating that can lock out all handle-allowlisted users during a brief PDS hiccup."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 362984
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 82,
+      "message": "The staleness filter is now effectively dead code in the real scan pipeline. check_staleness only receives candidates that already passed filter_markets, which requires the same volume expression (volume_24h, else volume) to be >= scanner.min_volume (default 100). With volume_floor=10, has_volume is therefore always True for every candidate under default config, so new_count is always reset to 0 and nothing is ever skipped. Staleness can only fire if a user sets min_volume below 10. The feature behind staleness_cycles is silently disabled rather than fixed."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 72,
+      "end_line": 79,
+      "message": "has_volume compares an absolute volume level against the floor, not activity since the previous scan. volume_24h is a rolling 24h total, so a market that traded 10+ contracts 23 hours ago counts as 'active' on every scan cycle for the next day. Worse, when volume_24h is 0 the code falls back to m.volume (lifetime cumulative volume), so a market with zero trades in the last 24h but any lifetime volume >= 10 can never become stale, which is exactly the dead market the filter is meant to catch. The stored entry['volume'] is no longer read at all; activity should be a delta against it (or use volume_24h only, without the lifetime fallback)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/gimmes/cli.py",
+      "start_line": 312,
+      "end_line": 315,
+      "message": "The new volume_floor parameter is not passed from the CLI and has no config field; the hard-coded default of 10 is unrelated to scanner.min_volume (default 100, applied upstream). The threshold that now decides whether the staleness filter does anything is not tunable and is not coordinated with the upstream volume filter, so staleness_cycles has no effect in a default setup."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/gimmes/config.py",
+      "start_line": 627,
+      "end_line": 630,
+      "message": "The staleness_cycles description is misleading. It says markets are skipped with 'no volume', but the check is a 24h/lifetime volume level below a hidden floor of 10 contracts, and since candidates must already have >= min_volume (default 100), the setting does nothing in practice. Users tuning staleness_cycles (e.g. 'Higher: more tolerant of quiet markets') will see no behaviour change."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 80,
+      "end_line": 80,
+      "message": "entry.get('open_interest', 0) for entries persisted by the previous version makes oi_changed True for any market with non-zero OI, so on the first scan after upgrade every accumulated staleness count in scan_staleness.json is reset to 0 and previously-skipped stale markets are re-admitted. Treating a missing key as 'unknown' (not a change) would preserve existing counts. Separately, any 1-contract OI change resets the count with no tolerance, while volume needs >= 10; the two activity signals are inconsistent."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "tests/unit/test_staleness.py",
+      "start_line": 113,
+      "end_line": 132,
+      "message": "Tests do not cover the realistic paths. The _market helper always sets volume and volume_24h to the same value, so the volume_24h == 0 fallback to lifetime volume (which makes dead markets permanently non-stale) is never exercised. There is no test running filter_markets + check_staleness together with default config, which would show the filter can never skip anything; the stale cases all use volume=0 or 9, values that filter_markets rejects before staleness is checked."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 62766
+  }
+}

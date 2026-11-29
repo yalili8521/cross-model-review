@@ -1,0 +1,66 @@
+{
+  "pr": {
+    "repo": "https://github.com/AY2526S2-CS2103T-W14-3/tp",
+    "pr_number": 152,
+    "base": "a27b3e40d94f92f229b9301a8a9d5207d9a5b0bb",
+    "head": "e0a9ce03c8c1cc839eaf409e2677b9abf2017b1f"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/main/java/seedu/address/model/AddressBook.java",
+      "start_line": 92,
+      "end_line": 98,
+      "message": "Notes are now stored and persisted, but there is still no way to delete one: `removeNote` is only called from tests, `Model` exposes no remove operation, and `DeleteNoteCommand.execute` is still a no-op that replies \"Delete note request received for date: ...\" and is not state-mutating. After this PR, `note d-/2026-03-24` (documented in the User Guide as \"Deletes a note by date\") appears to succeed while the note stays in the planner and in the JSON file; the only way to get rid of a note is `clear`. Either wire `removeNote` through `Model`/`DeleteNoteCommand` (with planner refresh and undo support) or make the command/UG say clearly that deletion is not implemented."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 29,
+      "end_line": 29,
+      "message": "`notes` is a `HashMap`, so the insertion order that `AddressBook` deliberately keeps with a `LinkedHashMap` is lost on every save and load. `ModelManager.updatePlannerNote` concatenates all matching notes in map iteration order, so when several notes apply to one day (e.g. an `everyday` note, an `every Tuesday` note and a one-time note) the merged planner note can show them in a different order after restarting the app than before, and the key order in the saved file is hash-dependent. Use a `LinkedHashMap` here (Jackson preserves JSON object order on read) so the order is stable across a round trip."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 69,
+      "end_line": 85,
+      "message": "Two different JSON keys that parse to the same `VisitDate` (e.g. \"2026-03-24\" and \"24/3/2026\", or \"e-tuesday\" and \"every tuesday\" in a hand-edited file) are silently collapsed by `addressBook.setNote`, and which one wins depends on `HashMap` iteration order; duplicate locations are rejected with an `IllegalValueException` just above, so this is inconsistent. Also none of the new failure paths are tested: there is no test for an invalid date key, a null note value, or a blank note value, and no JSON fixture containing a `notes` object (the only notes test round-trips through the model constructor, never through actual JSON deserialisation)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/java/seedu/address/logic/commands/NoteCommand.java",
+      "start_line": 41,
+      "end_line": 44,
+      "message": "`model.setNote` is a `Map.put`, so running `note` for a date that already has a note silently discards the existing text, yet the user is told \"New note recorded: ...\". There is no warning, no append, and nothing in the usage message or User Guide says that only one note per date is kept. Since the key is the `VisitDate` object, `d/2026-03-24` and `d/every Tuesday` are separate entries that are merged in the planner, while a second `d/2026-03-24` overwrites \u2014 an inconsistency users cannot predict. At minimum report that an existing note was replaced (and document it); ideally add a test for the overwrite case, which is currently untested."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docs/UserGuide.md",
+      "start_line": 335,
+      "end_line": 337,
+      "message": "The description was left stale while only the example was changed: it still says the note \"will be persisted in future milestones. Currently, it validates syntax via CLI and confirms receipt\". After this PR the note is saved to the data file, shown in the planner pane for `plan DATE`, and is undoable. The section should also describe the new behaviour that users need to know: DATE may be a recurring date (`everyday`, `every Tuesday`, `e-24/3`), all notes matching the planned day are shown merged, and a second note for the same date replaces the first."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/main/java/seedu/address/logic/commands/NoteCommand.java",
+      "start_line": 18,
+      "end_line": 20,
+      "message": "The delete format was removed from `NoteCommand.MESSAGE_USAGE`, but `CommandDatabase` still registers the `note` command as \"Record a note or delete notes by date.\" using this same string, and `AddressBookParser` still routes `note d-/DATE` to `DeleteNoteCommandParser`. The in-app help for `note` therefore advertises deletion without showing its syntax any more. Either keep the `d-/DATE` format in the usage text or register the delete usage separately in `CommandDatabase`."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/test/java/seedu/address/logic/LogicManagerTest.java",
+      "start_line": 182,
+      "end_line": 188,
+      "message": "The new `getMethods_success` test does not cover the one getter this PR adds to `Logic`, `getPlannerNoteProperty()`. More generally there is no test at the logic/integration level for the feature's main behaviours: that executing `note ...` writes the note to storage, that `undo`/`redo` restores the note and refreshes the planner note (the `setAddressBook` -> `updatePlannerNote` path), and that `clear` removes notes and clears the planner note. These paths are new and only exercised indirectly."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 80879,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

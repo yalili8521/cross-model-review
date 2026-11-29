@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/konturio/disaster-ninja-fe",
+    "pr_number": 1230,
+    "base": "3c1900acccaae22cb69adb02dd8351f24fe4e8b5",
+    "head": "d169e9da6b816d04a9697359406cdf154b2f8067"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 238,
+      "end_line": 241,
+      "message": "The remount logic is broken: `mountedLayersAtom` stores reatom `LayerAtom` instances, not plain functions. Toggling a layer requires `store.dispatch([layer.disable()])` / `store.dispatch([layer.enable()])` (see applyNewLayerSource.ts). Calling the atom as a function `layer('disable')` / `layer('enable')` neither creates the action (that is `layer.disable()`) nor dispatches it through the store, so no layer is actually disabled/enabled (and calling the atom with an invalid transaction may throw inside the event callback). Because `map.setStyle()` wipes all existing sources/layers from the map, every other mounted layer vanishes when the Kontur basemap is switched and is never remounted \u2014 the exact behavior this PR claims to implement."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 237,
+      "end_line": 237,
+      "message": "`layersOrderManager.init()` is re-invoked on every basemap style switch, but `init` pushes a new `layersSettingsAtom.subscribe(...)` into its internal `_unsubscribe` array without unsubscribing the previous subscriptions (it is otherwise only called once on map 'load' in ConnectedMap.tsx, with a matching `destroy()` on unmount). Each basemap switch therefore leaks a subscription and accumulates stale subscription callbacks that keep firing, a growing memory/subscription leak."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.test.ts",
+      "start_line": 24,
+      "end_line": 57,
+      "message": "The test mocks each mounted layer as a plain `vi.fn()` and then asserts `otherLayer.mock.calls` contains a `'disable'` call. This matches the (incorrect) `layer('disable')` call shape used in the implementation, so the test passes while the production code \u2014 where the value is a real reatom `LayerAtom`, not a callable \u2014 does not actually disable/enable anything. The test gives false confidence that basemap switching remounts other layers when it does not."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 235,
+      "end_line": 235,
+      "message": "`map.once('styledata', ...)` fires on the first styledata event after setStyle, which can occur before the new basemap style is fully loaded (sources/sprites/glyphs). The pre-existing init in ConnectedMap.tsx deliberately waits for the 'load'/fully-ready event; using 'styledata' here can run `layersOrderManager.init` (which snapshots `_baseMapFirstLayerIdx` from `map.getStyle().layers.length`) and the remount against an incomplete style, producing wrong layer z-ordering for overlay layers."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 152910
+  }
+}

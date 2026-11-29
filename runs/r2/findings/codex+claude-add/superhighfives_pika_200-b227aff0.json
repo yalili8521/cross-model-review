@@ -1,0 +1,101 @@
+{
+  "pr": {
+    "repo": "https://github.com/superhighfives/pika",
+    "pr_number": 200,
+    "base": "bdda75cbeeb8cd72a2cb197f93623c3e197cf49c",
+    "head": "b227aff048155b8d2a8426b4d84bcec4504e7c01"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 153,
+      "end_line": 159,
+      "message": "Handle palette creation outside the conditional drawer: When the palettes drawer is closed, choosing \u201cNew palette\u2026\u201d does nothing. The only `.savePalette` subscriber belongs to `PaletteTabBar`, which is not mounted while `historyDrawerVisible` is false, so its drawer-opening code cannot receive the notification. Handle this action in an always-mounted view and pass the creation state into the drawer."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 147,
+      "end_line": 152,
+      "message": "Configure sandbox permission for user-selected exports: The Mac App Store target uses `Pika/Pika.entitlements`, which enables App Sandbox but does not grant `com.apple.security.files.user-selected.read-write`. Consequently, this new save-panel flow cannot export to user-selected locations in that target. Add the narrowly scoped user-selected-file entitlement while retaining sandboxing."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 95,
+      "end_line": 102,
+      "message": "Snapshot the palette that swap actually modifies: After selecting a chip in a named palette and swapping its colors, Undo does not restore that chip, and Redo does not reproduce the swap. `swap()` now modifies the named palette, but `pushUndo()`, `undo()`, and `redo()` still save and restore only `autoHistory`. Include the modified palette in the undo state so the persisted chip and displayed colors can be restored together."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 87,
+      "end_line": 93,
+      "message": "Persist swaps when the current selection belongs to history: Picking a new color while a named palette is active makes `recordHistory()` assign an auto-history ID to `activeHistoryID`. A subsequent swap changes the displayed colors but fails this lookup in the named palette and returns without updating any stored pair. Returning to history or relaunching therefore loses the swap. Resolve the pair's owning collection rather than requiring it to belong to the visible palette."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 239,
+      "end_line": 241,
+      "message": "Avoid recording history while restoring an undo snapshot: Delete a non-first history entry, switch to a named palette, and invoke Undo: `applyRestoredSnapshot()` applies the restored entry through `applyHistoryEntry()`, which now reaches this `recordHistory()` call. Since that entry differs from the restored history's first entry, it is inserted again with a new ID, `pushUndo()` runs, and the redo stack is cleared. Snapshot restoration must apply colors without recording a new user action."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 250,
+      "end_line": 258,
+      "message": "Keep the restored history selection consistent with its colors: Select an older history chip, switch to a named palette without applying a chip, then return to History. Because `lastAutoHistoryID` is nil, this fallback selects the newest history entry without changing the displayed colors. Delete then removes the wrong entry, and Swap modifies a different pair from the one displayed. Preserve the existing valid history selection, or apply the colors of whichever entry is selected."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 287,
+      "end_line": 290,
+      "message": "Adjust the active index when deleting an earlier palette: With palettes `[History, A, B, C]` and B selected, deleting A leaves `activePaletteIndex` at 2, silently selecting C instead. The current bounds check only handles indices beyond the new array length. Preserve the selected palette by ID or decrement the index when an earlier palette is removed; otherwise subsequent Add and Export actions target an unrelated palette."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 236,
+      "end_line": 244,
+      "message": "Applying a chip in a named palette records auto-history every time: `applyEntry()` calls `recordHistory()` whenever `activePaletteIndex != 0`, and it is also the path used by `navigatePrevious()`/`navigateNext()`. Arrowing through a named palette therefore inserts one new History entry per keypress, each with a `pushUndo()` that clears the redo stack, and can evict real picks once `ColorPair.maxHistory` is reached. Browsing a palette should not be recorded as new picks (or at least should not push undo/clear redo per step)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 154,
+      "end_line": 165,
+      "message": "Delete in a named palette acts even when no chip of that palette is selected: if `activeHistoryID` is an auto-history ID (e.g. after picking a color or applying only foreground/background, both of which go through `recordHistory()`), `deleteChipFromPalette` removes nothing, yet the code still applies the palette's first chip, overwriting the current colors and recording a history entry. When a chip is deleted the selection also always jumps to the first chip instead of the neighbour (unlike `deleteCurrentHistoryEntry`), and after the last chip is removed `activeHistoryID` is left dangling. Guard on the ID actually belonging to the palette and select the adjacent chip."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/NavigationMenu.swift",
+      "start_line": 100,
+      "end_line": 103,
+      "message": "This PR adds the app's first text field (`PaletteNameField`) and another modifier-less key equivalent (`c`, alongside existing `h`, `p` and the `x` swap). AppKit offers key-downs to key equivalents before the focused field editor, so typing a palette name containing c/h/p/x is likely to toggle compliance/drawer/preview or swap colors instead of inserting the character (`h` would even close the drawer and discard the field). The arrow/delete monitor in AppDelegate was guarded for text responders but these shortcuts were not; disable them while a text field is first responder. Not verified by running the app."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ColorPreview.swift",
+      "start_line": 109,
+      "end_line": 111,
+      "message": "Double rotation on click: `swapButton`'s action already does `onSwap(); angle -= 180`, and `onSwap` sends `AppDelegate.triggerSwap`, which posts `.triggerSwap` synchronously. This new subscriber then subtracts another 180, so clicking the button rotates the icon 360 degrees while the keyboard/menu path rotates 180. Remove the decrement from the button action now that the notification drives it."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 143,
+      "end_line": 153,
+      "message": "Export fails silently and uses an unsanitized file name: the write is `try?`, so a failed save (permissions, sandbox denial, full disk) gives the user no feedback and they believe the palette was exported. The suggested name is built from the user-entered palette name with only spaces replaced, so names containing `/` or `:` produce an invalid or misleading default file name. Surface the error (alert) and strip path-separator characters."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 87579,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

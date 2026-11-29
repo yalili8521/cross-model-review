@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/AA-Factory/aafactory-prototype",
+    "pr_number": 17,
+    "base": "e7f558c7360abac335af2df22f4ed376992b30ab",
+    "head": "a1978cb75950a879df8805e4a5f373eb6678f6f9"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 5,
+      "end_line": 6,
+      "message": "Declare the pytest plugins required by the new test: A fresh `poetry install` does not install `pytest-mock` or `pytest-asyncio`; neither is declared in the development dependencies or installed package entries in the lockfile. Consequently, the `mocker` fixture is missing, and pytest lacks support for executing this async test. Add both plugins to the development dependencies and update the lockfile, or use the standard-library equivalents."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 33,
+      "end_line": 33,
+      "message": "Call the patched avatar loader through the module: Patching `aafactory.chat.interface._load_avatar_infos_for_chat` does not replace the function reference imported directly on line 2. This call therefore executes the real loader against the application database instead of returning the mocked avatar. With no saved avatar-page settings, it fails at `avatar_page_settings.get(\"avatar_name\")`. Call `chat_interface._load_avatar_infos_for_chat()` so the test uses the patched function and remains independent of local database state."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 35,
+      "end_line": 38,
+      "message": "Exercise the real chat handler rather than its mock: This invokes the `AsyncMock` configured above, not `send_request_to_llm`, so every asserted result\u2014including the history update\u2014is manufactured by the test itself. The test would still pass if the real chat handler stopped working entirely. Call `chat_interface.send_request_to_llm` with these arguments, make the OpenAI mock return response text, and mock the selected voice-generation dependency alongside video generation so the actual orchestration and history update are tested."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "aafactory/src/aafactory/chat/interface.py",
+      "start_line": 87,
+      "end_line": 91,
+      "message": "Latent UnboundLocalError in the very function this PR purports to test (send_request_to_llm): audio_response is only bound inside the `if voice_model == \"elevenlabs\"` / `elif voice_model == \"zonos\"` branches, with no else. Any other voice_model value falls through with audio_response unbound, so line 91 `send_request_to_generate_video(avatar_image_path, audio_response)` raises UnboundLocalError. This is reachable in practice: _load_avatar_infos_for_chat returns \"\" for voice_model when no avatar matches, and the chat flow would pass that straight through. The mock test adds no coverage for this path; a real test of send_request_to_llm should exercise a non-elevenlabs/non-zonos voice_model and the code should default audio_response (or raise explicitly)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 175469
+  }
+}

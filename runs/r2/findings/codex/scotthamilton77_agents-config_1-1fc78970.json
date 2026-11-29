@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "codex",
+  "findings": [
+    {
+      "producer": "codex",
+      "file": "scripts/install.sh",
+      "start_line": 495,
+      "end_line": 496,
+      "message": "Convert shared agents to Codex's supported format: When installing for Codex, this copies Claude Markdown agent definitions unchanged into `~/.codex/agents/`. Codex custom agents require TOML definitions, so roles such as `code-reviewer` and `typescript-developer` are not registered despite being reported as installed. Generate tool-native definitions or supply Codex-specific equivalents rather than copying these files verbatim. This affects the multi-tool support promised in [AGENTS.md:7](AGENTS.md#L7)."
+    },
+    {
+      "producer": "codex",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 10,
+      "end_line": 11,
+      "message": "Give Codex explicit paths to the installed instruction files: When Codex starts in a project directory, these bare `@` references do not automatically import the sibling files as Claude's import syntax does. The referenced files are installed under `~/.codex/`, but the template never identifies that location, leaving the shared instructions and personas dependent on the model guessing where to read them. Use explicit Codex-home paths or assemble the content into AGENTS.md during installation, consistent with the destination documented in [AGENTS.md:33\u201335](AGENTS.md#L33-L35)."
+    },
+    {
+      "producer": "codex",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 493,
+      "message": "Adapt correction-storage paths before sharing the skill: For Codex and Gemini installations, this now distributes `self-improving-agent` unchanged, including instructions to save cross-project corrections to `~/.claude/AGENTS.md` and contextual memory under `~/.claude/projects/`. Because the shared instructions mandate this skill after user corrections, those tools are directed to modify Claude's configuration instead of persisting lessons where their own future sessions read them. Make the destinations tool-aware or provide tool-specific overrides, preserving the tool separation required by [AGENTS.md:7](AGENTS.md#L7)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 147578
+  }
+}

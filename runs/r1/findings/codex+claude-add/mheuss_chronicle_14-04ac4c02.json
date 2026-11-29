@@ -1,0 +1,42 @@
+{
+  "pr": {
+    "repo": "https://github.com/mheuss/chronicle",
+    "pr_number": 14,
+    "base": "17e33ca1ebf643d47201a8f94b8ab3e88848cf23",
+    "head": "04ac4c02d48083676c14dd3fa70d26ca102bd50e"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Avoid quadratic orphan scans on the startup path: With accumulated capture history, this new awaited sweep blocks IPC startup and all recording while `sweep_media_orphans` executes one full-table scan per file: neither `image_path` nor `audio_path` is indexed. Using the repository schema, SQLite reports `SCAN` for both queries; 10,000 lookups against 10,000 in-memory rows took 5.4 seconds, excluding filesystem work. Load tracked paths into a set or add indexed lookups before making this mandatory startup work."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 63,
+      "end_line": 68,
+      "message": "Reject resolved paths outside the storage root: If a file inside the storage directory is a symlink to an external file, full-path canonicalization succeeds outside the root, but this fallback accepts its in-root parent. Consequently, `write_file` can truncate the external target and `harden_file` can change its permissions, defeating the new containment check. Reject successful canonicalizations outside the root, and restrict parent-based validation to genuinely missing destinations without following dangling symlinks."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "Check for an existing daemon before sweeping files: When a second daemon starts while one is already recording, it now sweeps shared media before `IpcServer::start` detects the existing listener and rejects startup. The active pipeline writes or moves each media file before awaiting its database insertion, so the second process can identify an in-flight file as orphaned and delete it, leaving the subsequent record pointing to missing media. Perform the existing-instance check or acquire exclusive ownership before running the destructive sweep."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 66,
+      "end_line": 70,
+      "message": "Hardening sets chronicle.db to 0o600 but never hardens the WAL/SHM sidecars. With journal_mode=WAL (schema.rs setup_connection), SQLite creates chronicle.db-wal and chronicle.db-shm during pool build/migrate, inheriting the db file's mode at creation time \u2014 which is the default (umask-derived, typically 0o644) because the 0o600 chmod here runs afterward. These files are never re-chmod'd, so they persist for the daemon's lifetime at the loose mode. The -wal file holds uncommitted page data (the same sensitive screenshot/OCR/transcript content as the db), and status() already stats both sidecars, so leaving them world/group-readable is a concrete gap in the PR's own 'data security hardening' goal. Apply 0o600 to db_path.with_extension(\"db-wal\") and \"db-shm\" (ignoring NotFound) alongside the main db file."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 207610
+  }
+}

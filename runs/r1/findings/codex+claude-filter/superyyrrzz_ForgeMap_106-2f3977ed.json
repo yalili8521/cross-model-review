@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/superyyrrzz/ForgeMap",
+    "pr_number": 106,
+    "base": "2ce83d91f981fc579ec53baf9bce4957fdc240fc",
+    "head": "2f3977edabcb8fdf5f947704e727d798a46fe96f"
+  },
+  "agent": "codex+claude-filter",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 237,
+      "end_line": 239,
+      "message": "Update the highlighted code background with its text color: In light mode, DocFX applies `.hljs` to the inner `<code>` element and gives it a `#f5f5f5` background ([pinned highlighting stylesheet](https://github.com/dotnet/docfx/blob/v2.78.5/templates/modern/src/highlight.scss)). Changing only the outer `<pre>` background leaves that light surface intact, while this rule makes uncolored code text `#e0ddd8`, producing just 1.24:1 contrast. Identifiers and punctuation in examples such as Quick Start become difficult to read. Either preserve the light code palette or update the inner background and syntax-token colors together."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 30,
+      "end_line": 35,
+      "message": "Use a higher-contrast amber for light-mode text: In light mode, the new amber produces only 2.84:1 contrast for links against `--forge-white` and 2.65:1 for inline code against `--forge-ash`. Both are below the 4.5:1 threshold for normal-size text, reducing readability of navigation links and API names throughout the documentation, particularly for low-vision readers. Use a darker light-mode text color while retaining the brighter amber for decorative accents."
+    },
+    {
+      "producer": "codex+claude",
+      "file": ".github/workflows/docs.yml",
+      "start_line": 26,
+      "end_line": 27,
+      "message": "This workflow-level concurrency governs both the build job and the GitHub Pages `deploy` job, and switching to `cancel-in-progress: true` means a second push to main while a deployment is running will cancel the in-progress run. GitHub's own Pages starter workflow deliberately keeps `cancel-in-progress: false` with the note \"we want to allow these production deployments to complete\" \u2014 cancelling `actions/deploy-pages@v4` partway through can leave the github-pages deployment in a failed/incomplete state rather than simply superseding it. Rapid successive merges to main could therefore interrupt a live docs deploy. Consider scoping the aggressive cancellation to PR/build runs only while leaving the deploy run uninterruptible (e.g. per-ref group but cancel-in-progress gated so main-branch deploys are not cancelled)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 140665
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "pr": {
+    "repo": "https://github.com/wirechat/wirechat",
+    "pr_number": 183,
+    "base": "7f645146da1285f3817a9dfcb04be0a53ee50ecd",
+    "head": "6e3156e78da9b47cb4c6d596883b3ef0730b8cf8"
+  },
+  "agent": "codex+claude-add",
+  "findings": [
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 654,
+      "end_line": 656,
+      "message": "Preserve unloaded messages when appending to a historical window: After `jumpToMessage()` loads a historical window, sending or receiving a message calls `pushMessage()` and advances the newer cursor past messages that were never loaded. For example, a window ending at message 22 followed by incoming message 31 sets the cursor to 31 and `canLoadNewer` to false, making messages 23\u201330 unreachable through pagination. Fill the intervening range or reset to a contiguous latest window before advancing the cursor."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 219,
+      "end_line": 225,
+      "message": "Keep initial bottom alignment until media becomes ready: When a video loads after the initial scroll, its intrinsic dimensions can increase the message height and leave the latest messages below the viewport. Initialization now ends unconditionally after 220 ms, and the replacement listeners do not handle video `loadedmetadata` or `loadeddata` events. The previous implementation waited for `loadeddata` before correcting the scroll. Restore readiness-based alignment and check both full-page and widget paths, as directed by [AGENTS.md:242](AGENTS.md#L242)."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "resources/views/livewire/chats/partials/message-body.blade.php",
+      "start_line": 16,
+      "end_line": 20,
+      "message": "Merge conditional classes into the existing class attribute: `@class` emits a complete `class` attribute rather than extending the preceding one. Both the preview paragraph and timestamp therefore render duplicate class attributes, and browsers ignore the second attribute containing the read/unread styling. Unread previews consequently lose their bold emphasis despite the HTML substring tests passing. Put the static and conditional classes into one `@class` directive on each element."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 654,
+      "end_line": 656,
+      "message": "pushMessage() calls syncCanLoadFlags() on every appended message, which issues two exists() queries against conversation->messages() per call. pushMessage() runs for every sent message (sendMessage/sendLike) and every received broadcast (appendNewMessage), so each open client fires two extra DB round-trips for every realtime message in the conversation. The previous loadMessages() derived canLoadMore from the already-known in-memory totalMessageCount with no query. The canLoadNewer query in particular is almost always wasted here: an appended live message is the newest row, so the > comparison returns nothing. Derive the flags from the in-memory window or the cached count on the append path instead of re-querying."
+    },
+    {
+      "producer": "codex+claude",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 778,
+      "end_line": 780,
+      "message": "removeMessage() recomputes olderId/newerId cursors and the canLoadOlder/canLoadNewer flags via syncCanLoadFlags() while the message still exists in the database: in deleteForEveryone() removeMessage() runs at line 602 but the forceDelete()/delete() happens later (lines 615-622), and in deleteForMe() removeMessage() runs at line 561 before deleteFor() at line 567. When the deleted message is the oldest or newest loaded row, the flat window drops it and the cursor advances to its neighbor, but the exists() queries still see the to-be-deleted row, so canLoadOlder/canLoadNewer are set true against a row that is about to vanish. Example: a fully-loaded 10-message conversation (canLoadOlder=false); deleting the oldest message sets canLoadOlder=true, exposing a top load-older affordance that resolves to an empty loadOlder on the next request. Recompute the flags after the delete, not before."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 521927
+  }
+}

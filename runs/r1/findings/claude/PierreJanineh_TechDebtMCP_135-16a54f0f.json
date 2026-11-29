@@ -1,0 +1,35 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 153,
+      "end_line": 153,
+      "message": "The ReDoS mitigation is purely length-based (1000-char pattern cap, 500KB input cap) and does not prevent catastrophic backtracking, which is the actual ReDoS mechanism. Backtracking-explosive patterns are tiny \u2014 e.g. `(a+)+$` is 6 chars, well under the 1000-char cap \u2014 and executeRules runs each regex per line against user-supplied `code`, so a single crafted ~40-character line matched by such a pattern hangs the event loop indefinitely regardless of the 500KB total cap. There is no execution timeout, no backtracking-safe engine (e.g. re2), and no complexity analysis. The CHANGELOG (#127) and PR claim of 'preventing ReDoS attacks' is therefore overstated: the ReDoS vulnerability remains fully exploitable within all the new limits."
+    },
+    {
+      "producer": "claude",
+      "file": "CHANGELOG.md",
+      "start_line": 36,
+      "end_line": 36,
+      "message": "CHANGELOG states the length/flag caps are 'preventing ReDoS attacks', but length limits do not address catastrophic backtracking (the core of ReDoS). A short pattern like `(a+)+$` within the 1000-char cap, run against a crafted short line, still causes exponential backtracking. This security claim is misleading and gives users a false sense that ReDoS is mitigated."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 216,
+      "end_line": 216,
+      "message": "The flag allowlist `^[gimsuy]*$` omits two valid, safe JavaScript RegExp flags: `d` (hasIndices) and `v` (unicodeSets, ES2024). Before this change arbitrary valid flags were accepted; now add_custom_rule and validate_custom_pattern reject any rule using `d` or `v`, and executePattern silently strips them. Neither flag is ReDoS-relevant, so this is an unnecessary functional regression that breaks previously-valid rules (e.g. anyone using the `v` flag as the modern alternative to `u`)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 146209
+  }
+}

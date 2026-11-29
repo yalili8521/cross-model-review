@@ -1,0 +1,70 @@
+{
+  "pr": {
+    "repo": "https://github.com/konturio/disaster-ninja-fe",
+    "pr_number": 1230,
+    "base": "3c1900acccaae22cb69adb02dd8351f24fe4e8b5",
+    "head": "d169e9da6b816d04a9697359406cdf154b2f8067"
+  },
+  "agent": "claude+codex-filter",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 238,
+      "end_line": 241,
+      "message": "`layer('disable'); layer('enable');` does not dispatch anything. Entries of mountedLayersAtom are Reatom v2 `LayerAtom`s (AtomSelfBinded); calling the atom as a function invokes its internal reducer signature `(transaction, cache)` with a string, which either throws or is a no-op (and should not type-check). Elsewhere the codebase uses `store.dispatch(layerAtom.disable())` / `layer.disable.dispatch()`. As written, after `setStyle` wipes the custom sources/layers nothing is remounted, so every other layer disappears from the map while still being reported as mounted/enabled (or the styledata callback throws)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 235,
+      "end_line": 235,
+      "message": "`map.once('styledata', ...)` is the wrong signal for \"new style applied\". `styledata` fires on any style mutation (addLayer/addSource/setLayoutProperty by other layers mounting in the same tick), so it can fire before the new style JSON has been fetched: the callback then re-inits the order manager and remounts layers against the old style, and the new style wipes them when it arrives. It can also fire before the style is fully loaded, so addSource/addLayer in remounted renderers throw \"Style is not done loading\" (`mapLoaded` only checks `map._loaded`, which stays true). Should wait for `style.load`/`isStyleLoaded()`; there is also no handling for a style URL that fails to load (listener stays armed and will fire on an unrelated later styledata)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 229,
+      "end_line": 234,
+      "message": "`setStyle` is called unconditionally on every `_updateMap`, which runs from willMount, willSourceUpdate and willLegendUpdate. On startup boot.ts already puts this basemap URL into `mapBaseStyle`, so mounting the basemap layer reloads the identical style and tears down/remounts all layers for nothing; any later source/legend update of the basemap layer repeats the full style reload. There is no check that the requested style differs from the currently applied one, causing flicker, extra network requests and remount races at init."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 236,
+      "end_line": 237,
+      "message": "Re-calling `layersOrderManager.init` on every basemap switch leaks: `init` pushes a new `layersSettingsAtom.subscribe` into `_unsubscribe` each time without calling `destroy()` first, so subscriptions accumulate. It also races with the initial `map.once('load')` init in ConnectedMap. In addition `mapLibreParentsIds.clear()` and `_baseMapFirstLayerIdx = layers.length - 1` are computed at an arbitrary moment: any layer that mounted between `setStyle` and the callback (or that survived setStyle's default diff) loses its parent-id mapping and/or is counted as part of the basemap, breaking layer ordering (\"id was not found\" / \"settings were not found\" warnings, wrong z-order)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 231,
+      "end_line": 233,
+      "message": "The list of layers to remount is snapshotted before the asynchronous style load and replayed later. Layers the user disabled/destroyed in the meantime get force re-enabled from the stale snapshot, and layers enabled in the meantime are not remounted. Implementing the remount as a real disable\u2192enable toggle of `enabledLayersAtom` is also a heavy side-effect: it churns enabled-layers state (URL, mutual-exclusion via `getMutualExcludedActions`, anything subscribed to enabledLayersAtom), and `willUnMount` runs against a style where the layers/sources no longer exist (warnings). A renderer-level re-mount (re-add sources/layers) without touching enabled state would be safer."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 234,
+      "end_line": 234,
+      "message": "Replacing the whole style drops map state that was set up outside logical layers and is never restored: e.g. `map.setLight(...)` applied once on the first `styledata` in ConnectedMap (extrusion lighting), images registered with `map.addImage`, and any sources/layers added by non-logical-layer code. After a basemap switch these are silently lost. Also the basemap renderer has no willUnMount counterpart: disabling the style-url basemap leaves its style on the map (and `willUnMount` logs \"Can't remove source\" since no source was ever created)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.test.ts",
+      "start_line": 18,
+      "end_line": 51,
+      "message": "The test gives false confidence: it stores a plain `vi.fn()` in mountedLayersAtom and asserts it was called with 'disable', which only mirrors the buggy call shape \u2014 a real LayerAtom is not invoked that way, so the test passes while the real remount is broken. It also fires `styledata` synchronously from `once`, mocks `layersOrderManager.init`, never asserts that 'enable' follows 'disable', that the order manager is re-initialised/`mapLibreParentsIds` cleared, or that the current layer is excluded, and does not cover the same-URL / repeated willSourceUpdate case or a missing `urls`. `vi.mock(..., { virtual: true })` is a Jest option that Vitest ignores."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/logical_layers/renderers/GenericRenderer.ts",
+      "start_line": 234,
+      "end_line": 235,
+      "message": "Overlapping basemap switches can leave the wrong basemap displayed. If the user selects A and then B while A's style request is pending, MapLibre 3.6.2's default setStyle diff path starts independent requests and applies each response without cancelling earlier requests or checking selection order. If A finishes last, it overwrites B even though only B remains enabled. Changing the completion event or fixing remount dispatch does not resolve this. Serialize style changes, or fetch styles with cancellation/generation checks before applying them. See [MapLibre's _diffStyle implementation](https://github.com/maplibre/maplibre-gl-js/blob/v3.6.2/src/ui/map.ts#L1733-L1746)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 88375
+  }
+}
