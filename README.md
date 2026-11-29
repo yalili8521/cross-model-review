@@ -1,4 +1,4 @@
-# twomodel
+# cross-model-review
 
 **In one sentence:** a second-opinion code review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (18.7% → 41.8%); Codex reviewing after Claude added nothing measurable (56.4% → 57.9%), and letting it veto made things worse. In practice: if you run `codex review`, add Claude Code as a second pass and do not let Codex veto; if you already run Claude Code review, a Codex second pass is not worth the time. One pair of models (`gpt-6-astra` at reasoning effort high, `claude-fable-5-2`), on these dates, with these prompts: the direction is the result, not a ranking of two vendors.
 
@@ -6,7 +6,7 @@ Does a second AI model from a different provider catch bugs the first reviewer m
 Measured on [ReviewBench](https://github.com/review-bench/ReviewBench), GitHub's open benchmark of
 real pull requests with human-reviewed golden findings. 25 PRs, 13 languages, 342 golden issues.
 
-Results page: https://yalili8521.github.io/twomodel/ (built from the same files by `work/build_results_page.py`).
+Results page: https://yalili8521.github.io/cross-model-review/ (built from the same files by `work/build_results_page.py`).
 
 Every number below comes from a judge output committed under [`runs/r2/scoring/`](runs/r2/scoring/).
 The design was [pre-registered](PLAN.md) before any score was seen; every change since is a dated

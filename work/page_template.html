@@ -142,7 +142,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 
 <header class="hero"><div class="wrap">
 <p class="summary"><strong>In one sentence:</strong> a second-opinion review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (__K1A__% → __K1B__%); Codex reviewing after Claude added nothing measurable (__K2A__% → __K2B__%), and letting it veto made things worse.<br><span class="dim">In practice: if you run <code>codex review</code>, add Claude Code as a second pass and do not let Codex veto; if you already run Claude Code review, a Codex second pass is not worth the time. One pair of models, on these dates, with these prompts: the direction is the result, not a ranking of two vendors.</span></p>
-<p class="eyebrow"><span>twomodel</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/twomodel">source and data on GitHub</a></p>
+<p class="eyebrow"><span>cross-model-review</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/cross-model-review">source and data on GitHub</a></p>
 <h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
 <p class="models">Codex = <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0 · Claude = <code>claude-fable-5-2</code>, Claude Code 2.1.332 · reviews 2026-11-24 to 11-28 · judged 2026-11-28</p>
 <p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against __GOLDEN__ human-labeled golden issues. The answer depends entirely on which model goes second.</p>
@@ -217,7 +217,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 </ul>
 </section>
 
-<footer><p>twomodel · harness, prompts, findings and judge outputs on <a href="https://github.com/yalili8521/twomodel">GitHub</a> · MIT</p></footer>
+<footer><p>cross-model-review · harness, prompts, findings and judge outputs on <a href="https://github.com/yalili8521/cross-model-review">GitHub</a> · MIT</p></footer>
 </main>
 
 <script id="summary" type="application/json">__SUMMARY__</script>
