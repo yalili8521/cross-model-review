@@ -143,6 +143,11 @@ def main():
         body_part = body_part.replace(b, "")
     full = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
             '<meta name="description" content="How much a second AI model from a different provider adds to code review, measured on ReviewBench.">\n'
+            '<meta property="og:title" content="Does a second AI model catch the bugs the first reviewer missed?">\n'
+            '<meta property="og:description" content="Claude after Codex: golden recall 18.7% to 41.8%. Codex after Claude: nothing measurable. Measured on ReviewBench, 25 real PRs.">\n'
+            '<meta property="og:image" content="https://yalili8521.github.io/twomodel/og.png">\n'
+            '<meta property="og:url" content="https://yalili8521.github.io/twomodel/">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
             + "\n".join(b for b in head_bits if not b.startswith("<meta name=\"claude:")) + "\n<style>body{margin:0}img{max-width:100%}</style>\n<style>"
             + page.split("<style>", 1)[1].split("</style>", 1)[0] + "</style>\n</head>\n<body>\n" + body_part + "\n</body>\n</html>\n")
     (HERE / "docs" / "index.html").write_text(full, encoding="utf-8")
