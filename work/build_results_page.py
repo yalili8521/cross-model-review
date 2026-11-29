@@ -139,7 +139,7 @@ def main():
             .replace("__BUILT__", datetime.date.today().isoformat()).replace("__GOLDEN__", str(golden_total))
             .replace("__K1A__", f"{100 * k1a:.1f}").replace("__K1B__", f"{100 * k1b:.1f}")
             .replace("__K2A__", f"{100 * k2a:.1f}").replace("__K2B__", f"{100 * k2b:.1f}")
-            .replace("__AGREE__", f"{100 * ag_all / ag_n:.1f}" if ag_n else "–"))
+            .replace("__AGREE__", f"{100 * ag_all / ag_n:.1f}" if ag_n else "–").replace("__AGREE_N__", f"{ag_n:,}"))
     assert not re.search(r"__[A-Z0-9]+__", page), "unfilled placeholder"
     (HERE / "work" / "results_artifact.html").write_text(page, encoding="utf-8")
     full = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'

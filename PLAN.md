@@ -125,6 +125,14 @@ What changed and why, in the order it happened:
   status-and-match verdicts on 290 of 312 findings (92.9%), grounded recall 56.4% vs 54.7%. Arm-to-arm
   differences smaller than the judge-to-judge gap on that comparison are reported as "within noise".
   Majority voting is dropped; each arm gets one Hydrogen judging and one Sonnet judging, both reported.
+- **Hydrogen pass complete (2026-11-29 05:20 PT).** All six arms scored 25/25 by Hydrogen. Two arms
+  (codex+claude-add, claude+codex-filter) hit a five-hour quota wall mid-arm on the first attempt, were
+  discarded (`kept=False`) and re-run from the ReviewBench checkpoint in the next window; the kept files
+  are single complete judgings. Agreement with Sonnet, all arms: 1,493 of 1,602 findings (93.2%); per arm
+  89.5% to 95.7%. Hydrogen recall is 1.2 to 2.1 points below Sonnet on every arm. All three pre-registered
+  comparisons have the same sign under both judges (Claude after Codex +23.1 / +23.7; Codex after Claude
+  +1.5 / +2.0; Codex veto −4.1 / −3.2). The byte-identical Codex-then-Claude arms differ by 0.9 under
+  Sonnet and 0.0 under Hydrogen.
 - **Correction to the 11-28 06:10 interim report:** its "precision" column was ReviewBench's augmented
   precision ((matched_tp + novel_tp) / findings), not grounded precision (matched_tp / matched). Grounded
   precision, 24 PRs, Sonnet judge: codex 94.6%, codex+claude-add 88.4%, codex+claude-filter 87.9%,

@@ -144,12 +144,12 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 <p class="summary"><strong>In one sentence:</strong> a second-opinion review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (__K1A__% → __K1B__%); Codex reviewing after Claude added nothing measurable (__K2A__% → __K2B__%), and letting it veto made things worse.<br><span class="dim">In practice: if you run <code>codex review</code>, add Claude Code as a second pass and do not let Codex veto; if you already run Claude Code review, a Codex second pass is not worth the time. One pair of models, on these dates, with these prompts: the direction is the result, not a ranking of two vendors.</span></p>
 <p class="eyebrow"><span>cross-model-review</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/cross-model-review">source and data on GitHub</a></p>
 <h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
-<p class="models">Codex = <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0 · Claude = <code>claude-fable-5-2</code>, Claude Code 2.1.332 · reviews 2026-11-24 to 11-28 · judged 2026-11-28</p>
+<p class="models">Codex = <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0 · Claude = <code>claude-fable-5-2</code>, Claude Code 2.1.332 · reviews 2026-11-24 to 11-28 · judged 2026-11-28 to 11-29</p>
 <p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against __GOLDEN__ human-labeled golden issues. The answer depends entirely on which model goes second.</p>
 <div class="kpis" id="kpis">
 <div class="kpi"><span class="k"><span data-count="__K1A__">__K1A__</span>%<span class="arrow">→</span><span data-count="__K1B__">__K1B__</span>%</span><span class="d">golden recall when Claude reviews after Codex</span></div>
 <div class="kpi"><span class="k"><span data-count="__K2A__">__K2A__</span>%<span class="arrow">→</span><span data-count="__K2B__">__K2B__</span>%</span><span class="d">golden recall when Codex reviews after Claude</span></div>
-<div class="kpi"><span class="k"><span data-count="__AGREE__">__AGREE__</span>%</span><span class="d">of findings on which two judges from different providers agree (Claude-alone arm so far; other arms pending)</span></div>
+<div class="kpi"><span class="k"><span data-count="__AGREE__">__AGREE__</span>%</span><span class="d">of <span data-count="__AGREE_N__">__AGREE_N__</span> findings on which two judges from different providers agree, all six arms</span></div>
 </div>
 </div></header>
 
@@ -358,7 +358,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
       any = true;
       tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num">${ag.n}</td><td class="num"><b>${pct(ag.agree / ag.n)}</b> <span class="dim">${ag.agree}</span></td><td class="num">${pct(ag.r1)}</td><td class="num">${pct(ag.r2)}</td><td class="num">${pct(ag.p1)}</td><td class="num">${pct(ag.p2)}</td></tr>`);
     }
-    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. ${JUDGES[j2].label}'s remaining arms are added as its quota allows.` : "";
+    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. Both judges have scored all six arms.` : "";
   }
 
   // ---------- per PR ----------

@@ -76,16 +76,30 @@ documentation, API design.
 ### Does the result depend on the judge?
 
 ReviewBench's judge is an LLM and is not deterministic. A second judge from a different provider,
-Gemini 4 Hydrogen (through Google's Antigravity CLI), is scoring the same findings. Two arms are done:
+Gemini 4 Hydrogen (through Google's Antigravity CLI), scored the same findings for all six arms:
 
 | Arm | Findings | Judges agree | Recall Sonnet / Hydrogen | Precision Sonnet / Hydrogen |
 |---|---:|---:|---:|---:|
-| Claude alone | 312 | 290 (92.9%) | 56.4% / 54.7% | 80.2% / 83.4% |
 | Codex alone | 105 | 94 (89.5%) | 18.7% / 17.0% | 94.7% / 96.3% |
+| Codex, then Claude adds | 253 | 234 (92.5%) | 41.8% / 40.6% | 88.5% / 87.5% |
+| Codex, then Claude adds and vetoes | 253 | 232 (91.7%) | 42.7% / 40.6% | 88.0% / 86.9% |
+| Claude alone | 312 | 290 (92.9%) | 56.4% / 54.7% | 80.2% / 83.4% |
+| Claude, then Codex adds | 357 | 335 (93.8%) | 57.9% / 56.7% | 81.3% / 83.2% |
+| Claude, then Codex adds and vetoes | 322 | 308 (95.7%) | 52.3% / 51.5% | 83.1% / 85.8% |
 
-Hydrogen reads both arms about 2 points lower on recall and 2 points higher on precision than Sonnet.
-That 2-point gap is the noise floor used above. The other four arms will be added here as the
-Hydrogen pass completes (quota-bound; expected by 2026-12-05).
+The two judges agreed on the status and golden match of 1,493 of 1,602 findings (93.2%). Hydrogen reads
+every arm 1 to 2 points lower on recall than Sonnet; that gap is the noise floor used above. The three
+findings hold under either judge:
+
+| Comparison | Sonnet | Hydrogen |
+|---|---:|---:|
+| Claude after Codex, recall change | +23.1 pts | +23.7 pts |
+| Codex after Claude, recall change | +1.5 pts | +2.0 pts |
+| Codex vetoes Claude, recall change | −4.1 pts | −3.2 pts |
+| The two byte-identical "Codex, then Claude" arms, recall gap | 0.9 pts | 0.0 pts |
+
+Under both judges, Codex's additions move recall by less than the judge-to-judge gap on the same arm,
+and the veto costs more than it saves.
 
 ## Method
 
@@ -123,8 +137,9 @@ Hydrogen pass completes (quota-bound; expected by 2026-12-05).
 
 Review time per PR (median): Codex 87 s, Claude 60 s, Claude as second reviewer 73 s, Codex as second
 reviewer 114 s. The whole Codex single arm took 48 minutes of CLI time; Claude's 34 minutes. Judging one
-arm with Sonnet took 20 to 80 minutes; with Hydrogen on Antigravity, 28 minutes but most of a
-five-hour quota window.
+arm with Sonnet took 20 to 80 minutes; with Hydrogen on Antigravity, 20 to 33 minutes of wall clock but
+most of a five-hour quota window per arm. The full six-arm Hydrogen pass ran from 2026-11-28 14:00 to
+2026-11-29 05:20 PT across four quota windows and used about three quarters of one weekly Antigravity quota.
 
 ## Limits
 
