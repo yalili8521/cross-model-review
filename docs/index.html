@@ -34,6 +34,7 @@
   --tp: #0f8b6e; --fp: #c2591f; --novel: #3457c7; --grid: #e3e7ec; --hero-glow: rgba(15, 139, 110, 0.08);
   color-scheme: light }
 * { box-sizing: border-box; }
+html, body { overflow-x: clip; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
 .wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .hero { position: relative; overflow: hidden; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 3rem); padding-bottom: 2.5rem; border-bottom: 1px solid var(--rule); background: radial-gradient(900px 420px at 15% 0%, var(--hero-glow), transparent 70%); }
@@ -83,7 +84,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .bars .gap { grid-column: 1 / -1; height: 0.5rem; }
 .axis { grid-column: 2; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); padding-top: 0.2rem; border-top: 1px solid var(--grid); }
 @media (prefers-reduced-motion: reduce) { .bars .bar, .bars .val { transition: none; } }
-@media (max-width: 560px) { .bars { grid-template-columns: 1fr; } .bars .lbl { text-align: left; margin-top: 0.35rem; } .axis { grid-column: 1; } }
+@media (max-width: 700px) { .bars { grid-template-columns: 1fr; } .bars .lbl { text-align: left; margin-top: 0.35rem; } .axis { grid-column: 1; }
+  .bars .track { height: 18px; margin-bottom: 1.1rem; } .bars .val { left: 0 !important; top: 100%; transform: none; padding-top: 0.2rem; font-size: 0.8rem; } }
 
 /* findings cards */
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 0.5rem 0 1rem; }
@@ -101,7 +103,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .mini { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 0.4rem; }
 tr.pr { cursor: pointer; }
 tr.pr:hover td { background: var(--surface2); }
-tr.pr td.key { min-width: 0; word-break: break-word; }
+tr.pr td.key { min-width: 0; }
 #pr-table { font-size: 0.86rem; } #pr-table td.num { white-space: nowrap; }
 tr.pr .tw { display: inline-block; width: 1em; color: var(--muted); transition: transform 150ms; }
 tr.pr[aria-expanded="true"] .tw { transform: rotate(90deg); }
@@ -123,6 +125,26 @@ dl.method dt { font-family: var(--font-mono); font-size: 0.78rem; text-transform
 dl.method dd { margin: 0; min-width: 0; }
 @media (max-width: 560px) { dl.method { grid-template-columns: 1fr; gap: 0.15rem 0; } dl.method dd { margin-bottom: 0.75rem; } }
 ul { padding-left: 1.2rem; max-width: 68ch; } li { margin-bottom: 0.4rem; }
+@media (max-width: 640px) {
+  .tablewrap { overflow-x: visible; }
+  table.cards thead { display: none; }
+  table.cards, table.cards tbody { display: block; width: 100%; }
+  table.cards tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 0.75rem; padding: 0.7rem 0.75rem; margin-bottom: 0.6rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+  table.cards td, table.cards th { display: block; padding: 0; border: 0; text-align: left; white-space: normal; min-width: 0; }
+  table.cards td.num { text-align: left; white-space: normal; }
+  table.cards td[data-label]::before { content: attr(data-label); display: block; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  table.cards td.span { grid-column: 1 / -1; }
+  table.cards td.span.title { font-weight: 600; font-size: 0.98rem; }
+  table.cards tr.first td.span.title { font-size: 1.02rem; }
+  table.cards tr.detail { display: block; padding: 0.5rem 0 0; background: transparent; border: 0; }
+  table.cards tr.detail td { padding: 0; }
+  table.cards tr.pr .tw { display: none; }
+  table.cards tr.pr td:first-child { display: none; }
+  .cat-table .barcell { min-width: 0; }
+  .cat-table .cb { max-width: 60%; }
+}
+tr.pr td.key a { overflow-wrap: anywhere; }
+.f .loc { word-break: normal; overflow-wrap: anywhere; }
 footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--muted); font-size: 0.85rem; }
 .cat-table .barcell { min-width: 160px; }
 .cat-table .cb { display: inline-block; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 0.45rem; background: var(--claude); }
@@ -155,7 +177,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
   <span class="note" id="slice-note"></span>
 </div>
 <div class="chart"><div class="bars" id="bars"></div></div>
-<div class="tablewrap"><table id="arm-table">
+<div class="tablewrap"><table id="arm-table" class="cards">
 <thead><tr><th>Arm</th><th class="num" id="th-findings">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">Matched</th><th class="num">Novel valid</th><th class="num">False positives</th><th class="num">Median time / PR</th></tr></thead>
 <tbody></tbody></table></div>
 <p class="note" id="arm-note"></p>
@@ -171,13 +193,13 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 <h2>Where the added recall comes from</h2>
 <p>Golden recall by category and by severity for the selected judge. Codex's built-in review is tuned for a short list of high-confidence bugs; what it misses is mostly medium and low severity: test gaps, maintainability, documentation, API design.</p>
 <div class="legend"><span><i style="background:var(--codex)"></i>Codex alone</span><span><i style="background:var(--codex2)"></i>Codex, then Claude adds</span><span><i style="background:var(--claude)"></i>Claude alone</span></div>
-<div class="tablewrap"><table class="cat-table" id="cat-table"><thead><tr><th>Golden issues</th><th class="num">n</th><th class="barcell">Codex alone</th><th class="barcell">Codex + Claude adds</th><th class="barcell">Claude alone</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap"><table class="cat-table cards" id="cat-table"><thead><tr><th>Golden issues</th><th class="num">n</th><th class="barcell">Codex alone</th><th class="barcell">Codex + Claude adds</th><th class="barcell">Claude alone</th></tr></thead><tbody></tbody></table></div>
 </section>
 
 <section id="judges">
 <h2>Does the result depend on the judge?</h2>
 <p>ReviewBench's judge is an LLM and is not deterministic. The same findings were scored by two judges from different providers: <code>claude-sonnet-5</code> (the ReviewBench leaderboard judge, through pi) and <code>gemini-4-hydrogen</code> (through Google's Antigravity CLI). Per arm, the share of findings on which both judges gave the same status and golden match:</p>
-<div class="tablewrap"><table id="agree-table"><thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Same verdict</th><th class="num">Recall, Sonnet</th><th class="num">Recall, Hydrogen</th><th class="num">Precision, Sonnet</th><th class="num">Precision, Hydrogen</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap"><table id="agree-table" class="cards"><thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Same verdict</th><th class="num">Recall, Sonnet</th><th class="num">Recall, Hydrogen</th><th class="num">Precision, Sonnet</th><th class="num">Precision, Hydrogen</th></tr></thead><tbody></tbody></table></div>
 <p class="note" id="agree-note"></p>
 </section>
 
@@ -185,7 +207,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 <h2>Per pull request</h2>
 <p>Golden issues recalled per PR for the selected judge and slice. Open a row to read every finding and the judge's verdict on it.</p>
 <div class="legend"><span><i style="background:var(--tp)"></i>matched a golden true positive</span><span><i style="background:var(--novel)"></i>valid, outside the golden set</span><span><i style="background:var(--fp)"></i>false positive</span></div>
-<div class="tablewrap"><table id="pr-table"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num" title="Codex alone">Codex</th><th class="num" title="Codex, then Claude adds">Codex→Claude</th><th class="num" title="Claude alone">Claude</th><th class="num" title="Claude, then Codex adds">Claude→Codex</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap"><table id="pr-table" class="cards"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num" title="Codex alone">Codex</th><th class="num" title="Codex, then Claude adds">Codex→Claude</th><th class="num" title="Claude alone">Claude</th><th class="num" title="Claude, then Codex adds">Claude→Codex</th></tr></thead><tbody></tbody></table></div>
 </section>
 
 <section id="method">
@@ -368,7 +390,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
       }).join("");
       const g = slice.kind === "all" ? p.golden : (sliceMetrics(data.judges[judge].arms[DRILL_ARMS.find((id) => h[id])] || {}, p.key) || {}).golden_tp_count || 0;
       const tr = document.createElement("tr"); tr.className = "pr"; tr.setAttribute("aria-expanded", "false"); tr.dataset.key = p.key;
-      tr.innerHTML = `<td><span class="tw">▸</span></td><td class="key"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.repo)}#${p.pr}</a></td><td>${esc(p.lang)}</td><td class="num">${num(p.lines)}</td><td class="num">${g}</td>${cells}`;
+      tr.innerHTML = `<td><span class="tw">▸</span></td><td class="key"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.repo).replace('/', '/<wbr>')}#${p.pr}</a></td><td>${esc(p.lang)}</td><td class="num">${num(p.lines)}</td><td class="num">${g}</td>${cells}`;
       tr.addEventListener("click", (e) => { if (e.target.closest("a")) return; toggleDetail(tr, p); });
       tb.appendChild(tr);
     }
@@ -414,10 +436,23 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
     });
   }
 
+  // card layout on narrow screens: each cell learns its column header; the first text cell spans the card
+  function labelCells(table) {
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.getAttribute("title") || th.textContent.trim());
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      if (tr.classList.contains("detail")) return;
+      [...tr.children].forEach((td, i) => {
+        if (heads[i]) td.setAttribute("data-label", heads[i]); else td.removeAttribute("data-label");
+        if (i === (table.id === "pr-table" ? 1 : 0)) { td.classList.add("span", "title"); td.removeAttribute("data-label"); }
+        if (td.hasAttribute("colspan")) td.classList.add("span");
+      });
+    });
+  }
   async function render() {
     renderControls();
     if (!data) { try { await loadData(); } catch (e) { $("#arm-note").textContent = "Could not load data/data.json."; return; } }
     renderResult(); renderCards(); renderCategories(); renderAgreement(); renderPRs();
+    ["#arm-table", "#cat-table", "#agree-table", "#pr-table"].forEach((id) => labelCells($(id)));
   }
   countUp();
   render();
