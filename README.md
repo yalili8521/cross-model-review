@@ -4,6 +4,8 @@ Does a second AI model from a different provider catch bugs the first reviewer m
 Measured on [ReviewBench](https://github.com/review-bench/ReviewBench), GitHub's open benchmark of
 real pull requests with human-reviewed golden findings. 25 PRs, 13 languages, 342 golden issues.
 
+Results page: https://yalili8521.github.io/twomodel/ (built from the same files by `work/build_results_page.py`).
+
 Every number below comes from a judge output committed under [`runs/r2/scoring/`](runs/r2/scoring/).
 The design was [pre-registered](PLAN.md) before any score was seen; every change since is a dated
 amendment in the same file.
