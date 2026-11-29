@@ -76,11 +76,16 @@ documentation, API design.
 ### Does the result depend on the judge?
 
 ReviewBench's judge is an LLM and is not deterministic. A second judge from a different provider,
-Gemini 4 Hydrogen (through Google's Antigravity CLI), is scoring the same findings. On the Claude-alone
-arm, where both judges have finished, they agreed on the status and golden match of 290 of 312
-findings (92.9%); recall 56.4% (Sonnet) vs 54.7% (Hydrogen), precision 80.2% vs 83.4%. That 2-point
-gap is the noise floor used above. Judge-to-judge agreement for the other five arms will be added
-here when the Hydrogen pass completes (quota-bound; expected by 2026-12-05).
+Gemini 4 Hydrogen (through Google's Antigravity CLI), is scoring the same findings. Two arms are done:
+
+| Arm | Findings | Judges agree | Recall Sonnet / Hydrogen | Precision Sonnet / Hydrogen |
+|---|---:|---:|---:|---:|
+| Claude alone | 312 | 290 (92.9%) | 56.4% / 54.7% | 80.2% / 83.4% |
+| Codex alone | 105 | 94 (89.5%) | 18.7% / 17.0% | 94.7% / 96.3% |
+
+Hydrogen reads both arms about 2 points lower on recall and 2 points higher on precision than Sonnet.
+That 2-point gap is the noise floor used above. The other four arms will be added here as the
+Hydrogen pass completes (quota-bound; expected by 2026-12-05).
 
 ## Method
 
