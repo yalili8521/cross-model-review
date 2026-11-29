@@ -26,6 +26,8 @@
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
 .wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .hero { position: relative; overflow: hidden; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 3rem); padding-bottom: 2.5rem; border-bottom: 1px solid var(--rule); background: radial-gradient(900px 420px at 15% 0%, var(--hero-glow), transparent 70%); }
+.summary { font-size: 1.05rem; line-height: 1.5; max-width: 72ch; margin: 0 0 1.5rem; padding: 0.9rem 1.1rem; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; }
+.summary strong { font-family: var(--font-mono); font-weight: 500; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-right: 0.4rem; }
 .eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
 .eyebrow a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--rule); }
 h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.1; margin: 0 0 1rem; text-wrap: balance; max-width: 20ch; letter-spacing: -0.01em; }
@@ -115,6 +117,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 </style>
 
 <header class="hero"><div class="wrap">
+<p class="summary"><strong>In one sentence:</strong> a second-opinion review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (__K1A__% → __K1B__%); Codex reviewing after Claude added nothing measurable (__K2A__% → __K2B__%), and letting it veto made things worse.</p>
 <p class="eyebrow"><span>twomodel</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/twomodel">source and data on GitHub</a></p>
 <h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
 <p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against __GOLDEN__ human-labeled golden issues. The answer depends entirely on which model goes second.</p>

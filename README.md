@@ -1,5 +1,7 @@
 # twomodel
 
+**In one sentence:** a second-opinion code review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (18.7% → 41.8%); Codex reviewing after Claude added nothing measurable (56.4% → 57.9%), and letting it veto made things worse.
+
 Does a second AI model from a different provider catch bugs the first reviewer missed?
 Measured on [ReviewBench](https://github.com/review-bench/ReviewBench), GitHub's open benchmark of
 real pull requests with human-reviewed golden findings. 25 PRs, 13 languages, 342 golden issues.
