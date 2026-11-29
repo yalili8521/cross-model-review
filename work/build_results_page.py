@@ -118,6 +118,15 @@ def main():
             return None
         return sum(m["overall"]["golden_covered_count"] for m in arm_d.values()) / sum(m["overall"]["golden_tp_count"] for m in arm_d.values())
 
+    # median reviewer wall-clock per PR from the findings files (second-opinion arms: time of the second pass only)
+    import glob, statistics
+    for a in ARMS:
+        ts = []
+        for f in glob.glob(str(HERE / "runs" / "r2" / "findings" / a["id"] / "*.json")):
+            u = (json.load(open(f, encoding="utf-8")).get("usage") or {})
+            if u.get("time_in_ms"):
+                ts.append(u["time_in_ms"] / 1000)
+        a["median_s"] = (("+" if a["second"] else "") + f"{statistics.median(ts):.0f} s") if ts else "–"
     summary = {"arms": ARMS, "judges": judges, "prs": prs, "categories": cats, "golden_total": golden_total,
                "golden_by_severity": golden_by_sev, "golden_by_category": golden_by_cat, "default_judge": "sonnet", "agreement": agreement}
     (out_dir / "data.json").write_text(json.dumps(data), encoding="utf-8")

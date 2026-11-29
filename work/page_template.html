@@ -31,6 +31,7 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
 .eyebrow a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--rule); }
 h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.1; margin: 0 0 1rem; text-wrap: balance; max-width: 20ch; letter-spacing: -0.01em; }
+.models { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); margin: 0 0 1rem; max-width: 80ch; }
 .lede { font-size: 1.1rem; max-width: 62ch; margin: 0 0 2rem; color: var(--muted); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
 .kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -84,12 +85,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .tablewrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
-th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; white-space: nowrap; }
+th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mini { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 0.4rem; }
 tr.pr { cursor: pointer; }
 tr.pr:hover td { background: var(--surface2); }
-tr.pr td.key { white-space: nowrap; }
+tr.pr td.key { min-width: 0; word-break: break-word; }
+#pr-table { font-size: 0.86rem; } #pr-table td.num { white-space: nowrap; }
 tr.pr .tw { display: inline-block; width: 1em; color: var(--muted); transition: transform 150ms; }
 tr.pr[aria-expanded="true"] .tw { transform: rotate(90deg); }
 tr.detail td { background: var(--surface); padding: 0.75rem 0.75rem 1rem; }
@@ -117,14 +119,15 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 </style>
 
 <header class="hero"><div class="wrap">
-<p class="summary"><strong>In one sentence:</strong> a second-opinion review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (__K1A__% → __K1B__%); Codex reviewing after Claude added nothing measurable (__K2A__% → __K2B__%), and letting it veto made things worse.</p>
+<p class="summary"><strong>In one sentence:</strong> a second-opinion review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (__K1A__% → __K1B__%); Codex reviewing after Claude added nothing measurable (__K2A__% → __K2B__%), and letting it veto made things worse.<br><span class="dim">In practice: if you run <code>codex review</code>, add Claude Code as a second pass and do not let Codex veto; if you already run Claude Code review, a Codex second pass is not worth the time. One pair of models, on these dates, with these prompts: the direction is the result, not a ranking of two vendors.</span></p>
 <p class="eyebrow"><span>twomodel</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/twomodel">source and data on GitHub</a></p>
 <h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
+<p class="models">Codex = <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0 · Claude = <code>claude-fable-5-2</code>, Claude Code 2.1.332 · reviews 2026-11-24 to 11-28 · judged 2026-11-28</p>
 <p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against __GOLDEN__ human-labeled golden issues. The answer depends entirely on which model goes second.</p>
 <div class="kpis" id="kpis">
 <div class="kpi"><span class="k"><span data-count="__K1A__">__K1A__</span>%<span class="arrow">→</span><span data-count="__K1B__">__K1B__</span>%</span><span class="d">golden recall when Claude reviews after Codex</span></div>
 <div class="kpi"><span class="k"><span data-count="__K2A__">__K2A__</span>%<span class="arrow">→</span><span data-count="__K2B__">__K2B__</span>%</span><span class="d">golden recall when Codex reviews after Claude</span></div>
-<div class="kpi"><span class="k"><span data-count="__AGREE__">__AGREE__</span>%</span><span class="d">of findings on which two judges from different providers agree</span></div>
+<div class="kpi"><span class="k"><span data-count="__AGREE__">__AGREE__</span>%</span><span class="d">of findings on which two judges from different providers agree (Claude-alone arm so far; other arms pending)</span></div>
 </div>
 </div></header>
 
@@ -139,7 +142,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 </div>
 <div class="chart"><div class="bars" id="bars"></div></div>
 <div class="tablewrap"><table id="arm-table">
-<thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">Matched</th><th class="num">Novel valid</th><th class="num">False positives</th></tr></thead>
+<thead><tr><th>Arm</th><th class="num" id="th-findings">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">Matched</th><th class="num">Novel valid</th><th class="num">False positives</th><th class="num">Median time / PR</th></tr></thead>
 <tbody></tbody></table></div>
 <p class="note" id="arm-note"></p>
 </section>
@@ -168,7 +171,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
 <h2>Per pull request</h2>
 <p>Golden issues recalled per PR for the selected judge and slice. Open a row to read every finding and the judge's verdict on it.</p>
 <div class="legend"><span><i style="background:var(--tp)"></i>matched a golden true positive</span><span><i style="background:var(--novel)"></i>valid, outside the golden set</span><span><i style="background:var(--fp)"></i>false positive</span></div>
-<div class="tablewrap"><table id="pr-table"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num">Codex</th><th class="num">Codex + Claude</th><th class="num">Claude</th><th class="num">Claude + Codex</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap"><table id="pr-table"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num" title="Codex alone">Codex</th><th class="num" title="Codex, then Claude adds">Codex→Claude</th><th class="num" title="Claude alone">Claude</th><th class="num" title="Claude, then Codex adds">Claude→Codex</th></tr></thead><tbody></tbody></table></div>
 </section>
 
 <section id="method">
@@ -279,12 +282,13 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
       } else { val.style.setProperty("--w", "0%"); val.innerHTML = `<span class="dim">not yet judged by ${esc(JUDGES[judge].label)}</span>`; }
       track.appendChild(bar); track.appendChild(val); bars.appendChild(track);
       const tr = document.createElement("tr"); if (!a.second) tr.className = "first";
-      tr.innerHTML = t ? `<td>${esc(a.label)}</td><td class="num">${t.cand}</td><td class="num"><b>${pct(t.recall)}</b> <span class="dim">${t.cov}/${t.gold}</span></td><td class="num">${t.prec === null ? "–" : pct(t.prec)}</td><td class="num">${t.mtp}</td><td class="num">${t.ntp}</td><td class="num">${t.fp}</td>`
-        : `<td>${esc(a.label)}</td><td class="num dim" colspan="6">pending</td>`;
+      tr.innerHTML = t ? `<td>${esc(a.label)}</td><td class="num">${t.cand}</td><td class="num"><b>${pct(t.recall)}</b> <span class="dim">${t.cov}/${t.gold}</span></td><td class="num">${t.prec === null ? "–" : pct(t.prec)}</td><td class="num">${t.mtp}</td><td class="num">${t.ntp}</td><td class="num">${t.fp}</td><td class="num dim">${a.median_s}</td>`
+        : `<td>${esc(a.label)}</td><td class="num dim" colspan="7">pending</td>`;
       tb.appendChild(tr);
     });
     const ax = document.createElement("div"); ax.className = "axis"; ax.innerHTML = "<span>0%</span><span>35%</span><span>70%</span>"; bars.appendChild(ax);
-    $("#arm-note").textContent = `Judge ${JUDGES[judge].model}. ` + (slice.kind === "all" ? "Novel valid = findings the judge accepted as real issues outside the golden set; they count toward augmented, not golden, recall." : "Counts restricted to golden issues in this slice; findings keep their own severity and category labels from the judge.");
+    $("#th-findings").textContent = slice.kind === "all" ? "Findings" : "Findings in slice";
+    $("#arm-note").textContent = `Judge ${JUDGES[judge].model}. Golden recall counts golden issues covered; Matched counts findings. One finding can cover several golden issues and several findings can hit the same one, so the two differ. Novel valid = findings the judge accepted as real issues outside the golden set (they count toward augmented, not golden, recall). Median time is the reviewer's wall-clock per PR; second-opinion arms show the extra time of the second pass.` + (slice.kind === "all" ? "" : " Counts restricted to findings and golden issues in this slice.");
   }
 
   // ---------- reading ----------
@@ -295,7 +299,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
     const cards = [];
     if (cx && ca) cards.push(`<article><h3>The weaker reviewer gains a lot from the stronger second opinion</h3><p>Claude added <b>${ca.cand - cx.cand}</b> findings to Codex's ${cx.cand}. The judge accepted <b>${(ca.mtp - cx.mtp) + (ca.ntp - cx.ntp)}</b> of them (${ca.mtp - cx.mtp} matched golden issues, ${ca.ntp - cx.ntp} valid outside the golden set) and rejected ${ca.fp - cx.fp}. Recall ${pct(cx.recall)} → <b>${pct(ca.recall)}</b>${cx.recall ? ", " + (ca.recall / cx.recall).toFixed(1) + "×" : ""}, for ${(100 * ((cx.prec || 0) - (ca.prec || 0))).toFixed(1)} points of precision.</p></article>`);
     if (cl && la) cards.push(`<article><h3>The stronger reviewer gains nothing measurable from the weaker one</h3><p>Codex added <b>${la.cand - cl.cand}</b> findings to Claude's ${cl.cand}; ${(la.mtp - cl.mtp) + (la.ntp - cl.ntp)} were judged valid but only <b>${la.mtp - cl.mtp}</b> matched golden issues not already credited. Recall ${pct(cl.recall)} → <b>${pct(la.recall)}</b>, a move of ${(100 * (la.recall - cl.recall)).toFixed(1)} points, inside the judge-to-judge disagreement.</p></article>`);
-    if (la && lf) cards.push(`<article><h3>Giving the weaker reviewer a veto is a net loss</h3><p>Codex vetoed <b>${la.cand - lf.cand}</b> of Claude's findings. That removed ${la.fp - lf.fp} false positives but also <b>${la.cov - lf.cov}</b> golden matches and ${la.ntp - lf.ntp} valid novel findings: recall ${pct(cl.recall)} → <b>${pct(lf.recall)}</b>, precision ${pct(cl.prec)} → ${pct(lf.prec)}.${ca && cf ? ` Claude vetoed none of Codex's, so the two "Codex, then Claude" arms are identical inputs judged twice; their ${(100 * Math.abs(cf.recall - ca.recall)).toFixed(1)}-point gap is pure judge noise.` : ""}</p></article>`);
+    if (la && lf) cards.push(`<article><h3>Giving the weaker reviewer a veto is a net loss</h3><p>Codex vetoed <b>${la.cand - lf.cand}</b> of Claude's findings. That removed ${la.fp - lf.fp} false positives but also cost <b>${la.cov - lf.cov}</b> golden matches and ${la.ntp - lf.ntp} valid novel findings (a vetoed finding can cover more than one golden issue, so these overlap): recall ${pct(cl.recall)} → <b>${pct(lf.recall)}</b>, precision ${pct(cl.prec)} → ${pct(lf.prec)}.${ca && cf ? ` Claude vetoed none of Codex's, so the two "Codex, then Claude" arms are identical inputs judged twice; their ${(100 * Math.abs(cf.recall - ca.recall)).toFixed(1)}-point gap is pure judge noise.` : ""}</p></article>`);
     if (!cards.length) cards.push(`<article><p>This judge has not scored enough arms yet.</p></article>`);
     c.innerHTML = cards.join("");
   }

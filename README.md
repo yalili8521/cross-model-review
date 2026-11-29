@@ -1,6 +1,6 @@
 # twomodel
 
-**In one sentence:** a second-opinion code review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (18.7% → 41.8%); Codex reviewing after Claude added nothing measurable (56.4% → 57.9%), and letting it veto made things worse.
+**In one sentence:** a second-opinion code review from another provider pays off only when the second model is the stronger reviewer. Claude reviewing after Codex more than doubled golden recall (18.7% → 41.8%); Codex reviewing after Claude added nothing measurable (56.4% → 57.9%), and letting it veto made things worse. In practice: if you run `codex review`, add Claude Code as a second pass and do not let Codex veto; if you already run Claude Code review, a Codex second pass is not worth the time. One pair of models (`gpt-6-astra` at reasoning effort high, `claude-fable-5-2`), on these dates, with these prompts: the direction is the result, not a ranking of two vendors.
 
 Does a second AI model from a different provider catch bugs the first reviewer missed?
 Measured on [ReviewBench](https://github.com/review-bench/ReviewBench), GitHub's open benchmark of
@@ -29,6 +29,10 @@ positive. Judge: `claude-sonnet-5`, the ReviewBench leaderboard judge.
 | Claude, then Codex adds | 357 | 57.9% | 81.3% | 44 | +114 s |
 | Claude, then Codex adds and vetoes | 322 | 52.3% | 83.1% | 32 | +114 s |
 
+Golden recall counts golden issues covered (193 of 342 for Claude alone); "findings matched" counts findings
+(150): one finding can cover several golden issues and several findings can hit the same one. Median time
+for second-opinion arms is the extra time of the second pass.
+
 Three things the table says:
 
 1. **The weaker reviewer gains a lot from the stronger second opinion.** Claude added 148 findings to
@@ -39,7 +43,8 @@ Three things the table says:
    Claude's 312; 42 were judged valid but only 7 matched golden issues the judge had not already
    credited. Recall moved 1.5 points, inside the judge-to-judge disagreement measured below.
 3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. That
-   removed 12 false positives but also 19 golden matches and 9 valid novel findings: recall fell
+   removed 12 false positives but also cost 19 golden matches and 9 valid novel findings (a vetoed finding
+   can cover more than one golden issue, so these overlap): recall fell
    4.1 points for 2.9 points of precision. Claude vetoed none of Codex's findings, so the two
    "Codex, then Claude" arms are byte-identical inputs judged twice: their 0.9-point recall gap is
    pure judge noise, a second estimate of the floor.
