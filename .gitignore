@@ -6,3 +6,4 @@ runs/*/scoring/*.checkpoint.json
 runs_codex_*.log
 __pycache__/
 *.pyc
+!work/page_template.html

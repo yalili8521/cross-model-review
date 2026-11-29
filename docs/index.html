@@ -3,158 +3,414 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Two-Model Code Review</title>
 <meta name="description" content="How much a second AI model from a different provider adds to code review, measured on ReviewBench.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-
+<title>Two-Model Code Review</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>body{margin:0}img{max-width:100%}</style>
 <style>
-/* Layout: one reading column, a quiet hero band, data tables that may scroll sideways. */
+/* Layout: dark product page; one column, sticky slice controls above the chart, drill-down rows below. */
 :root {
-  --bg: #f7f8fa; --surface: #ffffff; --fg: #17202a; --muted: #5b6673; --rule: #d9dee5;
-  --codex: #3457c7; --codex2: #1f3a96; --claude: #11856a; --claude2: #0b5a48; --accent: #11856a;
-  --grid: #e3e7ec; --hero: #eef2f6;
+  --bg: #0b0f14; --surface: #121820; --surface2: #182029; --fg: #e8edf2; --muted: #93a1b0; --rule: #263140;
+  --codex: #7c9bf5; --codex2: #4f72e6; --claude: #3fd3a2; --claude2: #1fae82; --accent: #3fd3a2; --accent-ink: #06261c;
+  --tp: #3fd3a2; --fp: #f08a5d; --novel: #7c9bf5; --grid: #1f2a36; --hero-glow: rgba(63, 211, 162, 0.10);
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0f1419; --surface: #161c23; --fg: #e6eaef; --muted: #9aa6b2; --rule: #2a333d;
-  --codex: #6f8ff0; --codex2: #4466d8; --claude: #3bbf9a; --claude2: #1f9a78; --accent: #3bbf9a;
-  --grid: #243040; --hero: #141b23; color-scheme: dark } }
-:root[data-theme="dark"] {
-  --bg: #0f1419; --surface: #161c23; --fg: #e6eaef; --muted: #9aa6b2; --rule: #2a333d;
-  --codex: #6f8ff0; --codex2: #4466d8; --claude: #3bbf9a; --claude2: #1f9a78; --accent: #3bbf9a;
-  --grid: #243040; --hero: #141b23; color-scheme: dark }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #f6f7f9; --surface: #ffffff; --surface2: #eef1f5; --fg: #16202a; --muted: #5b6673; --rule: #d9dee5;
+  --codex: #3457c7; --codex2: #1f3a96; --claude: #0f8b6e; --claude2: #0b6650; --accent: #0f8b6e; --accent-ink: #ffffff;
+  --tp: #0f8b6e; --fp: #c2591f; --novel: #3457c7; --grid: #e3e7ec; --hero-glow: rgba(15, 139, 110, 0.08);
+  color-scheme: light } }
+:root[data-theme="light"] {
+  --bg: #f6f7f9; --surface: #ffffff; --surface2: #eef1f5; --fg: #16202a; --muted: #5b6673; --rule: #d9dee5;
+  --codex: #3457c7; --codex2: #1f3a96; --claude: #0f8b6e; --claude2: #0b6650; --accent: #0f8b6e; --accent-ink: #ffffff;
+  --tp: #0f8b6e; --fp: #c2591f; --novel: #3457c7; --grid: #e3e7ec; --hero-glow: rgba(15, 139, 110, 0.08);
+  color-scheme: light }
+* { box-sizing: border-box; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
-.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.hero { background: var(--hero); border-bottom: 1px solid var(--rule); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem); padding-bottom: 2.5rem; }
-.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.75rem; }
-h1 { font-family: var(--font-display); font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.15; margin: 0 0 1rem; text-wrap: balance; max-width: 22ch; }
-.lede { font-size: 1.08rem; max-width: 65ch; margin: 0 0 1.75rem; color: var(--fg); }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.kpi .k { font-family: var(--font-display); font-size: 1.6rem; font-variant-numeric: tabular-nums; color: var(--fg); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hero { position: relative; overflow: hidden; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 3rem); padding-bottom: 2.5rem; border-bottom: 1px solid var(--rule); background: radial-gradient(900px 420px at 15% 0%, var(--hero-glow), transparent 70%); }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.eyebrow a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--rule); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.1; margin: 0 0 1rem; text-wrap: balance; max-width: 20ch; letter-spacing: -0.01em; }
+.lede { font-size: 1.1rem; max-width: 62ch; margin: 0 0 2rem; color: var(--muted); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.kpi .k { font-family: var(--font-display); font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi .k .arrow { color: var(--muted); font-weight: 500; margin: 0 0.25rem; }
 .kpi .d { font-size: 0.85rem; color: var(--muted); }
-main { padding-block: 2rem 3rem; }
-section { margin-block: 0 2.5rem; }
-h2 { font-family: var(--font-display); font-size: 1.35rem; margin: 0 0 0.6rem; text-wrap: balance; }
-h3 { font-family: var(--font-display); font-size: 1.02rem; margin: 0 0 0.4rem; line-height: 1.3; }
-p { max-width: 70ch; margin: 0 0 0.9rem; }
-code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surface); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.25em; }
-.chart { margin: 1rem 0 1.25rem; }
-.chart svg { width: 100%; max-width: 760px; height: auto; display: block; font-family: var(--font-body); }
-.chart .lbl { font-size: 11.5px; fill: var(--fg); }
-.chart .val { font-size: 11.5px; fill: var(--fg); font-variant-numeric: tabular-nums; font-weight: 600; }
-.chart .dim, .dim { fill: var(--muted); color: var(--muted); font-weight: 400; }
-.chart .tick { font-size: 10px; fill: var(--muted); }
-.chart .grid { stroke: var(--grid); stroke-width: 1; }
-.bar-codex { fill: var(--codex); } .bar-codex-second { fill: var(--codex2); }
-.bar-claude { fill: var(--claude); } .bar-claude-second { fill: var(--claude2); }
-figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 0.4rem; }
-.tablewrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
-th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
-th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-tr.first td { font-weight: 600; }
-table.compact { font-size: 0.86rem; } table.compact th, table.compact td { padding: 0.35rem 0.5rem; }
+main { padding-block: 2.25rem 3rem; }
+section { margin-bottom: 3rem; }
+h2 { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; margin: 0 0 0.5rem; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; margin: 0 0 0.4rem; line-height: 1.3; }
+p { max-width: 68ch; margin: 0 0 0.9rem; }
+p.dim, .dim { color: var(--muted); }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface2); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.3em; }
 a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* controls */
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); padding-block: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin-bottom: 1rem; }
+.ctl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.ctl .lab { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 0.2rem; }
+.chip { font: 500 0.82rem var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 0.28rem 0.7rem; cursor: pointer; line-height: 1.2; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.chip .n { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.note { font-size: 0.82rem; color: var(--muted); }
+
+/* chart */
+.chart { margin: 0.5rem 0 1rem; }
+.bars { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 0.5rem 0.75rem; align-items: center; }
+.bars .lbl { font-size: 0.88rem; text-align: right; color: var(--fg); min-width: 0; }
+.bars .lbl.first { font-weight: 600; }
+.bars .track { position: relative; height: 26px; background: var(--surface2); border-radius: 4px; overflow: visible; min-width: 0; }
+.bars .bar { position: absolute; inset: 0 auto 0 0; border-radius: 4px; width: 0; transition: width 650ms cubic-bezier(.2,.8,.2,1); }
+.bar.codex { background: var(--codex); } .bar.codex.second { background: var(--codex2); }
+.bar.claude { background: var(--claude); } .bar.claude.second { background: var(--claude2); }
+.bars .val { position: absolute; top: 50%; transform: translateY(-50%); left: calc(var(--w) + 8px); white-space: nowrap; font-size: 0.82rem; font-variant-numeric: tabular-nums; font-weight: 600; transition: left 650ms cubic-bezier(.2,.8,.2,1); }
+.bars .val .dim { font-weight: 400; }
+.bars .gap { grid-column: 1 / -1; height: 0.5rem; }
+.axis { grid-column: 2; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); padding-top: 0.2rem; border-top: 1px solid var(--grid); }
+@media (prefers-reduced-motion: reduce) { .bars .bar, .bars .val { transition: none; } }
+@media (max-width: 560px) { .bars { grid-template-columns: 1fr; } .bars .lbl { text-align: left; margin-top: 0.35rem; } .axis { grid-column: 1; } }
+
+/* findings cards */
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 0.5rem 0 1rem; }
-.grid3 article { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem; min-width: 0; }
-.grid3 article p { margin: 0; font-size: 0.93rem; }
-.takeaway { border-left: 3px solid var(--accent); padding-left: 0.9rem; font-size: 1.05rem; max-width: 70ch; }
-.pending { color: var(--muted); }
-dl.method { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; max-width: 80ch; }
-dl.method dt { font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding-top: 0.2rem; }
+.grid3 article { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1.1rem; min-width: 0; }
+.grid3 article p { margin: 0; font-size: 0.93rem; color: var(--muted); }
+.grid3 article b { color: var(--fg); }
+.takeaway { border-left: 3px solid var(--accent); padding-left: 1rem; font-size: 1.08rem; max-width: 68ch; }
+
+/* tables */
+.tablewrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 0.4rem; }
+tr.pr { cursor: pointer; }
+tr.pr:hover td { background: var(--surface2); }
+tr.pr td.key { white-space: nowrap; }
+tr.pr .tw { display: inline-block; width: 1em; color: var(--muted); transition: transform 150ms; }
+tr.pr[aria-expanded="true"] .tw { transform: rotate(90deg); }
+tr.detail td { background: var(--surface); padding: 0.75rem 0.75rem 1rem; }
+.fl { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.f { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.75rem; align-items: start; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); min-width: 0; }
+.f .st { font: 500 0.72rem var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 999px; white-space: nowrap; border: 1px solid; margin-top: 0.1rem; }
+.st.matched_tp { color: var(--tp); border-color: var(--tp); } .st.novel_tp { color: var(--novel); border-color: var(--novel); }
+.st.matched_fp, .st.novel_fp { color: var(--fp); border-color: var(--fp); }
+.f .loc { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+.f .msg { grid-column: 1 / -1; font-size: 0.88rem; margin: 0; max-width: none; }
+.f .meta { grid-column: 1 / -1; font-size: 0.76rem; color: var(--muted); }
+.armsel { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+.legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin: 0.25rem 0 0.75rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.35rem; vertical-align: middle; }
+
+dl.method { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1.25rem; max-width: 84ch; }
+dl.method dt { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding-top: 0.2rem; }
 dl.method dd { margin: 0; min-width: 0; }
 @media (max-width: 560px) { dl.method { grid-template-columns: 1fr; gap: 0.15rem 0; } dl.method dd { margin-bottom: 0.75rem; } }
-ul { padding-left: 1.2rem; max-width: 70ch; } li { margin-bottom: 0.4rem; }
+ul { padding-left: 1.2rem; max-width: 68ch; } li { margin-bottom: 0.4rem; }
 footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--muted); font-size: 0.85rem; }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cat-table .barcell { min-width: 160px; }
+.cat-table .cb { display: inline-block; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 0.45rem; background: var(--claude); }
+.cat-table .cb.codex { background: var(--codex); } .cat-table .cb.second { background: var(--codex2); }
 </style>
-
-<style>body{margin:0}img{max-width:100%}</style>
 </head>
 <body>
 
+
 <header class="hero"><div class="wrap">
-<p class="eyebrow">twomodel · ReviewBench test set · 2026-11-28</p>
+<p class="eyebrow"><span>twomodel</span><span>ReviewBench test set</span><span id="built">built 2026-11-28</span><a href="https://github.com/yalili8521/twomodel">source and data on GitHub</a></p>
 <h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
-<p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against 342 human-labeled golden issues. The answer: it depends entirely on which model goes second.</p>
-<div class="kpis">
-<div class="kpi"><span class="k">18.7% → 41.8%</span><span class="d">golden recall when Claude reviews after Codex</span></div>
-<div class="kpi"><span class="k">56.4% → 57.9%</span><span class="d">golden recall when Codex reviews after Claude</span></div>
-<div class="kpi"><span class="k">290/312</span><span class="d">findings on which two judges from different providers agree</span></div>
+<p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against 342 human-labeled golden issues. The answer depends entirely on which model goes second.</p>
+<div class="kpis" id="kpis">
+<div class="kpi"><span class="k"><span data-count="18.7">18.7</span>%<span class="arrow">→</span><span data-count="41.8">41.8</span>%</span><span class="d">golden recall when Claude reviews after Codex</span></div>
+<div class="kpi"><span class="k"><span data-count="56.4">56.4</span>%<span class="arrow">→</span><span data-count="57.9">57.9</span>%</span><span class="d">golden recall when Codex reviews after Claude</span></div>
+<div class="kpi"><span class="k"><span data-count="92.9">92.9</span>%</span><span class="d">of findings on which two judges from different providers agree</span></div>
 </div>
 </div></header>
 
 <main class="wrap">
-<section>
+<section id="result">
 <h2>Result</h2>
-<p>Grounded recall is the share of the 342 golden issues a reviewer reported; grounded precision is the share of a reviewer's findings that matched a real golden issue rather than a golden false positive. Judge: <code>claude-sonnet-5</code>, the ReviewBench leaderboard judge. Every number comes from a judge output file committed with the source.</p>
-<figure class="chart"><svg viewBox="0 0 560 236" role="img" aria-label="Golden recall by arm"><line x1="230.0" y1="4" x2="230.0" y2="214" class="grid"/><text x="230.0" y="228" text-anchor="middle" class="tick">0%</text><line x1="282.0" y1="4" x2="282.0" y2="214" class="grid"/><text x="282.0" y="228" text-anchor="middle" class="tick">20%</text><line x1="334.0" y1="4" x2="334.0" y2="214" class="grid"/><text x="334.0" y="228" text-anchor="middle" class="tick">40%</text><line x1="386.0" y1="4" x2="386.0" y2="214" class="grid"/><text x="386.0" y="228" text-anchor="middle" class="tick">60%</text><text x="220" y="23" text-anchor="end" class="lbl">Codex alone</text><rect x="230" y="8" width="48.7" height="22" rx="3" class="bar-codex"/><text x="284.7" y="23" class="val">18.7% <tspan class="dim">· precision 94.7%</tspan></text><text x="220" y="55" text-anchor="end" class="lbl">Codex, then Claude adds</text><rect x="230" y="40" width="108.7" height="22" rx="3" class="bar-codex-second"/><text x="344.7" y="55" class="val">41.8% <tspan class="dim">· precision 88.5%</tspan></text><text x="220" y="87" text-anchor="end" class="lbl">Codex, then Claude adds and vetoes</text><rect x="230" y="72" width="111.0" height="22" rx="3" class="bar-codex-second"/><text x="347.0" y="87" class="val">42.7% <tspan class="dim">· precision 88.0%</tspan></text><text x="220" y="133" text-anchor="end" class="lbl">Claude alone</text><rect x="230" y="118" width="146.7" height="22" rx="3" class="bar-claude"/><text x="382.7" y="133" class="val">56.4% <tspan class="dim">· precision 80.2%</tspan></text><text x="220" y="165" text-anchor="end" class="lbl">Claude, then Codex adds</text><rect x="230" y="150" width="150.5" height="22" rx="3" class="bar-claude-second"/><text x="386.5" y="165" class="val">57.9% <tspan class="dim">· precision 81.3%</tspan></text><text x="220" y="197" text-anchor="end" class="lbl">Claude, then Codex adds and vetoes</text><rect x="230" y="182" width="136.1" height="22" rx="3" class="bar-claude-second"/><text x="372.1" y="197" class="val">52.3% <tspan class="dim">· precision 83.1%</tspan></text></svg><figcaption>Golden recall by arm, 25 PRs. Blue: Codex first. Green: Claude first. Darker bars are the second-opinion arms.</figcaption></figure>
-<div class="tablewrap"><table>
-<thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">False positives</th><th class="num">Median time / PR</th></tr></thead>
-<tbody><tr class='first'><td>Codex alone</td><td class='num'>105</td><td class='num'><b>18.7%</b></td><td class='num'>94.7%</td><td class='num'>7</td><td class='num'>87 s</td></tr><tr class=''><td>Codex, then Claude adds</td><td class='num'>253</td><td class='num'><b>41.8%</b></td><td class='num'>88.5%</td><td class='num'>21</td><td class='num'>+73 s</td></tr><tr class=''><td>Codex, then Claude adds and vetoes</td><td class='num'>253</td><td class='num'><b>42.7%</b></td><td class='num'>88.0%</td><td class='num'>22</td><td class='num'>+73 s</td></tr><tr class='first'><td>Claude alone</td><td class='num'>312</td><td class='num'><b>56.4%</b></td><td class='num'>80.2%</td><td class='num'>41</td><td class='num'>60 s</td></tr><tr class=''><td>Claude, then Codex adds</td><td class='num'>357</td><td class='num'><b>57.9%</b></td><td class='num'>81.3%</td><td class='num'>44</td><td class='num'>+114 s</td></tr><tr class=''><td>Claude, then Codex adds and vetoes</td><td class='num'>322</td><td class='num'><b>52.3%</b></td><td class='num'>83.1%</td><td class='num'>32</td><td class='num'>+114 s</td></tr></tbody></table></div>
+<p>Golden recall is the share of golden issues a reviewer reported; grounded precision is the share of its findings that matched a real golden issue rather than a golden false positive. Pick the judge and slice the golden set; every bar, count and row below recomputes from the committed judge outputs.</p>
+<div class="controls">
+  <div class="ctl"><span class="lab">Judge</span><span id="judge-chips"></span></div>
+  <div class="ctl"><span class="lab">Slice</span><span id="slice-chips"></span></div>
+  <span class="note" id="slice-note"></span>
+</div>
+<div class="chart"><div class="bars" id="bars"></div></div>
+<div class="tablewrap"><table id="arm-table">
+<thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">Matched</th><th class="num">Novel valid</th><th class="num">False positives</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note" id="arm-note"></p>
 </section>
 
-<section class="findings">
+<section id="reading">
 <h2>What the table says</h2>
-<div class="grid3">
-<article><h3>The weaker reviewer gains a lot from the stronger second opinion</h3>
-<p>Claude added 148 findings to Codex's 105. The judge accepted 134 of them (69 matched golden issues, 65 were valid issues outside the golden set) and rejected 14. Recall went from 18.7% to 41.8%, 2.2×, for 6.2 points of precision. The pre-registered bar, +5 points of recall, was passed by a wide margin.</p></article>
-<article><h3>The stronger reviewer gains nothing measurable from the weaker one</h3>
-<p>Codex added 45 findings to Claude's 312; 42 were judged valid but only 7 matched golden issues the judge had not already credited. Recall moved 1.5 points, inside the judge-to-judge disagreement measured below.</p></article>
-<article><h3>Giving the weaker reviewer a veto is a net loss</h3>
-<p>Codex vetoed 35 of Claude's findings. That removed 12 false positives but also 19 golden matches and 9 valid novel findings: recall fell 4.1 points for 2.9 points of precision. Claude vetoed none of Codex's findings, so the two "Codex, then Claude" arms are identical inputs judged twice; their 0.9-point gap is pure judge noise.</p></article>
-</div>
+<div class="grid3" id="cards"></div>
 <p class="takeaway">The value of a cross-model second pass depends on the direction, not on the number of models: it pays when the second model is the stronger reviewer, and the second model should add, not overrule.</p>
 </section>
 
-<section>
+<section id="categories">
 <h2>Where the added recall comes from</h2>
-<p>Share of golden issues recalled, by category (count of golden issues in parentheses). By severity, Codex alone → with Claude's additions: high: 46% → 49% / medium: 34% → 63% / low: 3% → 25%. Codex's built-in review is tuned for a short list of high-confidence bugs; what it misses is mostly medium and low severity: test gaps, maintainability, documentation, API design.</p>
-<div class="tablewrap"><table class="compact">
-<thead><tr><th>Category</th><th class="num">Codex alone</th><th class="num">Codex + Claude adds</th><th class="num">Claude alone</th></tr></thead>
-<tbody><tr><td>correctness <span class='dim'>(127)</span></td><td class='num'>34%</td><td class='num'>56%</td><td class='num'>66%</td></tr><tr><td>reliability <span class='dim'>(56)</span></td><td class='num'>18%</td><td class='num'>41%</td><td class='num'>48%</td></tr><tr><td>maintainability <span class='dim'>(43)</span></td><td class='num'>0%</td><td class='num'>16%</td><td class='num'>44%</td></tr><tr><td>testing <span class='dim'>(35)</span></td><td class='num'>6%</td><td class='num'>43%</td><td class='num'>51%</td></tr><tr><td>security <span class='dim'>(27)</span></td><td class='num'>26%</td><td class='num'>48%</td><td class='num'>67%</td></tr><tr><td>documentation <span class='dim'>(21)</span></td><td class='num'>0%</td><td class='num'>19%</td><td class='num'>24%</td></tr><tr><td>api-architecture <span class='dim'>(12)</span></td><td class='num'>0%</td><td class='num'>25%</td><td class='num'>58%</td></tr><tr><td>performance <span class='dim'>(11)</span></td><td class='num'>0%</td><td class='num'>36%</td><td class='num'>73%</td></tr><tr><td>accessibility <span class='dim'>(10)</span></td><td class='num'>20%</td><td class='num'>30%</td><td class='num'>70%</td></tr></tbody></table></div>
+<p>Golden recall by category and by severity for the selected judge. Codex's built-in review is tuned for a short list of high-confidence bugs; what it misses is mostly medium and low severity: test gaps, maintainability, documentation, API design.</p>
+<div class="legend"><span><i style="background:var(--codex)"></i>Codex alone</span><span><i style="background:var(--codex2)"></i>Codex, then Claude adds</span><span><i style="background:var(--claude)"></i>Claude alone</span></div>
+<div class="tablewrap"><table class="cat-table" id="cat-table"><thead><tr><th>Golden issues</th><th class="num">n</th><th class="barcell">Codex alone</th><th class="barcell">Codex + Claude adds</th><th class="barcell">Claude alone</th></tr></thead><tbody></tbody></table></div>
 </section>
 
-<section>
+<section id="judges">
 <h2>Does the result depend on the judge?</h2>
-<p>ReviewBench's judge is an LLM and is not deterministic. A second judge from a different provider, Gemini 4 Hydrogen through Google's Antigravity CLI, is scoring the same findings. On the Claude-alone arm, where both judges have finished, they agreed on the status and golden match of 290 of 312 findings (92.9%); recall 56.4% (Sonnet) vs 54.7% (Hydrogen), precision 80.2% vs 83.4%. That gap is the noise floor used above. <span class="pending">Judge-to-judge agreement for the other five arms will be added when the Hydrogen pass completes.</span></p>
+<p>ReviewBench's judge is an LLM and is not deterministic. The same findings were scored by two judges from different providers: <code>claude-sonnet-5</code> (the ReviewBench leaderboard judge, through pi) and <code>gemini-4-hydrogen</code> (through Google's Antigravity CLI). Per arm, the share of findings on which both judges gave the same status and golden match:</p>
+<div class="tablewrap"><table id="agree-table"><thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Same verdict</th><th class="num">Recall, Sonnet</th><th class="num">Recall, Hydrogen</th><th class="num">Precision, Sonnet</th><th class="num">Precision, Hydrogen</th></tr></thead><tbody></tbody></table></div>
+<p class="note" id="agree-note"></p>
 </section>
 
-<section>
+<section id="prs">
 <h2>Per pull request</h2>
-<p>Golden issues recalled per PR, Sonnet judge. Sorted by size of the change.</p>
-<div class="tablewrap"><table class="compact">
-<thead><tr><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num">Codex</th><th class="num">Codex + Claude</th><th class="num">Claude</th><th class="num">Claude + Codex</th></tr></thead>
-<tbody><tr><td><a href='https://github.com/PierreJanineh/TechDebtMCP/pull/135'>PierreJanineh/TechDebtMCP#135</a></td><td>TypeScript</td><td class='num'>3</td><td class='num'>9</td><td class='num'>0</td><td class='num'>0</td><td class='num'>7</td><td class='num'>7</td></tr><tr><td><a href='https://github.com/renedierking/LANdalf/pull/88'>renedierking/LANdalf#88</a></td><td>C#</td><td class='num'>24</td><td class='num'>6</td><td class='num'>1</td><td class='num'>4</td><td class='num'>4</td><td class='num'>4</td></tr><tr><td><a href='https://github.com/AA-Factory/aafactory-prototype/pull/17'>AA-Factory/aafactory-prototype#17</a></td><td>Python</td><td class='num'>45</td><td class='num'>9</td><td class='num'>3</td><td class='num'>7</td><td class='num'>7</td><td class='num'>7</td></tr><tr><td><a href='https://github.com/Marvell-Consulting/statswales-frontend/pull/626'>Marvell-Consulting/statswales-frontend#626</a></td><td>TypeScript</td><td class='num'>57</td><td class='num'>6</td><td class='num'>0</td><td class='num'>4</td><td class='num'>3</td><td class='num'>3</td></tr><tr><td><a href='https://github.com/k1LoW/gh-copilot-review/pull/9'>k1LoW/gh-copilot-review#9</a></td><td>Go</td><td class='num'>68</td><td class='num'>7</td><td class='num'>4</td><td class='num'>5</td><td class='num'>5</td><td class='num'>5</td></tr><tr><td><a href='https://github.com/konturio/disaster-ninja-fe/pull/1230'>konturio/disaster-ninja-fe#1230</a></td><td>TypeScript</td><td class='num'>76</td><td class='num'>13</td><td class='num'>4</td><td class='num'>6</td><td class='num'>10</td><td class='num'>11</td></tr><tr><td><a href='https://github.com/ardevd/jadx-collaboration/pull/3'>ardevd/jadx-collaboration#3</a></td><td>Kotlin</td><td class='num'>97</td><td class='num'>8</td><td class='num'>2</td><td class='num'>4</td><td class='num'>5</td><td class='num'>5</td></tr><tr><td><a href='https://github.com/allan-mobley-jr/gimmes/pull/468'>allan-mobley-jr/gimmes#468</a></td><td>Python</td><td class='num'>159</td><td class='num'>6</td><td class='num'>1</td><td class='num'>4</td><td class='num'>6</td><td class='num'>6</td></tr><tr><td><a href='https://github.com/brexhq/CrabTrap/pull/15'>brexhq/CrabTrap#15</a></td><td>Go</td><td class='num'>324</td><td class='num'>15</td><td class='num'>1</td><td class='num'>5</td><td class='num'>9</td><td class='num'>9</td></tr><tr><td><a href='https://github.com/sdsykes/fastimage/pull/165'>sdsykes/fastimage#165</a></td><td>Ruby</td><td class='num'>424</td><td class='num'>14</td><td class='num'>3</td><td class='num'>9</td><td class='num'>9</td><td class='num'>9</td></tr><tr><td><a href='https://github.com/AY2526S2-CS2103T-W14-3/tp/pull/152'>AY2526S2-CS2103T-W14-3/tp#152</a></td><td>Java</td><td class='num'>437</td><td class='num'>14</td><td class='num'>0</td><td class='num'>3</td><td class='num'>4</td><td class='num'>5</td></tr><tr><td><a href='https://github.com/superyyrrzz/ForgeMap/pull/106'>superyyrrzz/ForgeMap#106</a></td><td>C#</td><td class='num'>465</td><td class='num'>15</td><td class='num'>2</td><td class='num'>4</td><td class='num'>11</td><td class='num'>10</td></tr><tr><td><a href='https://github.com/PaulStSmith/figlet-comment-generator/pull/32'>PaulStSmith/figlet-comment-generator#32</a></td><td>C#</td><td class='num'>475</td><td class='num'>9</td><td class='num'>1</td><td class='num'>5</td><td class='num'>4</td><td class='num'>4</td></tr><tr><td><a href='https://github.com/brianc/node-postgres/pull/3650'>brianc/node-postgres#3650</a></td><td>JavaScript</td><td class='num'>568</td><td class='num'>11</td><td class='num'>3</td><td class='num'>6</td><td class='num'>4</td><td class='num'>6</td></tr><tr><td><a href='https://github.com/scotthamilton77/agents-config/pull/1'>scotthamilton77/agents-config#1</a></td><td>Shell</td><td class='num'>717</td><td class='num'>24</td><td class='num'>1</td><td class='num'>2</td><td class='num'>3</td><td class='num'>4</td></tr><tr><td><a href='https://github.com/scottlz0310/Mcp-Docker/pull/29'>scottlz0310/Mcp-Docker#29</a></td><td>Go</td><td class='num'>801</td><td class='num'>22</td><td class='num'>4</td><td class='num'>9</td><td class='num'>9</td><td class='num'>9</td></tr><tr><td><a href='https://github.com/wirechat/wirechat/pull/183'>wirechat/wirechat#183</a></td><td>PHP</td><td class='num'>929</td><td class='num'>12</td><td class='num'>2</td><td class='num'>3</td><td class='num'>7</td><td class='num'>6</td></tr><tr><td><a href='https://github.com/NCATSTranslator/translator-ingests/pull/336'>NCATSTranslator/translator-ingests#336</a></td><td>Jupyter Notebook</td><td class='num'>932</td><td class='num'>17</td><td class='num'>5</td><td class='num'>7</td><td class='num'>9</td><td class='num'>10</td></tr><tr><td><a href='https://github.com/mheuss/chronicle/pull/14'>mheuss/chronicle#14</a></td><td>Rust</td><td class='num'>1,529</td><td class='num'>10</td><td class='num'>0</td><td class='num'>3</td><td class='num'>5</td><td class='num'>5</td></tr><tr><td><a href='https://github.com/superhighfives/pika/pull/200'>superhighfives/pika#200</a></td><td>Swift</td><td class='num'>1,838</td><td class='num'>18</td><td class='num'>3</td><td class='num'>6</td><td class='num'>10</td><td class='num'>11</td></tr><tr><td><a href='https://github.com/gagneurlab/PROTRIDER/pull/10'>gagneurlab/PROTRIDER#10</a></td><td>Python</td><td class='num'>2,278</td><td class='num'>21</td><td class='num'>4</td><td class='num'>14</td><td class='num'>15</td><td class='num'>16</td></tr><tr><td><a href='https://github.com/cmik/apilix/pull/12'>cmik/apilix#12</a></td><td>TypeScript</td><td class='num'>3,443</td><td class='num'>32</td><td class='num'>7</td><td class='num'>12</td><td class='num'>19</td><td class='num'>19</td></tr><tr><td><a href='https://github.com/vanyastaff/nebula/pull/224'>vanyastaff/nebula#224</a></td><td>Rust</td><td class='num'>4,469</td><td class='num'>9</td><td class='num'>1</td><td class='num'>4</td><td class='num'>7</td><td class='num'>6</td></tr><tr><td><a href='https://github.com/DisciplinedSoftware/Codebase-Conversion/pull/1'>DisciplinedSoftware/Codebase-Conversion#1</a></td><td>Python</td><td class='num'>4,566</td><td class='num'>29</td><td class='num'>11</td><td class='num'>16</td><td class='num'>19</td><td class='num'>19</td></tr><tr><td><a href='https://github.com/simnaut/emdash/pull/2'>simnaut/emdash#2</a></td><td>TypeScript</td><td class='num'>14,642</td><td class='num'>6</td><td class='num'>1</td><td class='num'>1</td><td class='num'>2</td><td class='num'>2</td></tr></tbody></table></div>
+<p>Golden issues recalled per PR for the selected judge and slice. Open a row to read every finding and the judge's verdict on it.</p>
+<div class="legend"><span><i style="background:var(--tp)"></i>matched a golden true positive</span><span><i style="background:var(--novel)"></i>valid, outside the golden set</span><span><i style="background:var(--fp)"></i>false positive</span></div>
+<div class="tablewrap"><table id="pr-table"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num">Codex</th><th class="num">Codex + Claude</th><th class="num">Claude</th><th class="num">Claude + Codex</th></tr></thead><tbody></tbody></table></div>
 </section>
 
-<section>
+<section id="method">
 <h2>Method</h2>
 <dl class="method">
 <dt>Corpus</dt><dd>The ReviewBench <code>test</code> set: 25 real PRs from 25 repositories, 13 languages, 3 to 14,642 changed lines, each with a golden set of findings labeled true or false positive by senior engineers.</dd>
-<dt>Arms</dt><dd><code>claude</code>: Claude Code <code>claude -p</code> with the review prompt in <code>twomodel.py</code>, read-only tools. <code>codex</code>: Codex CLI <code>codex exec review --base</code>, its built-in review prompt, read-only sandbox. Second-opinion arms hand the first reviewer's findings as JSON to the other model, which returns <code>additional</code> and <code>reject</code> lists; <code>add</code> is the union, <code>filter</code> the union minus rejected findings. The single arms are deliberately not prompt-matched: each tool runs the way its users run it. The comparison of interest is each single arm against its own second-opinion arm.</dd>
+<dt>Arms</dt><dd><code>claude</code>: Claude Code <code>claude -p</code> with the review prompt in <code>twomodel.py</code>, read-only tools. <code>codex</code>: Codex CLI <code>codex exec review --base</code>, its built-in review prompt, read-only sandbox. Second-opinion arms hand the first reviewer's findings as JSON to the other model, which returns <code>additional</code> and <code>reject</code> lists; "adds" is the union, "adds and vetoes" the union minus rejected findings. The single arms are deliberately not prompt-matched: each tool runs the way its users run it.</dd>
 <dt>Models</dt><dd>Codex: <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0. Claude: <code>claude-fable-5-2</code>, Claude Code 2.1.332, pinned and verified per call.</dd>
-<dt>Judge</dt><dd>ReviewBench's <code>npm run judge</code>, matcher and classifier prompts unchanged, <code>anthropic/claude-sonnet-5</code> once per arm; second judge <code>gemini-4-hydrogen</code> through a local Antigravity adapter. Per-finding decisions are kept in the <code>.details.json</code> files.</dd>
-<dt>Rules</dt><dd>Pre-registered on 2026-11-24: primary metric grounded recall, +5-point bar, one pass per arm, failed PRs reported and not dropped. The 14.6k-line <code>simnaut/emdash</code> PR exhausted a ChatGPT Plus usage window three times under Codex and completed after the account moved to ChatGPT Pro; it is included. Every amendment since is dated in <code>PLAN.md</code>: the first run's unverified Claude model (discarded), three Gemini judge runs reduced to one plus judge-to-judge agreement after quota cost was measured, and a corrected precision label in the interim report.</dd>
+<dt>Judge</dt><dd>ReviewBench's <code>npm run judge</code>, matcher and classifier prompts unchanged. Per-finding decisions are in the <code>.details.json</code> files this page reads.</dd>
+<dt>Rules</dt><dd>Pre-registered on 2026-11-24: primary metric golden recall, +5-point bar for the "adds" arms, one pass per arm, failed PRs reported and not dropped. The 14.6k-line <code>simnaut/emdash</code> PR exhausted a ChatGPT Plus usage window three times under Codex and completed after the account moved to ChatGPT Pro; it is included. Every amendment is dated in <code>PLAN.md</code>.</dd>
 </dl>
 </section>
 
-<section>
+<section id="limits">
 <h2>Limits</h2>
 <ul>
-<li>25 PRs. Counts are shown next to percentages; nothing here is a significance claim. The full 219-PR set is the natural follow-up.</li>
-<li>Claude's single-arm number partly reflects the review prompt in this repository, written from ReviewBench's judging-input rules and methodology and never tuned on scores. Codex's number reflects its built-in <code>codex review</code> as shipped.</li>
-<li>Offline judging, not the leaderboard: reviewers had network access and the repositories were not frozen by the portal. Raw transcripts are kept for audit.</li>
+<li>25 PRs. Counts are shown next to percentages; nothing here is a significance claim.</li>
+<li>Claude's single-arm number partly reflects the review prompt in the repository, written from ReviewBench's judging-input rules and methodology and never tuned on scores. Codex's number reflects its built-in <code>codex review</code> as shipped.</li>
+<li>Offline judging, not the leaderboard: reviewers had network access and the repositories were not frozen by the portal.</li>
 <li>The judge is an LLM; a second judge bounds its noise but does not remove it.</li>
 </ul>
 </section>
 
-<footer><p>twomodel: harness, prompts, findings and judge outputs. MIT.</p></footer>
+<footer><p>twomodel · harness, prompts, findings and judge outputs on <a href="https://github.com/yalili8521/twomodel">GitHub</a> · MIT</p></footer>
 </main>
+
+<script id="summary" type="application/json">{"arms": [{"id": "codex", "label": "Codex alone", "first": "codex", "second": false}, {"id": "codex+claude-add", "label": "Codex, then Claude adds", "first": "codex", "second": true}, {"id": "codex+claude-filter", "label": "Codex, then Claude adds and vetoes", "first": "codex", "second": true}, {"id": "claude", "label": "Claude alone", "first": "claude", "second": false}, {"id": "claude+codex-add", "label": "Claude, then Codex adds", "first": "claude", "second": true}, {"id": "claude+codex-filter", "label": "Claude, then Codex adds and vetoes", "first": "claude", "second": true}], "judges": {"sonnet": {"label": "Claude Sonnet 5", "model": "anthropic/claude-sonnet-5", "arms": {"codex": true, "codex+claude-add": true, "codex+claude-filter": true, "claude": true, "claude+codex-add": true, "claude+codex-filter": true}}, "hydrogen": {"label": "Gemini 4 Hydrogen", "model": "agy/gemini-4-hydrogen", "arms": {"claude": true}}}, "prs": [{"key": "PierreJanineh_TechDebtMCP_135-16a54f0f", "repo": "PierreJanineh/TechDebtMCP", "pr": 135, "url": "https://github.com/PierreJanineh/TechDebtMCP/pull/135", "lang": "TypeScript", "lines": 3, "golden": 9}, {"key": "renedierking_LANdalf_88-bc1698f4", "repo": "renedierking/LANdalf", "pr": 88, "url": "https://github.com/renedierking/LANdalf/pull/88", "lang": "C#", "lines": 24, "golden": 6}, {"key": "AA-Factory_aafactory-prototype_17-a1978cb7", "repo": "AA-Factory/aafactory-prototype", "pr": 17, "url": "https://github.com/AA-Factory/aafactory-prototype/pull/17", "lang": "Python", "lines": 45, "golden": 9}, {"key": "Marvell-Consulting_statswales-frontend_626-30ba27a5", "repo": "Marvell-Consulting/statswales-frontend", "pr": 626, "url": "https://github.com/Marvell-Consulting/statswales-frontend/pull/626", "lang": "TypeScript", "lines": 57, "golden": 6}, {"key": "k1LoW_gh-copilot-review_9-f9828193", "repo": "k1LoW/gh-copilot-review", "pr": 9, "url": "https://github.com/k1LoW/gh-copilot-review/pull/9", "lang": "Go", "lines": 68, "golden": 7}, {"key": "konturio_disaster-ninja-fe_1230-d169e9da", "repo": "konturio/disaster-ninja-fe", "pr": 1230, "url": "https://github.com/konturio/disaster-ninja-fe/pull/1230", "lang": "TypeScript", "lines": 76, "golden": 13}, {"key": "ardevd_jadx-collaboration_3-853179dc", "repo": "ardevd/jadx-collaboration", "pr": 3, "url": "https://github.com/ardevd/jadx-collaboration/pull/3", "lang": "Kotlin", "lines": 97, "golden": 8}, {"key": "allan-mobley-jr_gimmes_468-e1477f8b", "repo": "allan-mobley-jr/gimmes", "pr": 468, "url": "https://github.com/allan-mobley-jr/gimmes/pull/468", "lang": "Python", "lines": 159, "golden": 6}, {"key": "brexhq_CrabTrap_15-5ef0884c", "repo": "brexhq/CrabTrap", "pr": 15, "url": "https://github.com/brexhq/CrabTrap/pull/15", "lang": "Go", "lines": 324, "golden": 15}, {"key": "sdsykes_fastimage_165-8fc7cd32", "repo": "sdsykes/fastimage", "pr": 165, "url": "https://github.com/sdsykes/fastimage/pull/165", "lang": "Ruby", "lines": 424, "golden": 14}, {"key": "AY2526S2-CS2103T-W14-3_tp_152-e0a9ce03", "repo": "AY2526S2-CS2103T-W14-3/tp", "pr": 152, "url": "https://github.com/AY2526S2-CS2103T-W14-3/tp/pull/152", "lang": "Java", "lines": 437, "golden": 14}, {"key": "superyyrrzz_ForgeMap_106-2f3977ed", "repo": "superyyrrzz/ForgeMap", "pr": 106, "url": "https://github.com/superyyrrzz/ForgeMap/pull/106", "lang": "C#", "lines": 465, "golden": 15}, {"key": "PaulStSmith_figlet-comment-generator_32-1d0b6642", "repo": "PaulStSmith/figlet-comment-generator", "pr": 32, "url": "https://github.com/PaulStSmith/figlet-comment-generator/pull/32", "lang": "C#", "lines": 475, "golden": 9}, {"key": "brianc_node-postgres_3650-b922f0dd", "repo": "brianc/node-postgres", "pr": 3650, "url": "https://github.com/brianc/node-postgres/pull/3650", "lang": "JavaScript", "lines": 568, "golden": 11}, {"key": "scotthamilton77_agents-config_1-1fc78970", "repo": "scotthamilton77/agents-config", "pr": 1, "url": "https://github.com/scotthamilton77/agents-config/pull/1", "lang": "Shell", "lines": 717, "golden": 24}, {"key": "scottlz0310_Mcp-Docker_29-e7705d26", "repo": "scottlz0310/Mcp-Docker", "pr": 29, "url": "https://github.com/scottlz0310/Mcp-Docker/pull/29", "lang": "Go", "lines": 801, "golden": 22}, {"key": "wirechat_wirechat_183-6e3156e7", "repo": "wirechat/wirechat", "pr": 183, "url": "https://github.com/wirechat/wirechat/pull/183", "lang": "PHP", "lines": 929, "golden": 12}, {"key": "NCATSTranslator_translator-ingests_336-efb31e9c", "repo": "NCATSTranslator/translator-ingests", "pr": 336, "url": "https://github.com/NCATSTranslator/translator-ingests/pull/336", "lang": "Jupyter Notebook", "lines": 932, "golden": 17}, {"key": "mheuss_chronicle_14-04ac4c02", "repo": "mheuss/chronicle", "pr": 14, "url": "https://github.com/mheuss/chronicle/pull/14", "lang": "Rust", "lines": 1529, "golden": 10}, {"key": "superhighfives_pika_200-b227aff0", "repo": "superhighfives/pika", "pr": 200, "url": "https://github.com/superhighfives/pika/pull/200", "lang": "Swift", "lines": 1838, "golden": 18}, {"key": "gagneurlab_PROTRIDER_10-b462b109", "repo": "gagneurlab/PROTRIDER", "pr": 10, "url": "https://github.com/gagneurlab/PROTRIDER/pull/10", "lang": "Python", "lines": 2278, "golden": 21}, {"key": "cmik_apilix_12-0c34439a", "repo": "cmik/apilix", "pr": 12, "url": "https://github.com/cmik/apilix/pull/12", "lang": "TypeScript", "lines": 3443, "golden": 32}, {"key": "vanyastaff_nebula_224-d5ba86dd", "repo": "vanyastaff/nebula", "pr": 224, "url": "https://github.com/vanyastaff/nebula/pull/224", "lang": "Rust", "lines": 4469, "golden": 9}, {"key": "DisciplinedSoftware_Codebase-Conversion_1-4b46d68c", "repo": "DisciplinedSoftware/Codebase-Conversion", "pr": 1, "url": "https://github.com/DisciplinedSoftware/Codebase-Conversion/pull/1", "lang": "Python", "lines": 4566, "golden": 29}, {"key": "simnaut_emdash_2-41d75006", "repo": "simnaut/emdash", "pr": 2, "url": "https://github.com/simnaut/emdash/pull/2", "lang": "TypeScript", "lines": 14642, "golden": 6}], "categories": ["correctness", "reliability", "maintainability", "testing", "security", "documentation", "api-architecture", "performance", "accessibility"], "golden_total": 342, "golden_by_severity": {"high": 35, "medium": 128, "low": 179}, "golden_by_category": {"reliability": 56, "testing": 35, "maintainability": 43, "correctness": 127, "api-architecture": 12, "other": 0, "documentation": 21, "security": 27, "accessibility": 10, "performance": 11}, "default_judge": "sonnet", "agreement": {"claude": {"n": 312, "agree": 290, "r1": 0.564327485380117, "r2": 0.5467836257309941, "p1": 0.8021390374331551, "p2": 0.8342541436464088}}}</script>
+<script>
+(function () {
+  const S = JSON.parse(document.getElementById("summary").textContent);
+  const ARMS = S.arms;            // [{id,label,first,second}]
+  const JUDGES = S.judges;        // {id:{label, model, arms:{armId:true}}}
+  const PRS = S.prs;              // [{key,repo,pr,url,lang,lines,golden}]
+  const CATS = S.categories;      // ordered list
+  const SEVS = ["high", "medium", "low"];
+  let judge = S.default_judge, slice = { kind: "all", value: null };
+  let data = null;                // full per-PR metrics, fetched
+  const findingsCache = {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const num = (n) => n.toLocaleString("en-US");
+
+  // ---------- data ----------
+  async function loadData() {
+    if (data) return data;
+    const r = await fetch("data/data.json");
+    data = await r.json();
+    return data;
+  }
+  function sliceMetrics(perPr, key) {
+    // returns the metrics object for this PR under the current slice, or null
+    const m = perPr[key]; if (!m) return null;
+    if (slice.kind === "all") return m.overall;
+    if (slice.kind === "severity") return m.by_severity[slice.value] || null;
+    return m.by_category[slice.value] || null;
+  }
+  function pooled(armId) {
+    const perPr = data.judges[judge].arms[armId]; if (!perPr) return null;
+    const t = { cand: 0, cov: 0, gold: 0, matched: 0, mtp: 0, ntp: 0, fp: 0, prs: 0 };
+    for (const p of PRS) {
+      const m = sliceMetrics(perPr, p.key); if (!m) continue;
+      t.prs++; t.cand += m.candidate_count; t.cov += m.golden_covered_count; t.gold += m.golden_tp_count;
+      t.matched += m.matched_count; t.mtp += m.matched_tp_count; t.ntp += m.novel_tp_count;
+      t.fp += m.unmatched_fp_count + m.matched_count - m.matched_tp_count;
+    }
+    t.recall = t.gold ? t.cov / t.gold : 0; t.prec = t.matched ? t.mtp / t.matched : null;
+    return t;
+  }
+
+  // ---------- controls ----------
+  function chip(label, pressed, onClick, extra) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", pressed ? "true" : "false");
+    b.innerHTML = label; if (extra && extra.disabled) { b.disabled = true; b.title = extra.title || ""; }
+    b.addEventListener("click", onClick); return b;
+  }
+  function renderControls() {
+    const jc = $("#judge-chips"); jc.innerHTML = "";
+    for (const [id, j] of Object.entries(JUDGES)) {
+      const n = Object.keys(j.arms).length;
+      jc.appendChild(chip(`${esc(j.label)} <span class="n">${n}/${ARMS.length} arms</span>`, id === judge, () => { judge = id; render(); }));
+    }
+    const sc = $("#slice-chips"); sc.innerHTML = "";
+    sc.appendChild(chip("All golden issues", slice.kind === "all", () => { slice = { kind: "all", value: null }; render(); }));
+    for (const s of SEVS) sc.appendChild(chip(`${s} <span class="n">${S.golden_by_severity[s]}</span>`, slice.kind === "severity" && slice.value === s, () => { slice = { kind: "severity", value: s }; render(); }));
+    for (const c of CATS) sc.appendChild(chip(`${esc(c)} <span class="n">${S.golden_by_category[c]}</span>`, slice.kind === "category" && slice.value === c, () => { slice = { kind: "category", value: c }; render(); }));
+    $("#slice-note").textContent = slice.kind === "all" ? `${S.golden_total} golden issues across ${PRS.length} PRs` :
+      `${slice.value}: ${(slice.kind === "severity" ? S.golden_by_severity : S.golden_by_category)[slice.value]} golden issues`;
+  }
+
+  // ---------- result ----------
+  function renderResult() {
+    const bars = $("#bars"); bars.innerHTML = "";
+    const tb = $("#arm-table tbody"); tb.innerHTML = "";
+    const have = JUDGES[judge].arms;
+    const rows = ARMS.map((a) => ({ a, t: have[a.id] ? pooled(a.id) : null }));
+    const maxR = 0.7;
+    rows.forEach(({ a, t }, i) => {
+      if (i === 3) { const g = document.createElement("div"); g.className = "gap"; bars.appendChild(g); }
+      const lbl = document.createElement("div"); lbl.className = "lbl" + (a.second ? "" : " first"); lbl.textContent = a.label; bars.appendChild(lbl);
+      const track = document.createElement("div"); track.className = "track";
+      const bar = document.createElement("div"); bar.className = "bar " + a.first + (a.second ? " second" : "");
+      const val = document.createElement("div"); val.className = "val";
+      if (t) {
+        const w = Math.min(100, 100 * t.recall / maxR);
+        requestAnimationFrame(() => { bar.style.width = w + "%"; val.style.setProperty("--w", w + "%"); });
+        val.innerHTML = `${pct(t.recall)} <span class="dim">· precision ${t.prec === null ? "–" : pct(t.prec)}</span>`;
+      } else { val.style.setProperty("--w", "0%"); val.innerHTML = `<span class="dim">not yet judged by ${esc(JUDGES[judge].label)}</span>`; }
+      track.appendChild(bar); track.appendChild(val); bars.appendChild(track);
+      const tr = document.createElement("tr"); if (!a.second) tr.className = "first";
+      tr.innerHTML = t ? `<td>${esc(a.label)}</td><td class="num">${t.cand}</td><td class="num"><b>${pct(t.recall)}</b> <span class="dim">${t.cov}/${t.gold}</span></td><td class="num">${t.prec === null ? "–" : pct(t.prec)}</td><td class="num">${t.mtp}</td><td class="num">${t.ntp}</td><td class="num">${t.fp}</td>`
+        : `<td>${esc(a.label)}</td><td class="num dim" colspan="6">pending</td>`;
+      tb.appendChild(tr);
+    });
+    const ax = document.createElement("div"); ax.className = "axis"; ax.innerHTML = "<span>0%</span><span>35%</span><span>70%</span>"; bars.appendChild(ax);
+    $("#arm-note").textContent = `Judge ${JUDGES[judge].model}. ` + (slice.kind === "all" ? "Novel valid = findings the judge accepted as real issues outside the golden set; they count toward augmented, not golden, recall." : "Counts restricted to golden issues in this slice; findings keep their own severity and category labels from the judge.");
+  }
+
+  // ---------- reading ----------
+  function renderCards() {
+    const c = $("#cards"); const h = JUDGES[judge].arms;
+    const P = (id) => h[id] ? pooled(id) : null;
+    const cx = P("codex"), ca = P("codex+claude-add"), cf = P("codex+claude-filter"), cl = P("claude"), la = P("claude+codex-add"), lf = P("claude+codex-filter");
+    const cards = [];
+    if (cx && ca) cards.push(`<article><h3>The weaker reviewer gains a lot from the stronger second opinion</h3><p>Claude added <b>${ca.cand - cx.cand}</b> findings to Codex's ${cx.cand}. The judge accepted <b>${(ca.mtp - cx.mtp) + (ca.ntp - cx.ntp)}</b> of them (${ca.mtp - cx.mtp} matched golden issues, ${ca.ntp - cx.ntp} valid outside the golden set) and rejected ${ca.fp - cx.fp}. Recall ${pct(cx.recall)} → <b>${pct(ca.recall)}</b>${cx.recall ? ", " + (ca.recall / cx.recall).toFixed(1) + "×" : ""}, for ${(100 * ((cx.prec || 0) - (ca.prec || 0))).toFixed(1)} points of precision.</p></article>`);
+    if (cl && la) cards.push(`<article><h3>The stronger reviewer gains nothing measurable from the weaker one</h3><p>Codex added <b>${la.cand - cl.cand}</b> findings to Claude's ${cl.cand}; ${(la.mtp - cl.mtp) + (la.ntp - cl.ntp)} were judged valid but only <b>${la.mtp - cl.mtp}</b> matched golden issues not already credited. Recall ${pct(cl.recall)} → <b>${pct(la.recall)}</b>, a move of ${(100 * (la.recall - cl.recall)).toFixed(1)} points, inside the judge-to-judge disagreement.</p></article>`);
+    if (la && lf) cards.push(`<article><h3>Giving the weaker reviewer a veto is a net loss</h3><p>Codex vetoed <b>${la.cand - lf.cand}</b> of Claude's findings. That removed ${la.fp - lf.fp} false positives but also <b>${la.cov - lf.cov}</b> golden matches and ${la.ntp - lf.ntp} valid novel findings: recall ${pct(cl.recall)} → <b>${pct(lf.recall)}</b>, precision ${pct(cl.prec)} → ${pct(lf.prec)}.${ca && cf ? ` Claude vetoed none of Codex's, so the two "Codex, then Claude" arms are identical inputs judged twice; their ${(100 * Math.abs(cf.recall - ca.recall)).toFixed(1)}-point gap is pure judge noise.` : ""}</p></article>`);
+    if (!cards.length) cards.push(`<article><p>This judge has not scored enough arms yet.</p></article>`);
+    c.innerHTML = cards.join("");
+  }
+
+  // ---------- categories ----------
+  function renderCategories() {
+    const tb = $("#cat-table tbody"); tb.innerHTML = "";
+    const h = JUDGES[judge].arms; const saved = slice;
+    const rows = [];
+    const addRow = (label, n, kind, value) => {
+      slice = { kind, value };
+      const r = ["codex", "codex+claude-add", "claude"].map((id) => h[id] ? pooled(id) : null);
+      rows.push({ label, n, r });
+    };
+    for (const s of SEVS) addRow(`${s} severity`, S.golden_by_severity[s], "severity", s);
+    for (const c of CATS) addRow(c, S.golden_by_category[c], "category", c);
+    slice = saved;
+    const cls = ["codex", "second", ""];
+    for (const row of rows) {
+      const cells = row.r.map((t, i) => t ? `<td class="barcell"><span class="cb ${cls[i]}" style="width:${Math.round(90 * t.recall)}px"></span>${pct(t.recall, 0)}</td>` : `<td class="barcell dim">pending</td>`).join("");
+      const tr = document.createElement("tr"); tr.innerHTML = `<td>${esc(row.label)}</td><td class="num">${row.n}</td>${cells}`; tb.appendChild(tr);
+    }
+  }
+
+  // ---------- judge agreement ----------
+  function renderAgreement() {
+    const tb = $("#agree-table tbody"); tb.innerHTML = "";
+    const ids = Object.keys(JUDGES); if (ids.length < 2) return;
+    const [j1, j2] = ids;
+    let any = false;
+    for (const a of ARMS) {
+      const ag = S.agreement[a.id];
+      if (!ag) { tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num dim" colspan="6">pending</td></tr>`); continue; }
+      any = true;
+      tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num">${ag.n}</td><td class="num"><b>${pct(ag.agree / ag.n)}</b> <span class="dim">${ag.agree}</span></td><td class="num">${pct(ag.r1)}</td><td class="num">${pct(ag.r2)}</td><td class="num">${pct(ag.p1)}</td><td class="num">${pct(ag.p2)}</td></tr>`);
+    }
+    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. ${JUDGES[j2].label}'s remaining arms are added as its quota allows.` : "";
+  }
+
+  // ---------- per PR ----------
+  const DRILL_ARMS = ["codex", "codex+claude-add", "claude", "claude+codex-add"];
+  function renderPRs() {
+    const tb = $("#pr-table tbody"); tb.innerHTML = "";
+    const h = JUDGES[judge].arms;
+    for (const p of PRS) {
+      const cells = DRILL_ARMS.map((id) => {
+        if (!h[id]) return `<td class="num dim">–</td>`;
+        const m = sliceMetrics(data.judges[judge].arms[id], p.key);
+        if (!m || !m.golden_tp_count) return `<td class="num dim">–</td>`;
+        const cls = id.startsWith("codex") ? (id.includes("+") ? "codex2" : "codex") : (id.includes("+") ? "claude2" : "claude");
+        return `<td class="num"><span class="mini" style="width:${Math.round(40 * m.golden_covered_count / m.golden_tp_count)}px;background:var(--${cls})"></span>${m.golden_covered_count}/${m.golden_tp_count}</td>`;
+      }).join("");
+      const g = slice.kind === "all" ? p.golden : (sliceMetrics(data.judges[judge].arms[DRILL_ARMS.find((id) => h[id])] || {}, p.key) || {}).golden_tp_count || 0;
+      const tr = document.createElement("tr"); tr.className = "pr"; tr.setAttribute("aria-expanded", "false"); tr.dataset.key = p.key;
+      tr.innerHTML = `<td><span class="tw">▸</span></td><td class="key"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.repo)}#${p.pr}</a></td><td>${esc(p.lang)}</td><td class="num">${num(p.lines)}</td><td class="num">${g}</td>${cells}`;
+      tr.addEventListener("click", (e) => { if (e.target.closest("a")) return; toggleDetail(tr, p); });
+      tb.appendChild(tr);
+    }
+  }
+  async function toggleDetail(tr, p) {
+    const open = tr.getAttribute("aria-expanded") === "true";
+    const next = tr.nextElementSibling;
+    if (open) { tr.setAttribute("aria-expanded", "false"); if (next && next.classList.contains("detail")) next.remove(); return; }
+    tr.setAttribute("aria-expanded", "true");
+    const d = document.createElement("tr"); d.className = "detail"; d.innerHTML = `<td colspan="9"><div class="armsel"><span class="lab note">Findings of</span></div><div class="fl"><span class="note">loading…</span></div></td>`;
+    tr.after(d);
+    const sel = $(".armsel", d); let arm = DRILL_ARMS.find((id) => JUDGES[judge].arms[id]) || "claude";
+    const draw = async () => {
+      sel.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.arm === arm ? "true" : "false"));
+      const list = $(".fl", d); list.innerHTML = `<span class="note">loading…</span>`;
+      const fs = await loadFindings(judge, arm, p.key);
+      if (!fs) { list.innerHTML = `<span class="note">not judged yet</span>`; return; }
+      const shown = fs.filter((f) => slice.kind === "all" || (slice.kind === "severity" ? f.sev === slice.value : f.cat === slice.value));
+      list.innerHTML = shown.length ? shown.map((f) => `<div class="f"><span class="st ${f.status}">${f.status.replace("_", " ")}</span><span class="loc">${esc(f.file)}:${f.line}</span><p class="msg">${esc(f.message)}</p><span class="meta">${f.sev || ""}${f.cat ? " · " + esc(f.cat) : ""}${f.gi !== null && f.gi !== undefined ? " · golden #" + f.gi : ""}</span></div>`).join("")
+        : `<span class="note">no findings in this slice (${fs.length} in total for this arm)</span>`;
+    };
+    for (const id of DRILL_ARMS) {
+      const a = ARMS.find((x) => x.id === id); const c = chip(esc(a.label), id === arm, () => { arm = id; draw(); }, { disabled: !JUDGES[judge].arms[id], title: "pending" }); c.dataset.arm = id; sel.appendChild(c);
+    }
+    draw();
+  }
+  async function loadFindings(j, arm, key) {
+    const k = j + "/" + arm;
+    if (!findingsCache[k]) {
+      const r = await fetch(`data/findings-${j}-${arm}.json`); if (!r.ok) return null;
+      findingsCache[k] = await r.json();
+    }
+    return findingsCache[k][key] || null;
+  }
+
+  // ---------- count-up in the hero ----------
+  function countUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    document.querySelectorAll("[data-count]").forEach((el) => {
+      const target = parseFloat(el.dataset.count); const t0 = performance.now(); const dur = 900;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = (target * (1 - Math.pow(1 - k, 3))).toFixed(1); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async function render() {
+    renderControls();
+    if (!data) { try { await loadData(); } catch (e) { $("#arm-note").textContent = "Could not load data/data.json."; return; } }
+    renderResult(); renderCards(); renderCategories(); renderAgreement(); renderPRs();
+  }
+  countUp();
+  render();
+})();
+</script>
 
 </body>
 </html>

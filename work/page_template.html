@@ -1,0 +1,404 @@
+<title>Two-Model Code Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: dark product page; one column, sticky slice controls above the chart, drill-down rows below. */
+:root {
+  --bg: #0b0f14; --surface: #121820; --surface2: #182029; --fg: #e8edf2; --muted: #93a1b0; --rule: #263140;
+  --codex: #7c9bf5; --codex2: #4f72e6; --claude: #3fd3a2; --claude2: #1fae82; --accent: #3fd3a2; --accent-ink: #06261c;
+  --tp: #3fd3a2; --fp: #f08a5d; --novel: #7c9bf5; --grid: #1f2a36; --hero-glow: rgba(63, 211, 162, 0.10);
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #f6f7f9; --surface: #ffffff; --surface2: #eef1f5; --fg: #16202a; --muted: #5b6673; --rule: #d9dee5;
+  --codex: #3457c7; --codex2: #1f3a96; --claude: #0f8b6e; --claude2: #0b6650; --accent: #0f8b6e; --accent-ink: #ffffff;
+  --tp: #0f8b6e; --fp: #c2591f; --novel: #3457c7; --grid: #e3e7ec; --hero-glow: rgba(15, 139, 110, 0.08);
+  color-scheme: light } }
+:root[data-theme="light"] {
+  --bg: #f6f7f9; --surface: #ffffff; --surface2: #eef1f5; --fg: #16202a; --muted: #5b6673; --rule: #d9dee5;
+  --codex: #3457c7; --codex2: #1f3a96; --claude: #0f8b6e; --claude2: #0b6650; --accent: #0f8b6e; --accent-ink: #ffffff;
+  --tp: #0f8b6e; --fp: #c2591f; --novel: #3457c7; --grid: #e3e7ec; --hero-glow: rgba(15, 139, 110, 0.08);
+  color-scheme: light }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hero { position: relative; overflow: hidden; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 3rem); padding-bottom: 2.5rem; border-bottom: 1px solid var(--rule); background: radial-gradient(900px 420px at 15% 0%, var(--hero-glow), transparent 70%); }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.eyebrow a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--rule); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.1; margin: 0 0 1rem; text-wrap: balance; max-width: 20ch; letter-spacing: -0.01em; }
+.lede { font-size: 1.1rem; max-width: 62ch; margin: 0 0 2rem; color: var(--muted); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.kpi .k { font-family: var(--font-display); font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi .k .arrow { color: var(--muted); font-weight: 500; margin: 0 0.25rem; }
+.kpi .d { font-size: 0.85rem; color: var(--muted); }
+main { padding-block: 2.25rem 3rem; }
+section { margin-bottom: 3rem; }
+h2 { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; margin: 0 0 0.5rem; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; margin: 0 0 0.4rem; line-height: 1.3; }
+p { max-width: 68ch; margin: 0 0 0.9rem; }
+p.dim, .dim { color: var(--muted); }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--surface2); border: 1px solid var(--rule); border-radius: 3px; padding: 0 0.3em; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* controls */
+.controls { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); padding-block: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin-bottom: 1rem; }
+.ctl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.ctl .lab { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-right: 0.2rem; }
+.chip { font: 500 0.82rem var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 0.28rem 0.7rem; cursor: pointer; line-height: 1.2; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.chip .n { color: inherit; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.note { font-size: 0.82rem; color: var(--muted); }
+
+/* chart */
+.chart { margin: 0.5rem 0 1rem; }
+.bars { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 0.5rem 0.75rem; align-items: center; }
+.bars .lbl { font-size: 0.88rem; text-align: right; color: var(--fg); min-width: 0; }
+.bars .lbl.first { font-weight: 600; }
+.bars .track { position: relative; height: 26px; background: var(--surface2); border-radius: 4px; overflow: visible; min-width: 0; }
+.bars .bar { position: absolute; inset: 0 auto 0 0; border-radius: 4px; width: 0; transition: width 650ms cubic-bezier(.2,.8,.2,1); }
+.bar.codex { background: var(--codex); } .bar.codex.second { background: var(--codex2); }
+.bar.claude { background: var(--claude); } .bar.claude.second { background: var(--claude2); }
+.bars .val { position: absolute; top: 50%; transform: translateY(-50%); left: calc(var(--w) + 8px); white-space: nowrap; font-size: 0.82rem; font-variant-numeric: tabular-nums; font-weight: 600; transition: left 650ms cubic-bezier(.2,.8,.2,1); }
+.bars .val .dim { font-weight: 400; }
+.bars .gap { grid-column: 1 / -1; height: 0.5rem; }
+.axis { grid-column: 2; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); padding-top: 0.2rem; border-top: 1px solid var(--grid); }
+@media (prefers-reduced-motion: reduce) { .bars .bar, .bars .val { transition: none; } }
+@media (max-width: 560px) { .bars { grid-template-columns: 1fr; } .bars .lbl { text-align: left; margin-top: 0.35rem; } .axis { grid-column: 1; } }
+
+/* findings cards */
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 0.5rem 0 1rem; }
+.grid3 article { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1.1rem; min-width: 0; }
+.grid3 article p { margin: 0; font-size: 0.93rem; color: var(--muted); }
+.grid3 article b { color: var(--fg); }
+.takeaway { border-left: 3px solid var(--accent); padding-left: 1rem; font-size: 1.08rem; max-width: 68ch; }
+
+/* tables */
+.tablewrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 0.4rem; }
+tr.pr { cursor: pointer; }
+tr.pr:hover td { background: var(--surface2); }
+tr.pr td.key { white-space: nowrap; }
+tr.pr .tw { display: inline-block; width: 1em; color: var(--muted); transition: transform 150ms; }
+tr.pr[aria-expanded="true"] .tw { transform: rotate(90deg); }
+tr.detail td { background: var(--surface); padding: 0.75rem 0.75rem 1rem; }
+.fl { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.f { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.75rem; align-items: start; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); min-width: 0; }
+.f .st { font: 500 0.72rem var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 999px; white-space: nowrap; border: 1px solid; margin-top: 0.1rem; }
+.st.matched_tp { color: var(--tp); border-color: var(--tp); } .st.novel_tp { color: var(--novel); border-color: var(--novel); }
+.st.matched_fp, .st.novel_fp { color: var(--fp); border-color: var(--fp); }
+.f .loc { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+.f .msg { grid-column: 1 / -1; font-size: 0.88rem; margin: 0; max-width: none; }
+.f .meta { grid-column: 1 / -1; font-size: 0.76rem; color: var(--muted); }
+.armsel { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+.legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin: 0.25rem 0 0.75rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.35rem; vertical-align: middle; }
+
+dl.method { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1.25rem; max-width: 84ch; }
+dl.method dt { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding-top: 0.2rem; }
+dl.method dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { dl.method { grid-template-columns: 1fr; gap: 0.15rem 0; } dl.method dd { margin-bottom: 0.75rem; } }
+ul { padding-left: 1.2rem; max-width: 68ch; } li { margin-bottom: 0.4rem; }
+footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--muted); font-size: 0.85rem; }
+.cat-table .barcell { min-width: 160px; }
+.cat-table .cb { display: inline-block; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 0.45rem; background: var(--claude); }
+.cat-table .cb.codex { background: var(--codex); } .cat-table .cb.second { background: var(--codex2); }
+</style>
+
+<header class="hero"><div class="wrap">
+<p class="eyebrow"><span>twomodel</span><span>ReviewBench test set</span><span id="built">built __BUILT__</span><a href="https://github.com/yalili8521/twomodel">source and data on GitHub</a></p>
+<h1>Does a second AI model catch the bugs the first reviewer missed?</h1>
+<p class="lede">Claude Code and Codex CLI each reviewed 25 real pull requests, alone and as the second opinion on the other's findings. ReviewBench's own judge scored every arm against __GOLDEN__ human-labeled golden issues. The answer depends entirely on which model goes second.</p>
+<div class="kpis" id="kpis">
+<div class="kpi"><span class="k"><span data-count="__K1A__">__K1A__</span>%<span class="arrow">→</span><span data-count="__K1B__">__K1B__</span>%</span><span class="d">golden recall when Claude reviews after Codex</span></div>
+<div class="kpi"><span class="k"><span data-count="__K2A__">__K2A__</span>%<span class="arrow">→</span><span data-count="__K2B__">__K2B__</span>%</span><span class="d">golden recall when Codex reviews after Claude</span></div>
+<div class="kpi"><span class="k"><span data-count="__AGREE__">__AGREE__</span>%</span><span class="d">of findings on which two judges from different providers agree</span></div>
+</div>
+</div></header>
+
+<main class="wrap">
+<section id="result">
+<h2>Result</h2>
+<p>Golden recall is the share of golden issues a reviewer reported; grounded precision is the share of its findings that matched a real golden issue rather than a golden false positive. Pick the judge and slice the golden set; every bar, count and row below recomputes from the committed judge outputs.</p>
+<div class="controls">
+  <div class="ctl"><span class="lab">Judge</span><span id="judge-chips"></span></div>
+  <div class="ctl"><span class="lab">Slice</span><span id="slice-chips"></span></div>
+  <span class="note" id="slice-note"></span>
+</div>
+<div class="chart"><div class="bars" id="bars"></div></div>
+<div class="tablewrap"><table id="arm-table">
+<thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Golden recall</th><th class="num">Grounded precision</th><th class="num">Matched</th><th class="num">Novel valid</th><th class="num">False positives</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note" id="arm-note"></p>
+</section>
+
+<section id="reading">
+<h2>What the table says</h2>
+<div class="grid3" id="cards"></div>
+<p class="takeaway">The value of a cross-model second pass depends on the direction, not on the number of models: it pays when the second model is the stronger reviewer, and the second model should add, not overrule.</p>
+</section>
+
+<section id="categories">
+<h2>Where the added recall comes from</h2>
+<p>Golden recall by category and by severity for the selected judge. Codex's built-in review is tuned for a short list of high-confidence bugs; what it misses is mostly medium and low severity: test gaps, maintainability, documentation, API design.</p>
+<div class="legend"><span><i style="background:var(--codex)"></i>Codex alone</span><span><i style="background:var(--codex2)"></i>Codex, then Claude adds</span><span><i style="background:var(--claude)"></i>Claude alone</span></div>
+<div class="tablewrap"><table class="cat-table" id="cat-table"><thead><tr><th>Golden issues</th><th class="num">n</th><th class="barcell">Codex alone</th><th class="barcell">Codex + Claude adds</th><th class="barcell">Claude alone</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="judges">
+<h2>Does the result depend on the judge?</h2>
+<p>ReviewBench's judge is an LLM and is not deterministic. The same findings were scored by two judges from different providers: <code>claude-sonnet-5</code> (the ReviewBench leaderboard judge, through pi) and <code>gemini-4-hydrogen</code> (through Google's Antigravity CLI). Per arm, the share of findings on which both judges gave the same status and golden match:</p>
+<div class="tablewrap"><table id="agree-table"><thead><tr><th>Arm</th><th class="num">Findings</th><th class="num">Same verdict</th><th class="num">Recall, Sonnet</th><th class="num">Recall, Hydrogen</th><th class="num">Precision, Sonnet</th><th class="num">Precision, Hydrogen</th></tr></thead><tbody></tbody></table></div>
+<p class="note" id="agree-note"></p>
+</section>
+
+<section id="prs">
+<h2>Per pull request</h2>
+<p>Golden issues recalled per PR for the selected judge and slice. Open a row to read every finding and the judge's verdict on it.</p>
+<div class="legend"><span><i style="background:var(--tp)"></i>matched a golden true positive</span><span><i style="background:var(--novel)"></i>valid, outside the golden set</span><span><i style="background:var(--fp)"></i>false positive</span></div>
+<div class="tablewrap"><table id="pr-table"><thead><tr><th></th><th>Pull request</th><th>Language</th><th class="num">Lines</th><th class="num">Golden</th><th class="num">Codex</th><th class="num">Codex + Claude</th><th class="num">Claude</th><th class="num">Claude + Codex</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="method">
+<h2>Method</h2>
+<dl class="method">
+<dt>Corpus</dt><dd>The ReviewBench <code>test</code> set: 25 real PRs from 25 repositories, 13 languages, 3 to 14,642 changed lines, each with a golden set of findings labeled true or false positive by senior engineers.</dd>
+<dt>Arms</dt><dd><code>claude</code>: Claude Code <code>claude -p</code> with the review prompt in <code>twomodel.py</code>, read-only tools. <code>codex</code>: Codex CLI <code>codex exec review --base</code>, its built-in review prompt, read-only sandbox. Second-opinion arms hand the first reviewer's findings as JSON to the other model, which returns <code>additional</code> and <code>reject</code> lists; "adds" is the union, "adds and vetoes" the union minus rejected findings. The single arms are deliberately not prompt-matched: each tool runs the way its users run it.</dd>
+<dt>Models</dt><dd>Codex: <code>gpt-6-astra</code>, reasoning effort high, Codex CLI 0.172.0. Claude: <code>claude-fable-5-2</code>, Claude Code 2.1.332, pinned and verified per call.</dd>
+<dt>Judge</dt><dd>ReviewBench's <code>npm run judge</code>, matcher and classifier prompts unchanged. Per-finding decisions are in the <code>.details.json</code> files this page reads.</dd>
+<dt>Rules</dt><dd>Pre-registered on 2026-11-24: primary metric golden recall, +5-point bar for the "adds" arms, one pass per arm, failed PRs reported and not dropped. The 14.6k-line <code>simnaut/emdash</code> PR exhausted a ChatGPT Plus usage window three times under Codex and completed after the account moved to ChatGPT Pro; it is included. Every amendment is dated in <code>PLAN.md</code>.</dd>
+</dl>
+</section>
+
+<section id="limits">
+<h2>Limits</h2>
+<ul>
+<li>25 PRs. Counts are shown next to percentages; nothing here is a significance claim.</li>
+<li>Claude's single-arm number partly reflects the review prompt in the repository, written from ReviewBench's judging-input rules and methodology and never tuned on scores. Codex's number reflects its built-in <code>codex review</code> as shipped.</li>
+<li>Offline judging, not the leaderboard: reviewers had network access and the repositories were not frozen by the portal.</li>
+<li>The judge is an LLM; a second judge bounds its noise but does not remove it.</li>
+</ul>
+</section>
+
+<footer><p>twomodel · harness, prompts, findings and judge outputs on <a href="https://github.com/yalili8521/twomodel">GitHub</a> · MIT</p></footer>
+</main>
+
+<script id="summary" type="application/json">__SUMMARY__</script>
+<script>
+(function () {
+  const S = JSON.parse(document.getElementById("summary").textContent);
+  const ARMS = S.arms;            // [{id,label,first,second}]
+  const JUDGES = S.judges;        // {id:{label, model, arms:{armId:true}}}
+  const PRS = S.prs;              // [{key,repo,pr,url,lang,lines,golden}]
+  const CATS = S.categories;      // ordered list
+  const SEVS = ["high", "medium", "low"];
+  let judge = S.default_judge, slice = { kind: "all", value: null };
+  let data = null;                // full per-PR metrics, fetched
+  const findingsCache = {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const num = (n) => n.toLocaleString("en-US");
+
+  // ---------- data ----------
+  async function loadData() {
+    if (data) return data;
+    const r = await fetch("data/data.json");
+    data = await r.json();
+    return data;
+  }
+  function sliceMetrics(perPr, key) {
+    // returns the metrics object for this PR under the current slice, or null
+    const m = perPr[key]; if (!m) return null;
+    if (slice.kind === "all") return m.overall;
+    if (slice.kind === "severity") return m.by_severity[slice.value] || null;
+    return m.by_category[slice.value] || null;
+  }
+  function pooled(armId) {
+    const perPr = data.judges[judge].arms[armId]; if (!perPr) return null;
+    const t = { cand: 0, cov: 0, gold: 0, matched: 0, mtp: 0, ntp: 0, fp: 0, prs: 0 };
+    for (const p of PRS) {
+      const m = sliceMetrics(perPr, p.key); if (!m) continue;
+      t.prs++; t.cand += m.candidate_count; t.cov += m.golden_covered_count; t.gold += m.golden_tp_count;
+      t.matched += m.matched_count; t.mtp += m.matched_tp_count; t.ntp += m.novel_tp_count;
+      t.fp += m.unmatched_fp_count + m.matched_count - m.matched_tp_count;
+    }
+    t.recall = t.gold ? t.cov / t.gold : 0; t.prec = t.matched ? t.mtp / t.matched : null;
+    return t;
+  }
+
+  // ---------- controls ----------
+  function chip(label, pressed, onClick, extra) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", pressed ? "true" : "false");
+    b.innerHTML = label; if (extra && extra.disabled) { b.disabled = true; b.title = extra.title || ""; }
+    b.addEventListener("click", onClick); return b;
+  }
+  function renderControls() {
+    const jc = $("#judge-chips"); jc.innerHTML = "";
+    for (const [id, j] of Object.entries(JUDGES)) {
+      const n = Object.keys(j.arms).length;
+      jc.appendChild(chip(`${esc(j.label)} <span class="n">${n}/${ARMS.length} arms</span>`, id === judge, () => { judge = id; render(); }));
+    }
+    const sc = $("#slice-chips"); sc.innerHTML = "";
+    sc.appendChild(chip("All golden issues", slice.kind === "all", () => { slice = { kind: "all", value: null }; render(); }));
+    for (const s of SEVS) sc.appendChild(chip(`${s} <span class="n">${S.golden_by_severity[s]}</span>`, slice.kind === "severity" && slice.value === s, () => { slice = { kind: "severity", value: s }; render(); }));
+    for (const c of CATS) sc.appendChild(chip(`${esc(c)} <span class="n">${S.golden_by_category[c]}</span>`, slice.kind === "category" && slice.value === c, () => { slice = { kind: "category", value: c }; render(); }));
+    $("#slice-note").textContent = slice.kind === "all" ? `${S.golden_total} golden issues across ${PRS.length} PRs` :
+      `${slice.value}: ${(slice.kind === "severity" ? S.golden_by_severity : S.golden_by_category)[slice.value]} golden issues`;
+  }
+
+  // ---------- result ----------
+  function renderResult() {
+    const bars = $("#bars"); bars.innerHTML = "";
+    const tb = $("#arm-table tbody"); tb.innerHTML = "";
+    const have = JUDGES[judge].arms;
+    const rows = ARMS.map((a) => ({ a, t: have[a.id] ? pooled(a.id) : null }));
+    const maxR = 0.7;
+    rows.forEach(({ a, t }, i) => {
+      if (i === 3) { const g = document.createElement("div"); g.className = "gap"; bars.appendChild(g); }
+      const lbl = document.createElement("div"); lbl.className = "lbl" + (a.second ? "" : " first"); lbl.textContent = a.label; bars.appendChild(lbl);
+      const track = document.createElement("div"); track.className = "track";
+      const bar = document.createElement("div"); bar.className = "bar " + a.first + (a.second ? " second" : "");
+      const val = document.createElement("div"); val.className = "val";
+      if (t) {
+        const w = Math.min(100, 100 * t.recall / maxR);
+        requestAnimationFrame(() => { bar.style.width = w + "%"; val.style.setProperty("--w", w + "%"); });
+        val.innerHTML = `${pct(t.recall)} <span class="dim">· precision ${t.prec === null ? "–" : pct(t.prec)}</span>`;
+      } else { val.style.setProperty("--w", "0%"); val.innerHTML = `<span class="dim">not yet judged by ${esc(JUDGES[judge].label)}</span>`; }
+      track.appendChild(bar); track.appendChild(val); bars.appendChild(track);
+      const tr = document.createElement("tr"); if (!a.second) tr.className = "first";
+      tr.innerHTML = t ? `<td>${esc(a.label)}</td><td class="num">${t.cand}</td><td class="num"><b>${pct(t.recall)}</b> <span class="dim">${t.cov}/${t.gold}</span></td><td class="num">${t.prec === null ? "–" : pct(t.prec)}</td><td class="num">${t.mtp}</td><td class="num">${t.ntp}</td><td class="num">${t.fp}</td>`
+        : `<td>${esc(a.label)}</td><td class="num dim" colspan="6">pending</td>`;
+      tb.appendChild(tr);
+    });
+    const ax = document.createElement("div"); ax.className = "axis"; ax.innerHTML = "<span>0%</span><span>35%</span><span>70%</span>"; bars.appendChild(ax);
+    $("#arm-note").textContent = `Judge ${JUDGES[judge].model}. ` + (slice.kind === "all" ? "Novel valid = findings the judge accepted as real issues outside the golden set; they count toward augmented, not golden, recall." : "Counts restricted to golden issues in this slice; findings keep their own severity and category labels from the judge.");
+  }
+
+  // ---------- reading ----------
+  function renderCards() {
+    const c = $("#cards"); const h = JUDGES[judge].arms;
+    const P = (id) => h[id] ? pooled(id) : null;
+    const cx = P("codex"), ca = P("codex+claude-add"), cf = P("codex+claude-filter"), cl = P("claude"), la = P("claude+codex-add"), lf = P("claude+codex-filter");
+    const cards = [];
+    if (cx && ca) cards.push(`<article><h3>The weaker reviewer gains a lot from the stronger second opinion</h3><p>Claude added <b>${ca.cand - cx.cand}</b> findings to Codex's ${cx.cand}. The judge accepted <b>${(ca.mtp - cx.mtp) + (ca.ntp - cx.ntp)}</b> of them (${ca.mtp - cx.mtp} matched golden issues, ${ca.ntp - cx.ntp} valid outside the golden set) and rejected ${ca.fp - cx.fp}. Recall ${pct(cx.recall)} → <b>${pct(ca.recall)}</b>${cx.recall ? ", " + (ca.recall / cx.recall).toFixed(1) + "×" : ""}, for ${(100 * ((cx.prec || 0) - (ca.prec || 0))).toFixed(1)} points of precision.</p></article>`);
+    if (cl && la) cards.push(`<article><h3>The stronger reviewer gains nothing measurable from the weaker one</h3><p>Codex added <b>${la.cand - cl.cand}</b> findings to Claude's ${cl.cand}; ${(la.mtp - cl.mtp) + (la.ntp - cl.ntp)} were judged valid but only <b>${la.mtp - cl.mtp}</b> matched golden issues not already credited. Recall ${pct(cl.recall)} → <b>${pct(la.recall)}</b>, a move of ${(100 * (la.recall - cl.recall)).toFixed(1)} points, inside the judge-to-judge disagreement.</p></article>`);
+    if (la && lf) cards.push(`<article><h3>Giving the weaker reviewer a veto is a net loss</h3><p>Codex vetoed <b>${la.cand - lf.cand}</b> of Claude's findings. That removed ${la.fp - lf.fp} false positives but also <b>${la.cov - lf.cov}</b> golden matches and ${la.ntp - lf.ntp} valid novel findings: recall ${pct(cl.recall)} → <b>${pct(lf.recall)}</b>, precision ${pct(cl.prec)} → ${pct(lf.prec)}.${ca && cf ? ` Claude vetoed none of Codex's, so the two "Codex, then Claude" arms are identical inputs judged twice; their ${(100 * Math.abs(cf.recall - ca.recall)).toFixed(1)}-point gap is pure judge noise.` : ""}</p></article>`);
+    if (!cards.length) cards.push(`<article><p>This judge has not scored enough arms yet.</p></article>`);
+    c.innerHTML = cards.join("");
+  }
+
+  // ---------- categories ----------
+  function renderCategories() {
+    const tb = $("#cat-table tbody"); tb.innerHTML = "";
+    const h = JUDGES[judge].arms; const saved = slice;
+    const rows = [];
+    const addRow = (label, n, kind, value) => {
+      slice = { kind, value };
+      const r = ["codex", "codex+claude-add", "claude"].map((id) => h[id] ? pooled(id) : null);
+      rows.push({ label, n, r });
+    };
+    for (const s of SEVS) addRow(`${s} severity`, S.golden_by_severity[s], "severity", s);
+    for (const c of CATS) addRow(c, S.golden_by_category[c], "category", c);
+    slice = saved;
+    const cls = ["codex", "second", ""];
+    for (const row of rows) {
+      const cells = row.r.map((t, i) => t ? `<td class="barcell"><span class="cb ${cls[i]}" style="width:${Math.round(90 * t.recall)}px"></span>${pct(t.recall, 0)}</td>` : `<td class="barcell dim">pending</td>`).join("");
+      const tr = document.createElement("tr"); tr.innerHTML = `<td>${esc(row.label)}</td><td class="num">${row.n}</td>${cells}`; tb.appendChild(tr);
+    }
+  }
+
+  // ---------- judge agreement ----------
+  function renderAgreement() {
+    const tb = $("#agree-table tbody"); tb.innerHTML = "";
+    const ids = Object.keys(JUDGES); if (ids.length < 2) return;
+    const [j1, j2] = ids;
+    let any = false;
+    for (const a of ARMS) {
+      const ag = S.agreement[a.id];
+      if (!ag) { tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num dim" colspan="6">pending</td></tr>`); continue; }
+      any = true;
+      tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num">${ag.n}</td><td class="num"><b>${pct(ag.agree / ag.n)}</b> <span class="dim">${ag.agree}</span></td><td class="num">${pct(ag.r1)}</td><td class="num">${pct(ag.r2)}</td><td class="num">${pct(ag.p1)}</td><td class="num">${pct(ag.p2)}</td></tr>`);
+    }
+    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. ${JUDGES[j2].label}'s remaining arms are added as its quota allows.` : "";
+  }
+
+  // ---------- per PR ----------
+  const DRILL_ARMS = ["codex", "codex+claude-add", "claude", "claude+codex-add"];
+  function renderPRs() {
+    const tb = $("#pr-table tbody"); tb.innerHTML = "";
+    const h = JUDGES[judge].arms;
+    for (const p of PRS) {
+      const cells = DRILL_ARMS.map((id) => {
+        if (!h[id]) return `<td class="num dim">–</td>`;
+        const m = sliceMetrics(data.judges[judge].arms[id], p.key);
+        if (!m || !m.golden_tp_count) return `<td class="num dim">–</td>`;
+        const cls = id.startsWith("codex") ? (id.includes("+") ? "codex2" : "codex") : (id.includes("+") ? "claude2" : "claude");
+        return `<td class="num"><span class="mini" style="width:${Math.round(40 * m.golden_covered_count / m.golden_tp_count)}px;background:var(--${cls})"></span>${m.golden_covered_count}/${m.golden_tp_count}</td>`;
+      }).join("");
+      const g = slice.kind === "all" ? p.golden : (sliceMetrics(data.judges[judge].arms[DRILL_ARMS.find((id) => h[id])] || {}, p.key) || {}).golden_tp_count || 0;
+      const tr = document.createElement("tr"); tr.className = "pr"; tr.setAttribute("aria-expanded", "false"); tr.dataset.key = p.key;
+      tr.innerHTML = `<td><span class="tw">▸</span></td><td class="key"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.repo)}#${p.pr}</a></td><td>${esc(p.lang)}</td><td class="num">${num(p.lines)}</td><td class="num">${g}</td>${cells}`;
+      tr.addEventListener("click", (e) => { if (e.target.closest("a")) return; toggleDetail(tr, p); });
+      tb.appendChild(tr);
+    }
+  }
+  async function toggleDetail(tr, p) {
+    const open = tr.getAttribute("aria-expanded") === "true";
+    const next = tr.nextElementSibling;
+    if (open) { tr.setAttribute("aria-expanded", "false"); if (next && next.classList.contains("detail")) next.remove(); return; }
+    tr.setAttribute("aria-expanded", "true");
+    const d = document.createElement("tr"); d.className = "detail"; d.innerHTML = `<td colspan="9"><div class="armsel"><span class="lab note">Findings of</span></div><div class="fl"><span class="note">loading…</span></div></td>`;
+    tr.after(d);
+    const sel = $(".armsel", d); let arm = DRILL_ARMS.find((id) => JUDGES[judge].arms[id]) || "claude";
+    const draw = async () => {
+      sel.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.arm === arm ? "true" : "false"));
+      const list = $(".fl", d); list.innerHTML = `<span class="note">loading…</span>`;
+      const fs = await loadFindings(judge, arm, p.key);
+      if (!fs) { list.innerHTML = `<span class="note">not judged yet</span>`; return; }
+      const shown = fs.filter((f) => slice.kind === "all" || (slice.kind === "severity" ? f.sev === slice.value : f.cat === slice.value));
+      list.innerHTML = shown.length ? shown.map((f) => `<div class="f"><span class="st ${f.status}">${f.status.replace("_", " ")}</span><span class="loc">${esc(f.file)}:${f.line}</span><p class="msg">${esc(f.message)}</p><span class="meta">${f.sev || ""}${f.cat ? " · " + esc(f.cat) : ""}${f.gi !== null && f.gi !== undefined ? " · golden #" + f.gi : ""}</span></div>`).join("")
+        : `<span class="note">no findings in this slice (${fs.length} in total for this arm)</span>`;
+    };
+    for (const id of DRILL_ARMS) {
+      const a = ARMS.find((x) => x.id === id); const c = chip(esc(a.label), id === arm, () => { arm = id; draw(); }, { disabled: !JUDGES[judge].arms[id], title: "pending" }); c.dataset.arm = id; sel.appendChild(c);
+    }
+    draw();
+  }
+  async function loadFindings(j, arm, key) {
+    const k = j + "/" + arm;
+    if (!findingsCache[k]) {
+      const r = await fetch(`data/findings-${j}-${arm}.json`); if (!r.ok) return null;
+      findingsCache[k] = await r.json();
+    }
+    return findingsCache[k][key] || null;
+  }
+
+  // ---------- count-up in the hero ----------
+  function countUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    document.querySelectorAll("[data-count]").forEach((el) => {
+      const target = parseFloat(el.dataset.count); const t0 = performance.now(); const dur = 900;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = (target * (1 - Math.pow(1 - k, 3))).toFixed(1); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async function render() {
+    renderControls();
+    if (!data) { try { await loadData(); } catch (e) { $("#arm-note").textContent = "Could not load data/data.json."; return; } }
+    renderResult(); renderCards(); renderCategories(); renderAgreement(); renderPRs();
+  }
+  countUp();
+  render();
+})();
+</script>
