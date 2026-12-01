@@ -350,6 +350,21 @@ def cmd_review(args, entries):
         write_findings(args.run, args.arm, e, findings, ms, raw, err=err)
 
 
+def merge_second(first, parsed, producer, repo):
+    """Combine the first reviewer's findings with the second reviewer's reply.
+
+    Returns (union, filtered, reject, additional): union is every first finding plus the additions (the -add arm),
+    filtered drops the first findings the second reviewer rejected (the -filter arm).
+    """
+    if isinstance(parsed, list):            # bare array: treat as additions
+        parsed = {"additional": parsed, "reject": []}
+    additional = clean_findings(parsed.get("additional"), producer, repo)
+    reject = {int(i) for i in parsed.get("reject", []) if str(i).lstrip("-").isdigit()}
+    kept = [{**f, "producer": producer} for i, f in enumerate(first) if i not in reject]
+    union = [{**f, "producer": producer} for f in first] + additional
+    return union, kept + additional, reject, additional
+
+
 def cmd_second(args, entries):
     for e in entries:
         repo, pr_dir = fetch(e)
@@ -368,16 +383,11 @@ def cmd_second(args, entries):
         if rc != 0:
             record_failure(args.run, f"{args.first}+{args.second}", e, rc, raw, err)
             continue
-        if isinstance(parsed, list):            # bare array: treat as additions
-            parsed = {"additional": parsed, "reject": []}
         producer = f"{args.first}+{args.second}"
-        additional = clean_findings(parsed.get("additional"), producer, repo)
-        reject = {int(i) for i in parsed.get("reject", []) if str(i).lstrip("-").isdigit()}
-        kept = [{**f, "producer": producer} for i, f in enumerate(first) if i not in reject]
-        union = [{**f, "producer": producer} for f in first] + additional
+        union, filtered, reject, additional = merge_second(first, parsed, producer, repo)
         write_findings(args.run, f"{producer}-add", e, union, ms, raw,
                        extra={"reject": sorted(reject), "n_additional": len(additional)}, err=err)
-        write_findings(args.run, f"{producer}-filter", e, kept + additional, ms, raw, err=err)
+        write_findings(args.run, f"{producer}-filter", e, filtered, ms, raw, err=err)
 
 
 def cmd_preflight(args):

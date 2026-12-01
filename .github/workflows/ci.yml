@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests and consistency of the committed results (standard library only)
+        run: python -m unittest discover -s tests -t . -v
+
+  results-page:
+    # The page data must be reproducible from the committed judge outputs: rebuild it and fail on any difference.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: review-bench/ReviewBench
+          ref: 86b8fd643e7bbcf41d1cdddd54cc450a420075d1   # the commit the runs were judged with
+          path: ReviewBench
+          sparse-checkout: corpus/test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Rebuild docs/data from runs/r2/scoring
+        env:
+          REVIEWBENCH_DIR: ${{ github.workspace }}/ReviewBench
+        run: python work/build_results_page.py
+      - name: Committed page data is up to date
+        run: git diff --exit-code -- docs/data
