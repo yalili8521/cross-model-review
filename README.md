@@ -40,8 +40,10 @@ Three things the table says:
    the golden set) and rejected 14. Recall went from 18.7% to 41.8%, 2.2x, for 6.2 points of precision.
    The pre-registered bar (+5 points recall) was passed by a wide margin.
 2. **The stronger reviewer gains nothing measurable from the weaker one.** Codex added 45 findings to
-   Claude's 312; 42 were judged valid but only 7 matched golden issues the judge had not already
-   credited. Recall moved 1.5 points, inside the judge-to-judge disagreement measured below.
+   Claude's 312. The judge accepted 42 of them as real issues: 7 covered golden issues Claude had not
+   already found, and the other 35 were valid issues outside the golden set, a verdict from the judge
+   alone with no human label behind it. Golden recall moved 1.5 points, inside the judge-to-judge
+   disagreement measured below.
 3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. That
    removed 12 false positives but also cost 19 golden matches and 9 valid novel findings (a vetoed finding
    can cover more than one golden issue, so these overlap): recall fell
