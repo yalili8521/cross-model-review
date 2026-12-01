@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from twomodel import HERE, manifest, pr_key  # noqa: E402
+from cross_model_review import HERE, manifest, pr_key  # noqa: E402
 
 
 def log(msg):
@@ -45,7 +45,7 @@ def main():
         return None
 
     def run(*args):
-        subprocess.run([sys.executable, str(HERE / "twomodel.py"), *args, "--run", a.run], cwd=HERE)
+        subprocess.run([sys.executable, str(HERE / "cross_model_review.py"), *args, "--run", a.run], cwd=HERE)
 
     tried = set()  # (arm, i) attempted and failed for a non-quota reason: not retried
     while True:

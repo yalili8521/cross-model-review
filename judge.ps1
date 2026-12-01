@@ -1,5 +1,5 @@
 # Judge one arm's findings with ReviewBench's own judge.
-# Usage (PowerShell, from the twomodel folder):
+# Usage (PowerShell, from the cross-model-review folder):
 #   .\judge.ps1 -Run r2 -Arm codex                                   # leaderboard judge: anthropic / claude-sonnet-5
 #   .\judge.ps1 -Run r2 -Arm codex -Provider google -Model gemini-3.1-pro-preview -Rep 1
 # Output: runs\<Run>\scoring\<Arm>.json for the default (anthropic, sonnet-5, rep 0), otherwise
@@ -34,7 +34,7 @@ switch ($Provider) {
         if (-not (Test-Path $piAuth)) { throw "No GitHub Copilot login: run `npx pi` -> /login -> GitHub Copilot." }
     }
     "agy" {
-        # Local twomodel addition (2026-11-28): Gemini through the Antigravity CLI on the Google-account quota
+        # Local cross-model-review addition (2026-11-28): Gemini through the Antigravity CLI on the Google-account quota
         # (ReviewBench/scripts/lib/agy-session.ts). Sign in once interactively with `agy`; headless runs reuse it.
         $agyExe = if ($env:AGY_EXE) { $env:AGY_EXE } else { Join-Path $env:LOCALAPPDATA "agy\bin\agy.exe" }
         if (-not (Test-Path $agyExe)) { throw "Antigravity CLI not found at $agyExe (install: irm https://antigravity.google/cli/install.ps1 | iex)." }
@@ -50,7 +50,7 @@ $out = Join-Path $here "runs\$Run\scoring\$outName"
 # Judge checkouts live outside the (OneDrive-synced) project folder: sync locks caused EPERM, and the
 # deep path pushed some repos' long file names past Windows' 260-char limit. Long paths are enabled for
 # the judge's git calls only (process-scoped config, nothing written to the user's git config).
-$repoDir = Join-Path $env:LOCALAPPDATA "twomodel\judge-repos"
+$repoDir = Join-Path $env:LOCALAPPDATA "cross-model-review\judge-repos"
 $env:GIT_CONFIG_PARAMETERS = "'core.longpaths=true'"
 if (-not (Test-Path $candidate)) { throw "no findings at $candidate" }
 New-Item -ItemType Directory -Force (Split-Path -Parent $out) | Out-Null

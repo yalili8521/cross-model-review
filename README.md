@@ -106,7 +106,7 @@ and the veto costs more than it saves.
 - **Corpus.** The ReviewBench `test` set: 25 real PRs from 25 repositories (TypeScript, Python, Go,
   C#, Rust, Java, Kotlin, Ruby, PHP, Swift, Shell, JavaScript, Jupyter), 3 to 14,642 changed lines,
   each with a golden set of findings labeled true/false positive by senior engineers.
-- **Arms.** `claude`: Claude Code `claude -p` with the review prompt in `twomodel.py`, read-only tools
+- **Arms.** `claude`: Claude Code `claude -p` with the review prompt in `cross_model_review.py`, read-only tools
   (Read, Grep, Glob, `git diff/log/show`). `codex`: Codex CLI `codex exec review --base <sha>`, its
   built-in review prompt, read-only sandbox. Second-opinion arms hand the first reviewer's findings
   (as JSON) to the other model with a prompt that asks for two lists, `additional` and `reject`;
@@ -114,7 +114,7 @@ and the veto costs more than it saves.
   deliberately not prompt-matched: each tool runs the way its users run it. The comparison of
   interest is each single arm against its own second-opinion arm.
 - **Models.** Codex: `gpt-6-astra`, reasoning effort high, Codex CLI 0.172.0, ChatGPT account.
-  Claude: `claude-fable-5-2`, Claude Code 2.1.332, pinned via `TWOMODEL_CLAUDE_MODEL` and verified
+  Claude: `claude-fable-5-2`, Claude Code 2.1.332, pinned via `CROSS_MODEL_REVIEW_CLAUDE_MODEL` and verified
   per call from the CLI's `modelUsage` envelope. Both recorded in `runs/r2/config.json`.
 - **Judge.** ReviewBench's `npm run judge` with its matcher and classifier prompts unchanged, judge
   model `anthropic/claude-sonnet-5` once per arm. Second judge `gemini-4-hydrogen` through a local
@@ -155,14 +155,14 @@ most of a five-hour quota window per arm. The full six-arm Hydrogen pass ran fro
 ## Reproduce
 
 Requirements: git, the `claude` and `codex` CLIs logged in, Node 20+ for the judge, Python 3.10+
-(standard library only). `python twomodel.py preflight --run r3 --expect-claude <model>` records and
+(standard library only). `python cross_model_review.py preflight --run r3 --expect-claude <model>` records and
 checks the models before a run.
 
 ```
-python twomodel.py review --run r3 --arm codex                      # Codex CLI, built-in review
-python twomodel.py review --run r3 --arm claude                     # Claude Code, review prompt
-python twomodel.py second --run r3 --first codex --second claude    # Claude as second reviewer
-python twomodel.py second --run r3 --first claude --second codex    # Codex as second reviewer
+python cross_model_review.py review --run r3 --arm codex                      # Codex CLI, built-in review
+python cross_model_review.py review --run r3 --arm claude                     # Claude Code, review prompt
+python cross_model_review.py second --run r3 --first codex --second claude    # Claude as second reviewer
+python cross_model_review.py second --run r3 --first claude --second codex    # Codex as second reviewer
 .\judge.ps1 -Run r3 -Arm codex                                      # ReviewBench judge, Sonnet 5
 python compare.py --run r3 --arms codex codex+claude-add codex+claude-filter claude claude+codex-add claude+codex-filter
 ```
@@ -170,9 +170,14 @@ python compare.py --run r3 --arms codex codex+claude-add codex+claude-filter cla
 `drive.py` runs the Codex-dependent arms across usage-limit windows; `work/judge_all.py` runs the
 judge over all arms.
 
+The project was renamed from `twomodel` on 2026-11-30. `runs/r2/config.json` and the failure notes under
+`runs/` keep the names they were recorded with (`twomodel.py`, `TWOMODEL_*` environment variables); the
+variables are now `CROSS_MODEL_REVIEW_CLAUDE_MODEL`, `CROSS_MODEL_REVIEW_CODEX_MODEL`, `CROSS_MODEL_REVIEW_CODEX_EFFORT`
+and `CROSS_MODEL_REVIEW_TIMEOUT`.
+
 ## Layout
 
-- `twomodel.py`: fetch, review arms, second-opinion arm, preflight
+- `cross_model_review.py`: fetch, review arms, second-opinion arm, preflight
 - `judge.ps1`, `compare.py`, `summarize.py`: judging and tables
 - `runs/<run>/findings/<arm>/<pr_key>.json`: reviewer output in ReviewBench's judging input format
 - `runs/<run>/scoring/`: judge output, committed with the README that cites it

@@ -1,4 +1,4 @@
-"""twomodel: does a second model from a different family catch bugs the first missed?
+"""cross-model-review: does a second model from a different family catch bugs the first missed?
 
 Runs reviewers on ReviewBench pull requests and writes findings in ReviewBench's
 judging input format. Standard library only. Needs git plus the reviewer CLIs.
@@ -12,13 +12,13 @@ Arms (one findings dir each under runs/<run>/findings/):
              <first>+<second>-filter  union minus the findings the second model rejected
 
 Usage:
-  python twomodel.py fetch  --pr 0 [--pr 1 ...]            checkout PRs into work/
-  python twomodel.py review --run r1 --arm codex --pr 0
-  python twomodel.py review --run r1 --arm claude --pr 0
-  python twomodel.py second --run r1 --first claude --second codex --pr 0
+  python cross_model_review.py fetch  --pr 0 [--pr 1 ...]            checkout PRs into work/
+  python cross_model_review.py review --run r1 --arm codex --pr 0
+  python cross_model_review.py review --run r1 --arm claude --pr 0
+  python cross_model_review.py second --run r1 --first claude --second codex --pr 0
 Judge with ReviewBench (from the ReviewBench checkout):
-  npm run judge -- --candidate <twomodel>/runs/r1/findings/codex --provider anthropic
-      --model claude-sonnet-5 --output <twomodel>/runs/r1/scoring/codex.json
+  npm run judge -- --candidate <cross-model-review>/runs/r1/findings/codex --provider anthropic
+      --model claude-sonnet-5 --output <cross-model-review>/runs/r1/scoring/codex.json
 """
 import argparse
 import pathlib
@@ -36,10 +36,10 @@ HERE = Path(__file__).resolve().parent
 RB = Path(os.environ.get("REVIEWBENCH_DIR", HERE.parent / "ReviewBench"))
 WORK = HERE / "work"
 MIRROR_ORG = "review-bench"
-CODEX_MODEL = os.environ.get("TWOMODEL_CODEX_MODEL", "")       # empty = codex default
-CODEX_EFFORT = os.environ.get("TWOMODEL_CODEX_EFFORT", "high")
-CLAUDE_MODEL = os.environ.get("TWOMODEL_CLAUDE_MODEL", "")     # empty = claude default
-TIMEOUT = int(os.environ.get("TWOMODEL_TIMEOUT", "1800"))
+CODEX_MODEL = os.environ.get("CROSS_MODEL_REVIEW_CODEX_MODEL", "")       # empty = codex default
+CODEX_EFFORT = os.environ.get("CROSS_MODEL_REVIEW_CODEX_EFFORT", "high")
+CLAUDE_MODEL = os.environ.get("CROSS_MODEL_REVIEW_CLAUDE_MODEL", "")     # empty = claude default
+TIMEOUT = int(os.environ.get("CROSS_MODEL_REVIEW_TIMEOUT", "1800"))
 SHELL = os.name == "nt"   # codex / claude are .cmd shims on Windows
 
 REVIEW_PROMPT = """You are reviewing pull request #{pr_number} of {nwo}: "{title}".
@@ -80,7 +80,7 @@ No prose outside it."""
 
 
 def log(msg):
-    print(f"[twomodel] {msg}", file=sys.stderr, flush=True)
+    print(f"[cross-model-review] {msg}", file=sys.stderr, flush=True)
 
 
 def sh(cmd, cwd=None, timeout=600):

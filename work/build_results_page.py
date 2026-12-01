@@ -19,7 +19,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
-from twomodel import manifest, pr_key  # noqa: E402
+from cross_model_review import manifest, pr_key  # noqa: E402
 
 SCORING = HERE / "runs" / "r2" / "scoring"
 ARMS = [

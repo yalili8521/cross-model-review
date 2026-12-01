@@ -1,4 +1,4 @@
-"""Run twomodel steps one after another in a detached process (Windows PowerShell 5.1 kills a
+"""Run cross-model-review steps one after another in a detached process (Windows PowerShell 5.1 kills a
 `2>&1 | Tee-Object` pipeline on the first stderr line, so chaining is done here instead).
 
   python run_steps.py --log work/logs/x.log --claude-model claude-fable-5-2 \
@@ -6,7 +6,7 @@
       "second --run r2 --first codex --second claude --pr 3 --pr 5"
   python run_steps.py --log work/logs/y.log --start-at 11:01 "drive --codex-only"
 
-Each positional argument is one twomodel.py (or drive.py, when it starts with "drive") command
+Each positional argument is one cross_model_review.py (or drive.py, when it starts with "drive") command
 line. Steps run in order regardless of the previous step's exit code; every step's stdout and
 stderr go to the log with a timestamped header.
 """
@@ -37,7 +37,7 @@ def main():
     log = open(HERE / a.log, "a", encoding="utf-8", buffering=1)
     env = dict(os.environ)
     if a.claude_model:
-        env["TWOMODEL_CLAUDE_MODEL"] = a.claude_model
+        env["CROSS_MODEL_REVIEW_CLAUDE_MODEL"] = a.claude_model
     if a.start_at:
         now = datetime.datetime.now()
         if " " in a.start_at:  # "MM-DD HH:MM": a date days away (Codex weekly cap)
@@ -53,7 +53,7 @@ def main():
         time.sleep((t - now).total_seconds())
     for step in a.steps:
         parts = shlex.split(step)
-        script = "drive.py" if parts[0] == "drive" else "twomodel.py"
+        script = "drive.py" if parts[0] == "drive" else "cross_model_review.py"
         if parts[0] == "drive":
             parts = parts[1:]
         cmd = [sys.executable, "-u", str(HERE / script), *parts]

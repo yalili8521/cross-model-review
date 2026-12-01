@@ -1,7 +1,7 @@
 /**
  * Merge single-PR judge outputs into an existing full-arm output.
  *
- * Local twomodel addition (2026-11-28). eval.ts deletes its checkpoint after a successful run, so a
+ * Local cross-model-review addition (2026-11-28). eval.ts deletes its checkpoint after a successful run, so a
  * PR judged later (emdash: Codex only finished it after the ChatGPT Pro upgrade) cannot be resumed into
  * the arm's file. This script takes the arm's output, adds or replaces the per-PR results from one or
  * more single-PR outputs produced by the same judge, and recomputes everything eval.ts derives from the

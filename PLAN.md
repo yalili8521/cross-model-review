@@ -23,7 +23,7 @@ codex-mcp-server). Nobody publishes the number.
 
 | Arm | What runs | Represents |
 |---|---|---|
-| claude | Claude Code `claude -p` with the review prompt in `twomodel.py`, read-only tools | "I asked Claude Code to review my PR" |
+| claude | Claude Code `claude -p` with the review prompt in `cross_model_review.py`, read-only tools | "I asked Claude Code to review my PR" |
 | codex | Codex CLI `codex exec review --base <sha>`, its built-in review prompt, read-only sandbox | "I ran codex review" |
 | claude+codex-add | claude findings handed to Codex; union of claude findings and Codex's additions | second opinion used only to find more |
 | claude+codex-filter | same, minus the claude findings Codex rejected | second opinion used to find more and to veto |
@@ -51,7 +51,7 @@ not claude against codex.
   in `runs/<run>/config.json`.
 - One pass per arm. No reruns to pick the better score. A failed PR (CLI error, no
   parseable output) is recorded as failed and reported, not dropped silently.
-- Prompts in `twomodel.py` are frozen when the first full run starts. Changing them
+- Prompts in `cross_model_review.py` are frozen when the first full run starts. Changing them
   starts a new run directory.
 
 ## Known limits
@@ -73,8 +73,8 @@ What r1 got wrong and what changes:
 
 - **Claude arm model was assumed, not verified.** r1 ran on `claude-opus-4-8[1m]`, the default of
   Claude Code 2.1.207 at the time; nobody checked it before the run. The CLI is now 2.1.332, whose
-  default is `claude-fable-5-2`. r2 pins the Claude arm model explicitly via `TWOMODEL_CLAUDE_MODEL`
-  and `python twomodel.py preflight --run r2 --expect-claude <id>` must pass before the first
+  default is `claude-fable-5-2`. r2 pins the Claude arm model explicitly via `CROSS_MODEL_REVIEW_CLAUDE_MODEL`
+  and `python cross_model_review.py preflight --run r2 --expect-claude <id>` must pass before the first
   review. The resolved models of all three roles are written to `runs/r2/preflight.json`.
   r1's Codex single-arm findings (model `gpt-6-astra`, unchanged) are reused in r2 unchanged;
   every arm that involves Claude is rerun.

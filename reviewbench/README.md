@@ -1,6 +1,6 @@
 # Local changes to ReviewBench used by this experiment
 
-twomodel judges with ReviewBench's own `npm run judge` (commit 86b8fd6, 2026-11-23). Two things
+cross-model-review judges with ReviewBench's own `npm run judge` (commit 86b8fd6, 2026-11-23). Two things
 were added locally and are published here so the runs can be reproduced; they are not upstream.
 
 - `agy-session.ts` → `scripts/lib/agy-session.ts`: a judge session backed by Google's Antigravity CLI

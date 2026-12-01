@@ -1,7 +1,7 @@
 /**
  * Judge session backed by the Antigravity CLI (`agy`) instead of pi.
  *
- * Local twomodel addition (2026-11-28), not upstream ReviewBench. Why: pi reaches Gemini only
+ * Local cross-model-review addition (2026-11-28), not upstream ReviewBench. Why: pi reaches Gemini only
  * through a Google API key (free tier: 20 requests/day/model), while `agy` runs Gemini 4 on a
  * Google account's Antigravity quota. The object returned here mimics the slice of pi's
  * AgentSession that matcher.ts and classify.ts use: `prompt()`, `messages`, `subscribe()`,
@@ -53,7 +53,7 @@ export interface AgyUsage {
 type Listener = (event: any) => void;
 
 const AGY_EXE = process.env.AGY_EXE ?? join(process.env.LOCALAPPDATA ?? "", "agy", "bin", "agy.exe");
-const NEUTRAL_CWD = process.env.AGY_JUDGE_CWD ?? join(process.env.LOCALAPPDATA ?? homedir(), "twomodel", "agy-cwd");
+const NEUTRAL_CWD = process.env.AGY_JUDGE_CWD ?? join(process.env.LOCALAPPDATA ?? homedir(), "cross-model-review", "agy-cwd");
 const AGENTS_DIR = join(homedir(), ".gemini", "config", "agents");
 /** Read-only commands the classifier may run (grep / find / ls equivalents). */
 const READONLY_COMMANDS = ["Get-ChildItem", "Select-String", "Get-Content", "findstr", "rg", "git"];
