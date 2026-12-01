@@ -177,6 +177,24 @@ The project was renamed from `twomodel` on 2026-11-30. `runs/r2/config.json` and
 variables are now `CROSS_MODEL_REVIEW_CLAUDE_MODEL`, `CROSS_MODEL_REVIEW_CODEX_MODEL`, `CROSS_MODEL_REVIEW_CODEX_EFFORT`
 and `CROSS_MODEL_REVIEW_TIMEOUT`.
 
+## Tests
+
+```
+python -m unittest discover -s tests -t .
+```
+
+Standard library only, no model or judge calls, about a second. 30 tests in three files:
+
+- `tests/test_parsing.py`: turning raw reviewer output into findings (last JSON block that parses, path and line
+  normalisation, the Codex review format), plus a hash check that the two prompts are still the ones r2 ran with.
+- `tests/test_second_opinion.py`: how a second reviewer's reply becomes the `-add` and `-filter` arms.
+- `tests/test_committed_results.py`: the committed artifacts agree with each other and with this README. Pooled counts
+  equal the per-PR sums, both judges scored exactly the committed findings, each second-opinion arm starts with every
+  first-reviewer finding, and every cell of the two result tables above is recomputed from `runs/r2/scoring/`.
+
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on Linux and Windows with Python 3.10 and 3.13,
+then rebuilds the results-page data from the judge outputs and fails if `docs/data` differs from what is committed.
+
 ## Layout
 
 - `cross_model_review.py`: fetch, review arms, second-opinion arm, preflight
@@ -184,6 +202,7 @@ and `CROSS_MODEL_REVIEW_TIMEOUT`.
 - `runs/<run>/findings/<arm>/<pr_key>.json`: reviewer output in ReviewBench's judging input format
 - `runs/<run>/scoring/`: judge output, committed with the README that cites it
 - `runs/<run>/failed/<arm>/`: failure notes for PRs a reviewer could not complete
+- `tests/`: unit tests and consistency checks over the committed results
 - `PLAN.md`: pre-registered design and dated amendments
 
 ## License
