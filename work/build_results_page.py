@@ -49,6 +49,7 @@ def main():
     judges = {}
     data = {"judges": {}}
     golden_by_sev, golden_by_cat, golden_total = {}, {}, 0
+    fl_store = {}
     out_dir = HERE / "docs" / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -68,9 +69,25 @@ def main():
                     "gi": f.get("matched_golden_index"),
                 } for f in d["candidate_findings"]]
             (out_dir / f"findings-{jid}-{a['id']}.json").write_text(json.dumps(flist, ensure_ascii=False), encoding="utf-8")
+            fl_store[(jid, a["id"])] = flist
         if arms:
             judges[jid] = {"label": label, "model": model, "arms": {k: True for k in arms}}
             data["judges"][jid] = {"arms": arms}
+
+    # the vetoed set per judge: findings in the add-only arm that the veto arm dropped, with this judge's verdict on each
+    veto = {}
+    for jid in judges:
+        A, F = fl_store.get((jid, "claude+codex-add")), fl_store.get((jid, "claude+codex-filter"))
+        if not (A and F):
+            continue
+        st = {}
+        for k in A:
+            fk = {(f["file"], f["line"], f["message"]) for f in F.get(k, [])}
+            for f in A[k]:
+                if (f["file"], f["line"], f["message"]) not in fk:
+                    st[f["status"]] = st.get(f["status"], 0) + 1
+        veto[jid] = {"n": sum(st.values()), "golden": st.get("matched_tp", 0), "novel": st.get("novel_tp", 0),
+                     "fp": st.get("matched_fp", 0) + st.get("novel_fp", 0)}
 
     # golden totals from the Sonnet codex arm (same golden set for every arm)
     base = data["judges"]["sonnet"]["arms"]["codex"]
@@ -128,7 +145,7 @@ def main():
                 ts.append(u["time_in_ms"] / 1000)
         a["median_s"] = (("+" if a["second"] else "") + f"{statistics.median(ts):.0f} s") if ts else "–"
     summary = {"arms": ARMS, "judges": judges, "prs": prs, "categories": cats, "golden_total": golden_total,
-               "golden_by_severity": golden_by_sev, "golden_by_category": golden_by_cat, "default_judge": "sonnet", "agreement": agreement}
+               "golden_by_severity": golden_by_sev, "golden_by_category": golden_by_cat, "default_judge": "sonnet", "agreement": agreement, "veto": veto}
     (out_dir / "data.json").write_text(json.dumps(data), encoding="utf-8")
 
     k1a, k1b = pooled_recall("sonnet", "codex"), pooled_recall("sonnet", "codex+claude-add")

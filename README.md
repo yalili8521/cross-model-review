@@ -44,10 +44,12 @@ Three things the table says:
    already found, and the other 35 were valid issues outside the golden set, a verdict from the judge
    alone with no human label behind it. Golden recall moved 1.5 points, inside the judge-to-judge
    disagreement measured below.
-3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. That
-   removed 12 false positives but also cost 19 golden matches and 9 valid novel findings (a vetoed finding
-   can cover more than one golden issue, so these overlap): recall fell
-   4.1 points for 2.9 points of precision. Claude vetoed none of Codex's findings, so the two
+3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. Finding
+   by finding, the judge had marked 27 of the 35 as real (15 covered golden issues, 12 were valid issues
+   outside the golden set) and 8 as false positives; Hydrogen's verdicts on the same 35 are 24 real and
+   11 false positives. Against the add-only arm the veto arm covers 19 fewer golden issues (the 15 vetoed
+   plus judge re-verdicts on findings that stayed): recall fell 4.1 points for 2.9 points of precision.
+   Claude vetoed none of Codex's findings, so the two
    "Codex, then Claude" arms are byte-identical inputs judged twice: their 0.9-point recall gap is
    pure judge noise, a second estimate of the floor.
 
