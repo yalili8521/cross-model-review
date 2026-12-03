@@ -1,0 +1,56 @@
+{
+  "pr": {
+    "repo": "https://github.com/AA-Factory/aafactory-prototype",
+    "pr_number": 17,
+    "base": "e7f558c7360abac335af2df22f4ed376992b30ab",
+    "head": "a1978cb75950a879df8805e4a5f373eb6678f6f9"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 18,
+      "end_line": 45,
+      "message": "The test is tautological: it patches aafactory.chat.interface.send_request_to_open_ai with an AsyncMock, then calls that same mock directly and asserts on the values its own side_effect returned (and on the CHAT_HISTORY entry the side_effect itself appended). No production code is exercised; the real send_request_to_llm (system prompt construction, history handling, voice-model branching, video generation, CHAT_HISTORY.append) is never called, so the test cannot fail whatever happens to interface.py and gives false coverage confidence. It should call chat_interface.send_request_to_llm with the leaf dependencies mocked and assert on its real output and on the mocks' call arguments."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 14,
+      "end_line": 22,
+      "message": "The mock misrepresents the contract of send_request_to_open_ai. In production it takes a single `messages` list and returns the text response string (interface.py:86); here it is called with the 10 positional arguments of send_request_to_llm and made to return a (\"\", history, video_path) tuple and mutate CHAT_HISTORY, which is the behaviour of send_request_to_llm. The test name was changed to focus on send_request_to_open_ai, but the function signature/return being simulated is the wrong one, so the test documents a nonexistent API and would break (or mislead) if it were ever wired to real code. With mocker.AsyncMock and no autospec, the wrong call signature is silently accepted."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 11,
+      "end_line": 17,
+      "message": "The PR claims to mock-test avatar interaction with ElevenLabs and Zonos, but neither send_request_to_elevenlabs nor send_request_to_zonos is patched, called, or asserted on, and there is no zonos case at all (the only voice_model value is \"elevenlabs\", and it is never consumed). The voice_model branching in send_request_to_llm is untested, including the bug that an unknown voice_model leaves audio_response unbound (UnboundLocalError at interface.py:91). The patch of send_request_to_generate_video is dead setup since nothing calls it and no assert_called/await assertion is made on any mock."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 1,
+      "end_line": 12,
+      "message": "The test depends on pytest-asyncio (@pytest.mark.asyncio) and pytest-mock (the `mocker` fixture), but neither is declared in pyproject.toml/poetry.lock (only pytest and pytest-cov are). In a clean `poetry install` environment the test errors with \"fixture 'mocker' not found\", and without pytest-asyncio the async test is not awaited (skipped/failed with an unknown-mark warning). The dev dependencies need to be added in this PR."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 25,
+      "end_line": 33,
+      "message": "_load_avatar_infos_for_chat is imported by name at module import (line 2) and then patched on the module, so the call on line 33 uses the original, unpatched function, not the mock. It opens the real TinyDB at DB_PATH and does avatar_page_settings_table.get(doc_id=1).get(...), which raises AttributeError on None when the settings table is empty (fresh checkout/CI) or otherwise returns whatever the developer's local DB holds (possibly the empty-string fallback tuple). The test is therefore environment-dependent and touches real on-disk state; it should call chat_interface._load_avatar_infos_for_chat() or just use a literal tuple."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "The test mutates the module-level global CHAT_HISTORY (clear at start, append in the side effect) and never restores it, leaking state into other tests in the same session and making results order-dependent; it also wipes any history other tests may have set up. Use a fixture/monkeypatch (e.g. mocker.patch.object(chat_interface, \"CHAT_HISTORY\", [])) with teardown instead of mutating the shared list."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 31013
+  }
+}

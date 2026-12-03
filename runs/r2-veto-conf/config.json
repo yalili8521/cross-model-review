@@ -1,0 +1,12 @@
+{
+  "run": "r2-veto-conf",
+  "set": "test (25 PRs)",
+  "started": "2026-12-02 21:37 PT",
+  "why": "Confidence-floor sweep for the veto arm, prompted by r/ClaudeAI reviewer danlee824. The Claude first-reviewer findings are copied unchanged from runs/r2/findings/claude. Codex runs the second pass again with one change to the OUTPUT FORMAT only: each reject carries a confidence in [0,1]. The review instructions are otherwise byte-identical to r2. The sweep reuses the Sonnet verdicts on the 312 Claude findings from runs/r2/scoring/claude.details.json, so no new judging is needed for the floor curve.",
+  "codex": {
+    "cli": "codex-cli 0.172.0",
+    "model": "gpt-6-astra",
+    "effort": "high (harness -c override)"
+  },
+  "first_findings": "copied from runs/r2/findings/claude (312 findings, Sonnet- and Hydrogen-judged in r2)"
+}

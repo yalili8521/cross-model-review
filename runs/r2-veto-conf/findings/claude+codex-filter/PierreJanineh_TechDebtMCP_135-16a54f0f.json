@@ -1,0 +1,91 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "claude+codex-filter",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 136,
+      "end_line": 156,
+      "message": "The fix does not actually prevent ReDoS. Catastrophic backtracking depends on pattern structure, not pattern length: a tiny pattern such as `(a+)+$`, `(.*a){20}` or `(\\w+\\s?)+$` passes the 1,000-char cap and the flag allowlist, and is then executed synchronously with regex.exec() on user-supplied input. There is no nested-quantifier/safe-regex check, no execution timeout, no worker-thread isolation and no linear-time engine (RE2). A short evil pattern plus a single line of a few dozen characters will still hang the single-threaded MCP server event loop indefinitely. The length/flag/code-size caps only bound the input, so the PR title/CHANGELOG claim of 'preventing ReDoS attacks' is misleading."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 39,
+      "end_line": 45,
+      "message": "The 500,000 char/byte input caps are far too large to mitigate backtracking and are not applied per line. Matching is done line by line, but there is no per-line length limit, so a single 500 KB line is fed to the regex; even merely quadratic patterns (e.g. `\\s+$`, `a*b`, `.*x.*y`) cost ~10^11 steps on such a line, and exponential patterns need only ~30 chars. The limit also multiplies by an unbounded number of registered rules (no cap on rule count), so total work per execute_custom_rules call is unbounded."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 254,
+      "end_line": 270,
+      "message": "validatePattern can now throw instead of returning a validation error when `flags` is not a string. The pattern objects coming from validate_config (.techdebtrc.json customPatterns via configValidator.validateCustomPattern) are untyped JSON, so `flags: 123` or `flags: ['g']` reaches here; `ALLOWED_FLAGS_RE.test()` coerces and pushes an error, but then `pattern.flags.replace(...)` is called outside the try block and raises TypeError ('replace is not a function'). Previously `new RegExp(pattern, flags)` was inside the try/catch and produced a clean 'Invalid regex' error. A `typeof flags !== 'string'` check is needed (same applies to a non-string `pattern`, where `.length` is silently undefined and the length cap is skipped)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 32,
+      "end_line": 32,
+      "message": "The allowlist rejects the valid, harmless JavaScript flags `d` (hasIndices) and `v` (unicodeSets), which previously worked. This is an undocumented breaking change for existing rules/configs using them (validate_config now reports them as errors), and the flag allowlist provides no ReDoS protection at all since no flag makes a regex more dangerous \u2014 it only prevents a SyntaxError that was already caught by the try/catch."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/server/handlers.ts",
+      "start_line": 488,
+      "end_line": 498,
+      "message": "The CHANGELOG/README state that validate_custom_pattern now validates the flag allowlist, but handleValidateCustomPattern never forwards `flags` to validatePattern (and the tool schema / parseValidateCustomPatternInput have no `flags` field). A pattern+flags combination therefore cannot be pre-validated: validate_custom_pattern can report a pattern as valid that add_custom_rule then rejects because of its flags (or that only compiles with/without `u`). The docs claim is inaccurate and the two tools are inconsistent."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/server/handlers.ts",
+      "start_line": 438,
+      "end_line": 454,
+      "message": "The new size guard is a check-then-use (TOCTOU) on a user-supplied path: the file is stat'ed and then separately read with readFile, so a file that grows or is swapped (symlink) between the two calls bypasses the cap; the content length is never re-checked after reading (the MAX_CODE_LENGTH check in inputParser only covers inline `code`). The guard also does not check `stats.isFile()`, so directories/devices/FIFOs (size 0 or tiny, e.g. /dev/zero or a named pipe) pass the size check and then hang or exhaust memory in readFile. Reading with a bounded length, or re-validating `code.length` after the read, would make the limit actually hold."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/server/handlers.ts",
+      "start_line": 441,
+      "end_line": 447,
+      "message": "The newly added error path echoes the raw user-supplied absolute path back to the client (`Could not read file stats for: ${path}`), and the path is still passed to fs functions without `path.isAbsolute()`/`path.resolve()` validation. This contradicts the project's security rules (never leak absolute filesystem paths in errors; validate path args before any filesystem operation, Issues #125/#126/#129) in code that this security PR touches and adds a new fs call (getFileStats) on the unvalidated path."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/server/__tests__/handlers.test.ts",
+      "start_line": 72,
+      "end_line": 101,
+      "message": "The handler tests are weak: the oversize test only asserts `rejects.toThrow(McpError)`, which would also pass if the handler threw for any other reason (file not found, null stats, missing args) \u2014 it does not assert the size message or that readFile was NOT called, so removing the size guard's ordering before the read would go unnoticed. There is no test for the new `!stats` (getFileStats returns null) branch, and the boundary test only asserts `resolves.toBeDefined()`. The `setRequestHandler` mock's capture condition (`schema?.method === 'tools/call' || typeof handler === 'function'`) is always true and is then overwritten in the nested beforeEach, making it dead/misleading. More importantly, no test anywhere exercises an actual catastrophic-backtracking pattern, so the suite does not demonstrate that the ReDoS in the PR title is mitigated."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "CHANGELOG.md",
+      "start_line": 36,
+      "end_line": 36,
+      "message": "The changelog entry overstates the fix: it says the length cap, flag allowlist and 500,000-char code cap are 'preventing ReDoS attacks', but none of these bound regex backtracking (short patterns like `(a+)+$` remain exploitable). It also omits the new 500,000-byte file-size limit for `path` inputs and the fact that `d`/`v` flags are now rejected, which is a behavior change users of `.techdebtrc.json` customPatterns need to know about."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 184,
+      "end_line": 190,
+      "message": "A separate infinite-loop vulnerability remains in zero-length Unicode matching. The accepted pattern '(?:)' with flags 'gu' hangs on code containing a single emoji. After the empty match, lastIndex++ moves into the surrogate pair; the next exec() returns the same match at index 0 and resets lastIndex to 0, repeating forever. This is not catastrophic backtracking and would survive a pattern-complexity check. Reproduced against the head engine in a subprocess terminated after 1.5 seconds. Advance by a complete Unicode code point when regex.unicode is true and add a regression test. This is a pre-existing vulnerability left unaddressed by the security fix."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 120,
+      "end_line": 122,
+      "message": "The new input limit leaves a separate result-volume failure reachable with an ordinary linear-time regex. A rule matching 'a' globally against 200,000 'a' characters passes all new limits but produces enough matches that issues.push(...patternIssues) throws RangeError: Maximum call stack size exceeded, reproduced on Node 24.17.0. Smaller inputs also amplify the response quadratically because every match includes the entire line and handleExecuteCustomRules renders every description. Bound match count and rendered output, and avoid spreading an arbitrarily large result array into a function call. These pre-existing failures remain reachable below the new cap."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 98814
+  }
+}

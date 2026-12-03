@@ -40,6 +40,9 @@ CODEX_MODEL = os.environ.get("CROSS_MODEL_REVIEW_CODEX_MODEL", "")       # empty
 CODEX_EFFORT = os.environ.get("CROSS_MODEL_REVIEW_CODEX_EFFORT", "high")
 CLAUDE_MODEL = os.environ.get("CROSS_MODEL_REVIEW_CLAUDE_MODEL", "")     # empty = claude default
 TIMEOUT = int(os.environ.get("CROSS_MODEL_REVIEW_TIMEOUT", "1800"))
+# 2026-12-02 (post hoc, r2-veto-conf): when set, the second reviewer attaches a confidence to each reject.
+# Only the OUTPUT FORMAT line of SECOND_PROMPT changes; the review instructions stay byte-identical.
+VETO_CONFIDENCE = os.environ.get("CROSS_MODEL_REVIEW_VETO_CONFIDENCE", "") == "1"
 SHELL = os.name == "nt"   # codex / claude are .cmd shims on Windows
 
 REVIEW_PROMPT = """You are reviewing pull request #{pr_number} of {nwo}: "{title}".
@@ -77,6 +80,13 @@ output is unavailable): an object with exactly two keys:
                 first reviewer: repository-relative path, integer lines at head, specific message)
   "reject":     array of integer indexes of first-reviewer findings you judge wrong
 No prose outside it."""
+
+REJECT_LINE_CONFIDENCE = (
+    '  "reject":     array of objects {"index": integer index of a first-reviewer finding you judge wrong,\n'
+    '                "confidence": number from 0 to 1, how sure you are that it is wrong}')
+if VETO_CONFIDENCE:
+    SECOND_PROMPT = SECOND_PROMPT.replace(
+        '  "reject":     array of integer indexes of first-reviewer findings you judge wrong', REJECT_LINE_CONFIDENCE)
 
 
 def log(msg):
@@ -279,6 +289,10 @@ SECOND_SCHEMA = {"type": "object",
                  "properties": {"additional": {"type": "array", "items": FINDING_SCHEMA},
                                 "reject": {"type": "array", "items": {"type": "integer"}}},
                  "required": ["additional", "reject"]}
+if VETO_CONFIDENCE:
+    SECOND_SCHEMA["properties"]["reject"]["items"] = {
+        "type": "object", "properties": {"index": {"type": "integer"}, "confidence": {"type": "number"}},
+        "required": ["index", "confidence"]}
 
 
 def run_claude(prompt, repo, schema):
@@ -359,9 +373,21 @@ def merge_second(first, parsed, producer, repo):
     if isinstance(parsed, list):            # bare array: treat as additions
         parsed = {"additional": parsed, "reject": []}
     additional = clean_findings(parsed.get("additional"), producer, repo)
-    reject = {int(i) for i in parsed.get("reject", []) if str(i).lstrip("-").isdigit()}
+    reject, confidence = set(), {}
+    for item in parsed.get("reject", []) or []:
+        if isinstance(item, dict):           # {index, confidence} form (VETO_CONFIDENCE runs)
+            i = item.get("index")
+            if str(i).lstrip("-").isdigit():
+                reject.add(int(i))
+                try:
+                    confidence[int(i)] = float(item.get("confidence"))
+                except (TypeError, ValueError):
+                    pass
+        elif str(item).lstrip("-").isdigit():
+            reject.add(int(item))
     kept = [{**f, "producer": producer} for i, f in enumerate(first) if i not in reject]
     union = [{**f, "producer": producer} for f in first] + additional
+    merge_second.last_confidence = confidence
     return union, kept + additional, reject, additional
 
 
@@ -385,8 +411,10 @@ def cmd_second(args, entries):
             continue
         producer = f"{args.first}+{args.second}"
         union, filtered, reject, additional = merge_second(first, parsed, producer, repo)
-        write_findings(args.run, f"{producer}-add", e, union, ms, raw,
-                       extra={"reject": sorted(reject), "n_additional": len(additional)}, err=err)
+        extra = {"reject": sorted(reject), "n_additional": len(additional)}
+        if getattr(merge_second, "last_confidence", None):
+            extra["reject_confidence"] = {str(k): v for k, v in sorted(merge_second.last_confidence.items())}
+        write_findings(args.run, f"{producer}-add", e, union, ms, raw, extra=extra, err=err)
         write_findings(args.run, f"{producer}-filter", e, filtered, ms, raw, err=err)
 
 

@@ -143,6 +143,28 @@ switch that silently discards unsaved edits, and an S3 sync that can never pull 
 workspace. Six hand verdicts is a small sample from one person; the other 4 of the 10 were not
 hand-checked and are left blank in the file.
 
+### Does a confidence floor fix the veto?
+
+Two reviewers suggested that the veto's loss could be recovered by letting the second model attach a
+confidence to each veto and dropping a finding only above a floor. The second pass's output has no such
+number, so on 2026-12-02 Codex re-reviewed the same 312 Claude findings with one change to the output
+format (each reject carries a confidence from 0 to 1; the review instructions are byte-identical) and the
+floor was swept against the Sonnet verdicts already on file (`runs/r2-veto-conf/`,
+`work/veto_confidence_sweep.py`, no new judging):
+
+| Floor | Findings dropped | Of which false positives | Of which real | Golden issues lost | Recall after |
+|---|---:|---:|---:|---:|---:|
+| none (add only) | 0 | 0 | 0 | 0 | 56.4% |
+| 0.90 and below | 35 | 13 | 22 | 15 | 52.0% |
+| 0.95 | 24 | 9 | 15 | 11 | 53.2% |
+
+Codex vetoed 35 findings again (28 of them the same findings as in r2) and put every confidence between
+0.91 and 0.99: median 0.96 when the veto was right, 0.965 when it was wrong. The self-reported confidence
+does not separate good vetoes from bad ones, so no floor recovers the loss; the curve is flat until it
+starts removing the right vetoes along with the wrong ones. This supports the add-only and
+escalate-to-a-person patterns over any automatic veto. One run, 35 vetoes, a verbalized score rather
+than a probability; Hydrogen's verdicts give the same shape.
+
 ## Method
 
 - **Corpus.** The ReviewBench `test` set: 25 real PRs from 25 repositories (TypeScript, Python, Go,

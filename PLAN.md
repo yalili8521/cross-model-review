@@ -147,6 +147,15 @@ What changed and why, in the order it happened:
   runs 163, only the first 30, only the rerun 26; per PR the covered count moved by −4 to +2 (10 PRs
   down, 5 up, 10 unchanged). The original r2 arm files are unchanged; the rerun is reported as a
   separate variance sample, not averaged in. Not pre-registered.
+- **Confidence-floor sweep for the veto (2026-12-02), post hoc.** Prompted by r/ClaudeAI reviewers
+  danlee824 and shetritr. `CROSS_MODEL_REVIEW_VETO_CONFIDENCE=1` changes one line of SECOND_PROMPT (the
+  reject output format: objects with index and confidence instead of bare indexes); everything else is
+  byte-identical. Codex re-ran the second pass over the r2 Claude findings (copied unchanged) into
+  `runs/r2-veto-conf/`; the floor was evaluated against the r2 Sonnet verdicts on those findings, no new
+  judging. Result: 35 vetoes (28 shared with r2), 13 false positives and 22 real (12 covering golden
+  issues, 10 valid outside the golden set); confidences 0.91 to 0.99, median 0.96 for right vetoes and
+  0.965 for wrong ones; recall 52.0% at any floor up to 0.90, 53.2% at 0.95, 56.4% with no veto. The
+  confidence carries no information about veto correctness on this set. Not pre-registered; one run.
 - Unchanged: primary metric (grounded recall), the +5pp bar for -add arms and no-precision-loss bar for
   -filter arms, one pass per arm, failed PRs reported not dropped (emdash: 24-PR intersection, see
   `runs/r2/compare-sonnet.md`).

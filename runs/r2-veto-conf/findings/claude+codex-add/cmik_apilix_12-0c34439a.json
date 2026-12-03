@@ -1,0 +1,231 @@
+{
+  "pr": {
+    "repo": "https://github.com/cmik/apilix",
+    "pr_number": 12,
+    "base": "4fe23e22e3937c38cb859a3b9c00b193bb309aa1",
+    "head": "0c34439aeebedc646d76d90db6b79a5c54b4cb8f"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 27,
+      "end_line": 38,
+      "message": "S3 sync cannot work. The adapter calls window.electronAPI.getPresignedUrl, but electron/preload.js never exposes it and electron/main.js has no 'get-presigned-url' IPC handler, so every push/pull throws 'S3 presigned URL generation requires Electron' even inside Electron. The adapter also reads config.keyId / config.secret while the Sync tab form (PROVIDER_FIELDS.s3) stores accessKeyId / secretAccessKey, so credentials would be undefined anyway. It also passes the raw credentials from the renderer, contradicting the claim that AWS credentials never reach the renderer."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 179,
+      "end_line": 191,
+      "message": "Sync credentials (git PAT, AWS secret key, bearer/JWT tokens) are written in plaintext to sync-config.json and also mirrored to localStorage. encryptValue/decryptValue (safeStorage) exist but are never called. Types, adapter comments, README and WORKSPACES.md all state the credentials are 'stored encrypted', so this is a security bug plus misleading docs."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 181,
+      "end_line": 190,
+      "message": "writeSyncConfig loses other workspaces' sync configs. In browser mode (no electronAPI) `store` stays `{}`, so lsWrite overwrites apilix_sync_config with only the current workspace's entry. In Electron, if the read or write throws, the error is swallowed and localStorage is likewise overwritten with a partial store, while 'Save config' still appears to succeed."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/syncEngine.ts",
+      "start_line": 46,
+      "end_line": 54,
+      "message": "Conflict detection is effectively dead and incorrect. SyncConfig.lastSynced is never set or persisted anywhere (the modal builds `{ workspaceId, provider, config }`), so localTs is always null and the conflict branch never fires; pull silently overwrites local data. If it were set, `remoteTs > localTs` compares strings of different formats (HTTP Last-Modified RFC 1123 such as 'Wed, 21 Oct\u2026', or git dates with a timezone offset, against an ISO UTC string), which gives meaningless ordering. Timestamps should be parsed to Date. checkConflict has the same problem. Push performs no conflict check at all, so it blindly overwrites the remote."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 299,
+      "end_line": 320,
+      "message": "'Keep Local' conflict resolution is mishandled. syncPull returns null for 'keep-local' (comment: 'caller will push instead'), but handlePull treats null as 'Remote is empty \u2014 nothing to pull' and never pushes, so the user gets a wrong message and the conflict stays unresolved. Also, handlePull/handleCloneOnce dispatch HYDRATE_WORKSPACE with state.workspaces captured before the awaits, and neither HYDRATE_WORKSPACE nor the pull clears open tabs/activeRequest, so tabs keep pointing at items of the replaced data and saving one can re-insert or corrupt collections. The remote payload is not validated before it replaces the local workspace."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 647,
+      "end_line": 670,
+      "message": "The debounced save writes a full snapshot on every state change. Each 300ms-debounced change (including cookie jar updates after requests, workspace rename/colour change, switching workspace, and the initial hydrate on every launch) rewrites the whole workspace file, the manifest, a full-copy snapshot file and the history index, plus two synchronous localStorage JSON.stringify writes. The 50-entry history is flushed within minutes of normal use, making restore points useless, and large workspaces incur heavy sync I/O (fs.writeFileSync in the main process). Snapshots should be throttled or deduplicated. WORKSPACES.md says 'roughly 1\u20132 seconds', which does not match 300ms."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 648,
+      "end_line": 669,
+      "message": "Pending edits can be lost and write failures are silent. The effect cleanup clears the timer, and there is no flush on beforeunload/quit or before workspace switch/create/duplicate/delete. A change made less than 300ms before closing the app or switching workspace is never persisted (previously persistence was a synchronous localStorage write). handleSwitch/handleDuplicate also read the workspace from disk, which may be stale relative to in-memory state. The async timeout callback has no try/catch, so IPC/disk write failures become unhandled rejections and the user is never told data was not saved. `saveTimer` held in useState causes an extra re-render per change and is redundant with the cleanup."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 577,
+      "end_line": 607,
+      "message": "Migration can destroy legacy data. writeManifest/writeWorkspace go through lsWrite, which swallows quota errors; in browser mode the legacy apilix_persist blob and the new apilix_workspace_<id> copy must coexist in localStorage, so a large legacy state (>~2.5MB) fails to write silently and localStorage.removeItem(STORAGE_KEY) then deletes the only copy. The write should be verified before the legacy key is removed. init() also has no error handling: if any IPC call rejects (e.g. writeManifest), storageReady never becomes true and the app is stuck on 'Loading\u2026' forever."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 571,
+      "end_line": 572,
+      "message": "Regression: open-tab session persistence was removed. The previous initializer restored tabs/activeTabId from tabSession and the save effect persisted it; the new WorkspaceData has no tab session, so all open tabs are lost on every restart (and migration discards legacy.tabSession). findItemInTree and PersistedTabRef are left as dead code."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/snapshotEngine.ts",
+      "start_line": 43,
+      "end_line": 44,
+      "message": "Snapshot pruning only truncates the history index; the pruned snapshots/{id}.json files are never deleted. Each one is a full copy of the workspace and is created on nearly every change, so disk usage grows without bound. WORKSPACES.md claims the oldest snapshot is automatically deleted. The read-modify-write of history.json is also unserialised, so overlapping createSnapshot calls can drop entries."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 87,
+      "end_line": 99,
+      "message": "Deleting a workspace only removes workspaces/{id}.json. Its snapshots directory, history.json, its sync-config entry (with credentials) and the git-sync repo are left orphaned on disk. For the active workspace, DELETE_WORKSPACE first sets activeWorkspaceId to the fallback while state still holds the deleted workspace's collections; if the two dispatches are not batched, the save effect can write the deleted workspace's data into the fallback workspace's file. Deletion happens on disk before the manifest is updated, with no error handling, so a failure in between leaves an inconsistent state."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 555,
+      "end_line": 563,
+      "message": "Restoring a snapshot leaves open tabs and activeRequest untouched (RESTORE_SNAPSHOT does not reset them), so tabs reference requests/collections that may no longer exist and saving a tab can corrupt the restored state. There is no confirmation although the restore overwrites current data, and the restore itself triggers the auto-save which pushes yet another snapshot. Errors from loadSnapshot/writeWorkspace are not caught, leaving the button stuck on 'Restoring\u2026'."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 216,
+      "end_line": 221,
+      "message": "The snapshot helpers have no error handling and no browser fallback. A corrupt history.json makes readJsonFile throw, so createSnapshot rejects on every save (unhandled) and HistoryTab.load never clears `loading`, staying on 'Loading history\u2026' forever. In browser mode these are silent no-ops, yet the History tab tells users 'Snapshots are created automatically every time you save'."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/storageDriver.ts",
+      "start_line": 48,
+      "end_line": 54,
+      "message": "lsWrite swallows quota errors, and in browser mode localStorage is the only store, so once a workspace exceeds the ~5MB quota all saves fail silently and data is lost on reload. In Electron every workspace is mirrored to localStorage (doubling serialisation work); the mirror goes stale once quota is hit, yet readWorkspace/readManifest fall back to it whenever the disk read throws (e.g. corrupt JSON from a non-atomic write), silently resurrecting old data that the next save then writes over the disk file."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1036,
+      "end_line": 1046,
+      "message": "The git sync routes trust client-supplied filesystem paths and git arguments on an unauthenticated server with `app.use(cors())`. `dataDir` comes from the request body, so any web page or local process can POST to localhost and make the server create directories, git init, write workspace.json and run git against an arbitrary directory and arbitrary `config.remote`/`config.branch` (option injection such as a branch starting with '-', or exfiltration of the posted data to an attacker's remote). The traversal guard is also wrong: `repoDir.startsWith(path.resolve(repoBase))` has no trailing separator, so workspaceId '../workspaces-evil' (or '.' / '') passes. dataDir should come only from APILIX_DATA_DIR and workspaceId/branch should be validated. The same applies to the pull and timestamp routes."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1052,
+      "end_line": 1066,
+      "message": "Push returns early with 'Nothing to commit' when the working tree is clean, without pushing. If a previous push committed locally but the network/auth push failed, every later push with unchanged data reports success while the remote never receives the commit. Push also never fetches/merges first, so it is rejected (non-fast-forward) whenever the remote has commits from another machine. No lock guards concurrent requests on the same repo."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1087,
+      "end_line": 1105,
+      "message": "Pull is fragile. `git pull` merges remote into the local sync repo, so when local and remote both changed workspace.json it produces a merge conflict; the file then contains conflict markers, JSON.parse throws, and the repo stays in a conflicted state so all later pushes/pulls fail with 500. For a 'replace local with remote' pull it should fetch and reset/read the remote blob. An empty remote or missing branch yields a 500 git error instead of the 404/null 'remote empty' path the adapter expects. `new URL(remote)` throws for SSH-style remotes when username/token are set."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1058,
+      "end_line": 1070,
+      "message": "Credentials are embedded in the remote URL passed to git push/pull/fetch, and raw `err.message` is returned to the client. simple-git error messages include the failing command/URL, so the token can leak into the HTTP response, the UI status message and logs. Using a credential helper/askpass or http.extraHeader, and sanitising errors, would avoid this."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 444,
+      "end_line": 471,
+      "message": "SWITCH_WORKSPACE/CREATE_WORKSPACE/DUPLICATE_WORKSPACE force `mockServerRunning: false` and `isRunning: false` in state without actually stopping the mock server or an in-flight runner/request. The mock server keeps serving the previous workspace's routes on its port while the UI shows it as stopped (MockServerPanel only syncs routes when mockServerRunning is true), and late responses or runner results from the old workspace can be dispatched into the new workspace's state."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 101,
+      "end_line": 118,
+      "message": "Duplicating reads the source from disk (missing unsaved in-memory edits of the active workspace) and copies the Workspace metadata verbatim, including type 'team', teamServerId, teamServerUrl and role. The comment says 'Deep-clone ids' but no ids are regenerated. It also switches the active workspace to the copy as a side effect and writes the manifest from a stale `state.workspaces`. Sync config is not copied and no errors are handled."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 444,
+      "end_line": 476,
+      "message": "The Team tab is a stub: it only does a test fetch and never saves the server URL/token or creates/links a team workspace. Nothing in the app ever creates a Workspace with type 'team' or a role, so the 'Team' section in the switcher, the role badges and the documented RBAC workflow are unreachable. `dispatch` is unused, the JWT is sent to an arbitrary user-entered URL with no scheme validation, and the comments in teamAdapter still reference the removed `server/team/`."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/WorkspaceManagerModal.tsx",
+      "start_line": 322,
+      "end_line": 342,
+      "message": "'Import once (don't save config)' does not hold up. If a conflict is reported, the banner buttons call handlePull, which calls saveConfig() and persists the credentials the user explicitly asked not to save. It also overwrites the active workspace with remote data without confirmation, whereas the docs describe it as a one-time clone."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "electron/main.js",
+      "start_line": 153,
+      "end_line": 157,
+      "message": "write-json-file uses a non-atomic fs.writeFileSync directly on the target, synchronously on the main process and pretty-printed. A crash or power loss mid-write truncates workspaces/{id}.json or workspaces.json, and since this runs on nearly every state change the exposure is high. It should write to a temp file and rename. The sync writes of multi-MB workspaces plus snapshots also block the Electron main process/UI."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "electron/main.js",
+      "start_line": 191,
+      "end_line": 194,
+      "message": "shell-open-path calls shell.showItemInFolder(dirPath), which reveals the directory inside its parent instead of opening it. 'Open data folder' therefore opens the parent of userData with the Apilix folder selected, not the data folder as the UI/docs state; shell.openPath is the right call. The read/write/delete/list IPC handlers also grant the renderer access to everything under userData (including Chromium profile data), not just the workspace files."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/components/ActivityBar.tsx",
+      "start_line": 22,
+      "end_line": 31,
+      "message": "Dead code: ActivityBar adds a `manageOpen` state and renders WorkspaceManagerModal, but nothing ever calls setManageOpen(true), so this modal instance can never open (the Sidebar owns the real one). The docs also refer to a 'gear icon next to the workspace name' that does not exist in the UI."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "WORKSPACES.md",
+      "start_line": 95,
+      "end_line": 95,
+      "message": "The documentation describes behaviour the code does not implement: credentials 'encrypted using safeStorage' (they are plaintext), S3 presigned URLs generated in the main process (no such handler), the oldest snapshot being 'automatically deleted' (files are never deleted), a ~1\u20132s debounce (it is 300ms), conflict detection using a `lastSynced` 'saved when the config was last written' (never saved), and a 'bare git repo' on first push. README.md repeats the encryption and S3 claims. There are also no tests for the new storage, sync and snapshot logic."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1096,
+      "end_line": 1101,
+      "message": "A remote repository can supply workspace.json as a symlink. On systems where Git checks out symlinks, existsSync/readFileSync follow it, allowing Pull to read a JSON file outside the sync repository. A subsequent Push follows the same symlink with writeFileSync and overwrites its target, even if Git then reports 'Nothing to commit'. The repoDir traversal check does not protect against this. Reject symlinks and verify the target before reading or writing workspace.json."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1042,
+      "end_line": 1047,
+      "message": "Path construction happens outside the try/catch, while validation only checks truthiness. Sending an object as dataDir or workspaceId passes validation and makes path.join/path.resolve throw. All three Git handlers consequently return rejected promises; Express 4 does not automatically handle these async rejections, so a malformed request can terminate the standalone Node server. Validate string types and include path construction inside the error boundary."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/store.tsx",
+      "start_line": 462,
+      "end_line": 464,
+      "message": "Switching workspaces silently discards unsaved request drafts, independently of the persistence debounce. RequestBuilder keeps edits only in a cache keyed by tab ID until Save, but SWITCH_WORKSPACE removes all tab IDs. Returning and reopening the request generates a new ID, making the draft inaccessible. Unlike closing a dirty tab through TabBar, switching performs no confirmation. Preserve workspace-specific drafts or offer save/discard/cancel before switching; creation and duplication also clear tabs."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "server/index.js",
+      "start_line": 1037,
+      "end_line": 1039,
+      "message": "Git sync fails under the documented browser launch through npm start. Without Electron, getDataDir() returns null, and the standalone server has no default APILIX_DATA_DIR; only electron/main.js sets it. Consequently Push and Pull always return 400 with the normal browser configuration, despite Git being documented as not requiring Electron. Provide a server-owned default directory or document and configure the required environment variable."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "client/src/utils/sync/s3Adapter.ts",
+      "start_line": 37,
+      "end_line": 37,
+      "message": "The remote object key is tied to the locally generated workspace ID, with no field for selecting an existing remote workspace/object. Two installations using identical bucket, region, prefix and credentials therefore address different objects. Even after the missing signing IPC is implemented, the documented second-machine Pull/Import-once workflow will look up a nonexistent object. Separate the remote object identifier from the local workspace ID and expose it in configuration."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 224519
+  }
+}

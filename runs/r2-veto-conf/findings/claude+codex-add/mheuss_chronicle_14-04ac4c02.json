@@ -1,0 +1,154 @@
+{
+  "pr": {
+    "repo": "https://github.com/mheuss/chronicle",
+    "pr_number": 14,
+    "base": "17e33ca1ebf643d47201a8f94b8ab3e88848cf23",
+    "head": "04ac4c02d48083676c14dd3fa70d26ca102bd50e"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 55,
+      "end_line": 75,
+      "message": "validate_path falls through to the parent-directory check even when canonicalize(path) succeeded and resolved OUTSIDE the storage root. A symlink located inside base_dir that points elsewhere therefore passes validation (its parent is under the root). write_file then opens/truncates and writes through the symlink, harden_file/set_permissions chmods the external target, and delete_file reports the target's size. The fallback should only be used when the full path does not exist (NotFound), and a successful canonicalization outside the root must be a hard rejection. There is also no test for a symlink-inside-root case."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 79,
+      "end_line": 91,
+      "message": "write_file/harden_file are check-then-use (TOCTOU): the path is validated, then re-resolved by open()/set_permissions(path), both of which follow symlinks. A file swapped for a symlink between validation and use lets the write/truncate/chmod land outside the storage root. Open with O_NOFOLLOW (custom_flags) and fchmod the open handle (file.set_permissions) instead of chmodding by path; the trailing path-based set_permissions is the exact symlink-following pattern move_file's doc comment says it wants to avoid."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 98,
+      "end_line": 113,
+      "message": "move_file can destroy the only copy of the data: after rename succeeds the source is gone, and if set_permissions fails the destination is removed too, so the audio segment is lost permanently (and the caller just logs an error). Permissions should be tightened on the source before the rename (which also removes the window where the file sits in permanent storage with its original, e.g. 0644, mode), or the file should be left in place on chmod failure. rename also silently overwrites an existing destination (allocate_path names collide for the same timestamp+source), and the symlink_metadata check on `from` is racy with the rename."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 96,
+      "end_line": 116,
+      "message": "cleanup_media deletes the DB rows for the whole batch even when delete_file failed for some of them (error is only logged). Any file that could not be removed (permission error, or validate_path rejecting a path that is not under the current canonical base, e.g. rows written before the data dir was moved/symlink changed) loses its DB reference and stays on disk past the retention period, while stats count it as deleted. Files outside screenshots/ or audio/ are never picked up by the orphan sweep, and the sweep only runs at startup. Rows whose file deletion failed (other than NotFound) should be kept for retry. No test covers the failed-delete path."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 60,
+      "end_line": 66,
+      "message": "The files-first ordering plus the SELECT moved outside the transaction changes failure semantics: if the DELETE transaction fails (e.g. SQLITE_BUSY from the capture writers, which is now more likely since the batch is no longer inside one transaction) the function returns Err after the files are already gone, leaving rows that search/get will return with dangling image_path/audio_path, and discarding the bytes_freed already accumulated. The doc comment also justifies the lack of concurrency safety by claiming the daemon calls run_cleanup from a single async task, but nothing in the daemon calls run_cleanup at all (only tests), and Storage::run_cleanup is a public async API that can be invoked concurrently, so the assumption is unenforced and misleading."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 147,
+      "end_line": 163,
+      "message": "sweep_media_orphans decides a file is an orphan purely by exact string equality between the freshly canonicalized on-disk path and the path stored in the DB, and now deletes automatically at every startup. If the stored paths no longer match the current canonical form (data dir moved/restored from backup, HOME or a parent became/ceased to be a symlink, non-UTF8 path mangled by to_string_lossy, canonicalize failing and falling back to the non-canonical path), every tracked screenshot and audio file is treated as an orphan and irreversibly deleted while the DB rows remain. A safer design compares paths relative to the storage root and/or refuses to delete when a large fraction of files appear orphaned."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 142,
+      "end_line": 150,
+      "message": "The orphan sweep issues one `SELECT COUNT(*) ... WHERE image_path/audio_path = ?` per file on disk, but the schema has no index on screenshots.image_path or audio_segments.audio_path (only timestamp/app/source indexes), so each lookup is a full table scan: O(files x rows). With 30 days of ~0.5 fps screenshots this is hundreds of thousands of files times as many rows. The PR makes this run on every daemon start; it needs an index on the path columns or a single pass that loads the known paths into a HashSet."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 33,
+      "message": "The startup orphan sweep is awaited inline before the IPC server and capture/audio pipelines start, so its (quadratic, unindexed) run time directly delays daemon availability and recording. It also holds one pooled connection for the duration. It should run in the background or be bounded. In addition, the sweep only covers screenshots/ and audio/: segments left in base_dir/audio-staging by a crash are never recovered or removed, and that staging directory is still created with plain create_dir_all (default mode, not 0700) with staged files written at umask-default permissions, so the hardening is incomplete."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 275,
+      "end_line": 285,
+      "message": "Storage::sweep_orphans is a public API that is unsafe to run while capture is active: the pipeline writes the media file (encode_heif / move_file) first and inserts the DB row afterwards, so a sweep running in that window sees an untracked file and deletes it, leaving a row that points to a missing file. The PR only calls it at startup, but nothing documents or enforces that; sweeping should skip recently-modified files (grace period) or be coordinated with writers."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 66,
+      "end_line": 70,
+      "message": "Only chronicle.db is chmodded to 0600. In WAL mode the chronicle.db-wal and chronicle.db-shm sidecars are created when the pool opens (before this chmod) and inherit the database file's then-current umask-default mode (typically 0644); they contain the most recent OCR text/transcripts and are never hardened. The DB file itself is likewise created world-readable and tightened afterwards. Either set a restrictive umask / pre-create the DB with 0600 before opening the pool, or chmod the -wal/-shm files too. Likewise, pre-existing screenshots/ and audio/ trees and files from earlier versions are never re-hardened (DirBuilder mode applies only to newly created directories), so upgraded installs keep 0755/0644 media."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 54,
+      "end_line": 56,
+      "message": "Storage::open unconditionally chmods the configured base_dir to 0700, including a pre-existing directory supplied by the caller via StorageConfig (it may be a shared or user-chosen directory), and fails open() entirely if the chmod is not permitted. `std::os::unix` is also imported without any cfg gate here and in media.rs, making the storage crate fail to compile on non-Unix targets. No test asserts the base dir or DB file mode after open."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 76,
+      "end_line": 82,
+      "message": "MediaManager::new performs blocking filesystem I/O (canonicalize) on the async executor, outside the spawn_blocking used for the rest of open(), and the canonical base is captured once at open time. Storage now also keeps two copies of the root (self.base_dir and media_mgr.base_dir, the latter non-canonical while allocate_path returns canonical paths), so status()/walk_files/dir_size operate on the non-canonical base while validation uses the canonical one; if the root or a parent symlink changes while the daemon runs the two diverge."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 116,
+      "end_line": 141,
+      "message": "delete_file's handling of validation failure is inconsistent: a path outside the storage root returns Ok(0) when neither it nor its parent exists but Err otherwise, so the result still leaks existence information for arbitrary outside paths (the stated reason for validating first) and makes cleanup log spurious 'path outside storage root' warnings for legitimately stale rows. It also uses std::fs::metadata, which follows symlinks, so bytes_freed reports the symlink target's size (or errors on a dangling link) while remove_file removes only the link; symlink_metadata should be used."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 177,
+      "end_line": 196,
+      "message": "walk_files (and dir_size) now swallow every error: an invalid subdir, a symlinked root, an unreadable directory or a file_type() failure all yield an empty/partial list. Previously files::walk_files returned an error (including the 'refusing to walk symlinked directory' case), which sweep_orphans propagated. Now sweep_orphans and status() report success with 0 bytes when the media tree could not be read, hiding permission/corruption problems from callers; the file_type() error branch is not even logged."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/media.rs",
+      "start_line": 223,
+      "end_line": 250,
+      "message": "allocate_path creates the directory tree first and only afterwards checks that the canonical parent is under the storage root, so if screenshots/ or audio/ (or a date component) is a symlink pointing elsewhere, the YYYY/MM/DD directories are created outside the root before the error is returned. The containment check should be done on the existing ancestor (or symlinked components rejected) before creating anything. DirBuilder::mode is also only applied to newly created directories and is subject to umask, so pre-existing loose directories stay loose. The `ext` argument is not sanitized like `id`, despite this now being a public API."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/src/pipeline.rs",
+      "start_line": 55,
+      "end_line": 66,
+      "message": "Screenshots are still written by encode_heif with umask-default permissions and only chmodded afterwards, so the 'permission window' that the MediaManager docs claim to close still exists for every screenshot (mitigated only by the 0700 parent). harden_file's path-based set_permissions follows symlinks. There is also no test that a captured screenshot ends up 0600, unlike the audio path, and the harden-failure branch (delete + return) is untested."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/retention.rs",
+      "start_line": 187,
+      "end_line": 191,
+      "message": "dummy_media_mgr uses a fixed, shared, world-writable location (/tmp/chronicle-test-dummy) instead of a tempdir. It is never cleaned up, is shared by tests running in parallel, fails if another user already created it, and on macOS canonicalizes to /private/tmp. The cleanup tests that use it insert rows with paths outside this root, so they only exercise the 'validation failed' branch of delete_file and pass regardless of whether file deletion works."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/files.rs",
+      "start_line": 1,
+      "end_line": 15,
+      "message": "files.rs now contains only #[cfg(test)] copies of sanitize_id and date_parts, duplicated from media.rs. The remaining tests in this module exercise these dead copies and test-only path builders rather than the production code in media.rs, so they give false coverage and will silently drift if MediaManager's sanitization changes. The module (or its duplicates) should be removed and the tests pointed at media.rs."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/crates/storage/src/lib.rs",
+      "start_line": 597,
+      "end_line": 617,
+      "message": "status_handles_metadata_errors_gracefully deletes chronicle.db out from under an open connection pool and asserts db_size_bytes == 0, but status() sums db + WAL + SHM sizes; the test only passes because the sidecars are removed too, and it does not exercise a real metadata error (e.g. permission denied). It also encodes the questionable behavior that a missing/unreadable DB file is reported as size 0 with success rather than surfaced as an error. sweep_orphans_removes_untracked_files_on_startup similarly never checks that a tracked file survives the sweep, which is the dangerous direction."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "chronicle-daemon/src/main.rs",
+      "start_line": 24,
+      "end_line": 25,
+      "message": "The destructive startup sweep runs before IpcServer::start checks whether another daemon is already listening. Starting a second instance therefore sweeps the active instance's storage before eventually failing with AddrInUse. It can delete a screenshot or audio segment that the running daemon has written but not yet inserted into SQLite, leaving the subsequent committed row pointing to a missing file. Acquire single-instance ownership before sweeping; startup alone does not establish that capture is inactive. Add a regression test that a rejected second launch performs no cleanup."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 110253
+  }
+}

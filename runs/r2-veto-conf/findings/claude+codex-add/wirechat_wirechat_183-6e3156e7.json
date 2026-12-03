@@ -1,0 +1,140 @@
+{
+  "pr": {
+    "repo": "https://github.com/wirechat/wirechat",
+    "pr_number": 183,
+    "base": "7f645146da1285f3817a9dfcb04be0a53ee50ecd",
+    "head": "6e3156e78da9b47cb4c6d596883b3ef0730b8cf8"
+  },
+  "agent": "claude+codex-add",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 644,
+      "end_line": 657,
+      "message": "pushMessage() blindly appends the new message to the end of loadedMessages and then recomputes cursors from it. After jumpToMessage() the loaded window can be an older slice (canLoadNewer=true). Sending a message or receiving a broadcast (appendNewMessage) then appends the newest message directly after the old window, moves newerId/newerCreatedAt to that new message and syncCanLoadFlags() sets canLoadNewer=false. All messages between the old window and the new message are silently skipped and can never be loaded (loadNewer returns early), and the UI shows a non-contiguous history. The window must be reset to the latest (loadLatestWindow) or the push skipped when canLoadNewer is true."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 213,
+      "end_line": 221,
+      "message": "Initial scroll-to-bottom is now driven by fixed timers (scroll at 100ms, initializing=false at 220ms) instead of the previous waitForMedia() promise. onAnyMediaLoad() only re-pins to the bottom while `initializing` is true, so any image/video that finishes loading after 220ms (normal on real networks) grows the content and leaves the chat not scrolled to the bottom on open. This is a regression versus the removed code which waited for media (with a 400ms fallback). Also, the body is revealed at 220ms regardless of whether the scroll happened."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 82,
+      "end_line": 102,
+      "message": "loadOlderWithStableScroll() sets pendingPrependRestore=true and relies exclusively on the server-dispatched `older-loaded` window event to clear it (after the await it only resets loadingOlder if pendingPrependRestore was already cleared). Chat::loadOlder() has an early-return path (guard `! canLoadOlder || ! olderCreatedAt || ! olderId`) that does not dispatch `older-loaded`, and a failed/aborted Livewire request that does not reject the promise also never dispatches it. In those cases loadingOlder and pendingPrependRestore stay true forever, isNearTop() always returns false and older pagination is permanently dead-locked until reload. The flags should be cleared in a finally block / after the await, not only by the event."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 912,
+      "end_line": 916,
+      "message": "loadOlder() early-return guard does not dispatch `older-loaded`, while the empty-result branch and success branch do. The front end waits on that event to release its pendingPrependRestore/loadingOlder lock, so this path leaves the client stuck. The backward-compat alias loadMore() also no longer dispatches `update-height` (and the body no longer listens for it), so apps with published/overridden views that call $wire.loadMore() and listen for update-height lose scroll-position restoration; similarly loadMessages() changed semantics from 'reload the current paginate_var window' to 'reset to the latest 10'."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 63,
+      "end_line": 81,
+      "message": "New pagination state is exposed as unlocked public Livewire properties (chunk, canLoadOlder, canLoadNewer, olderCreatedAt, olderId, newerCreatedAt, newerId, anchorId). A client can set `chunk` to an arbitrary value (e.g. 1000000, 0 or negative) and call loadOlder/loadNewer/jumpToMessage to make the server load, eager-load and serialize the whole conversation in one request (DoS / memory), or tamper with cursors to produce duplicated/out-of-order windows (loadOlder concatenates without de-duplicating). These should be #[Locked] (or protected / constant for chunk). `paginate_var` and `totalMessageCount` are now dead state, and totalMessageCount still costs a COUNT query on mount."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 110,
+      "end_line": 110,
+      "message": "The `open-attachment` => jumpToMessage listener (and the whole jumpToMessage / scroll-to-message / loadNewer path) is wired to an event that nothing in this package dispatches, so the feature is unreachable in the free package and effectively dead code ported from pro. As a global (non-scoped) Livewire listener it also fires on every Chat component on the page, and jumpToMessage(int $messageId) will throw a TypeError (500) if the event payload is missing or not an int, and firstOrFail() gives a 404 for a message of another conversation rather than being ignored."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 654,
+      "end_line": 656,
+      "message": "pushMessage() and removeMessage() now flatten the whole loaded collection and run syncCanLoadFlags(), i.e. two extra EXISTS queries per pushed/removed message. sendMessage() calls pushMessage() once per attachment in a loop plus once for the body, and every incoming broadcast message triggers it as well, so each send/receive now costs 2N additional queries although appending the newest message cannot change canLoadOlder and canLoadNewer is trivially known. loadOlder/loadNewer likewise issue two EXISTS queries when fetching chunk+1 rows would suffice."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/pages/chat.blade.php",
+      "start_line": 7,
+      "end_line": 7,
+      "message": "Removing x-persist=\"chats\" (here and in pages/chats.blade.php) means the Chats sidebar component is destroyed and re-mounted on every wire:navigate between conversations. This drops the list's scroll position, any 'load more' pagination already loaded (a selected conversation beyond the first 10 is no longer in the list, so scrollToConversation just retries and gives up), and the search term/results, and adds a full list query + re-render on every chat switch. It is a noticeable UX/perf regression for full-page mode, and the PR only adds tests asserting the attribute is absent rather than tests for the behaviour it was meant to fix."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chats/chats.blade.php",
+      "start_line": 84,
+      "end_line": 84,
+      "message": "`wire:navigate:scroll` is added to the scroll container to preserve scroll across navigations, but Livewire only honours scroll preservation for elements inside a persisted (x-persist/@persist) element, and this same PR removes x-persist=\"chats\" from both page views. The attribute is therefore a no-op (and on Livewire 3, which the package still supports, the attribute name is `wire:scroll`), so the list scroll position is not preserved as intended."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chats/chats.blade.php",
+      "start_line": 46,
+      "end_line": 48,
+      "message": "x-init registers a `livewire:navigated` listener on `document` that is never removed. Previously the component lived inside x-persist so x-init ran once; now that persistence is removed the component is re-initialised on every navigation and each instance adds another permanent document listener holding a closure over a detached container/Alpine scope. Listeners accumulate for the life of the SPA session, each firing a 400ms timer plus up to 10 retries of scrollToConversation on every navigation."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/WirechatServiceProvider.php",
+      "start_line": 240,
+      "end_line": 242,
+      "message": "Dispatching a global `refresh-chats` on every NotifyParticipant event is redundant and has side effects: Chats already subscribes to the same Echo channel/event (refreshComponent -> hardRefresh), so each notification now triggers the refresh twice (extra Livewire round trip). Both paths call hardRefresh(), which wipes conversationIds and the cursor, collapsing a paginated list back to the first 10 conversations and losing the user's scroll position on every incoming message. The dispatch is also only emitted when web push notifications are enabled for the panel, so whatever unread-sync problem it is meant to fix remains for panels without web push; it is also global and not panel-scoped, so Chats components of other panels on the page get reset too."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chats/partials/list.blade.php",
+      "start_line": 36,
+      "end_line": 45,
+      "message": "Unread state is no longer tracked locally: the indicator is hidden only while `selectedConversationId == conversationID` (x-show) and the bold preview styling is now purely server-rendered. In the widget, chat-closed sets selectedConversationId to null, so if the Chats list has not re-rendered with fresh unread data (e.g. messages arrived and were marked read while the chat was open, or the mount-time `refresh` raced), the unread dot/count reappears for a conversation the user just read, and the preview text stays bold while the chat is open. Also handleChatOpened/handleChatClosed run in every <li> and each writes $wire.selectedConversationId, and the parent wrapper now handles the same chat-opened/chat-closed events too, so the per-item handlers are duplicated N times per event."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 227,
+      "end_line": 233,
+      "message": "`scroll-bottom` unconditionally forces the viewport to the bottom, which now conflicts with the new windowed/jump model: when the user has jumped to an older message (canLoadNewer=true) or is reading history, any incoming message or the new widget dispatchScrollBottom() yanks them to the bottom of a window that is not the latest, and the resulting scroll event immediately triggers loadNewerIfNeeded() / clears the jump target. scroll-bottom is a window-level event, so the widget's new dispatch also affects every chat body on the page."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "tests/Feature/ChatsTest.php",
+      "start_line": 663,
+      "end_line": 720,
+      "message": "New tests rely on real `sleep(1)` calls (three of them) to get distinct timestamps, slowing the suite and making it timing dependent; Carbon::setTestNow()/travel should be used. More importantly the tests only assert server-rendered markers (data-show-unread-status, absence of x-persist, presence of wire:key strings) and do not cover the risky behaviour introduced here: sending/receiving a message while in a jumped (non-latest) window, messages with identical created_at at cursor boundaries, removal of messages updating cursors, the loadMore()/loadMessages() legacy aliases, or tampered chunk/cursor values. Existing assertions were also weakened (assertDontSeeHtml('unreadMessagesDot') replaced by the data attribute, style regex loosened)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/Livewire/Chat/Chat.php",
+      "start_line": 661,
+      "end_line": 663,
+      "message": "Converting the messages to a Support Collection before grouping also makes each date group a Support Collection, replacing the previous Eloquent collections. With Livewire 3's default serialization, each message is now restored individually through ModelSynth::firstOrFail(). If another participant permanently deletes a loaded message, the next request\u2014including removeDeletedMessage\u2014fails during hydration before its handler executes, leaving the chat unusable until reload. This also introduces one message-restoration query per loaded message instead of one per group. Preserve Eloquent collections for the groups. See [ModelSynth](https://raw.githubusercontent.com/livewire/livewire/v3.7.0/src/Features/SupportModels/ModelSynth.php) and [EloquentCollectionSynth](https://raw.githubusercontent.com/livewire/livewire/v3.7.0/src/Features/SupportModels/EloquentCollectionSynth.php)."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chats/partials/message-body.blade.php",
+      "start_line": 16,
+      "end_line": 20,
+      "message": "The existing literal class attribute and the new @class directive produce two class attributes on the same element. Browsers retain the first and discard the duplicate, so the conditional unread/read font and color classes do not apply. The timestamp repeats this mistake at lines 27\u201331. Merge the static classes into each @class array. The new string-based assertions pass because the discarded classes still appear in the HTML source. [Blade's compiler](https://raw.githubusercontent.com/laravel/framework/12.x/src/Illuminate/View/Compilers/Concerns/CompilesClasses.php) emits a complete class attribute for @class."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 195,
+      "end_line": 200,
+      "message": "A jump cancels its own stabilization lock: scrollToMessageCenter() assigns scrollTop without updating lastScrollTop, so the resulting scroll event enters this delta > 8 branch and immediately clears jumpTargetId and jumpLockUntil. Consequently, subsequent media-load callbacks cannot keep the target centered during the intended 1200ms stabilization period, even though the user has not scrolled. Account for programmatic scrolling before interpreting the delta as user movement."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "resources/views/livewire/chat/partials/body.blade.php",
+      "start_line": 236,
+      "end_line": 236,
+      "message": "The unscoped older-loaded window listener releases every chat body's pending prepend operation. If two mounted chats have older-page requests outstanding, the first response clears both components' loadingOlder/pendingPrependRestore flags and restores the second component before its messages arrive. When the second response arrives, restoreAfterOlderLoaded() returns immediately because its pending flag was already cleared, so its prepend receives no anchor restoration; its pagination guard was also released prematurely. Scope completion to the originating Chat component or include and check its component identifier."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 215893
+  }
+}

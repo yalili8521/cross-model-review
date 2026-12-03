@@ -1,0 +1,28 @@
+{
+  "pr": {
+    "repo": "https://github.com/renedierking/LANdalf",
+    "pr_number": 88,
+    "base": "cc81fa3dc87a8a50654c1279b3bdb2761e94f832",
+    "head": "bc1698f4dbc3a99dee0a6dcf7629813f2027682a"
+  },
+  "agent": "claude+codex-filter",
+  "findings": [
+    {
+      "producer": "claude+codex",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 168,
+      "end_line": 187,
+      "message": "The cancellation token is now passed to SendPingAsync, but the resulting OperationCanceledException is swallowed by the generic `catch (Exception)`: it logs a Warning \"Unexpected error pinging {IpAddress}\" for every in-flight device on shutdown and returns false, i.e. a cancelled ping is reported as \"device offline\". CheckDeviceAsync then sets device.IsOnline=false/OnlineSince=null and attempts to persist/broadcast a bogus offline transition (only stopped because the later SaveChanges call happens to throw on the same token). Cancellation should be propagated (e.g. `catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }`) so ExecuteAsync's existing OCE handler ends the cycle cleanly."
+    },
+    {
+      "producer": "claude+codex",
+      "file": "src/API/Services/DeviceMonitoringService.cs",
+      "start_line": 165,
+      "end_line": 188,
+      "message": "No tests were added or updated for the new behaviour: the PlatformNotSupportedException path with its log-once flag, cancellation of an in-flight ping, and the new SendPingAsync overload are all uncovered. Ping is still constructed directly inside PingDeviceAsync with no abstraction/seam, so these branches cannot be unit tested and the existing DeviceMonitoringServiceTests keep sending real ICMP (or now spawning the ping process) from the test runner."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 74015
+  }
+}
