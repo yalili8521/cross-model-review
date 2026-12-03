@@ -131,6 +131,18 @@ The veto's −4.1 is about the same size as the rerun gap, so its generalization
 (15 of the 35 vetoed findings covered golden issues, by the judge's own verdicts) rather than on the
 point estimate. One rerun is one sample of the variance; `work/compare_rerun.py` prints the comparison.
 
+### Are the "valid but unlabeled" findings real?
+
+Finding 2 rests on 35 findings that the judge accepted but the golden set never labeled. A reviewer on
+r/ClaudeAI asked whether those are real bugs or judge-friendly noise. On 2026-12-02 I drew 10 of the 32
+such findings at random (`work/human_sample_10.md`, seed recorded) and judged 6 of them by hand, reading
+the code at each location and asking one question: would I ask the author to change this before merging?
+Result: 5 REAL, 1 ARGUABLE (true, but not worth blocking), 0 WRONG. The REAL ones include a numerical
+test that passes an all-NaN result, a CI-mode command that exits 0 after every check fails, a workspace
+switch that silently discards unsaved edits, and an S3 sync that can never pull another machine's
+workspace. Six hand verdicts is a small sample from one person; the other 4 of the 10 were not
+hand-checked and are left blank in the file.
+
 ## Method
 
 - **Corpus.** The ReviewBench `test` set: 25 real PRs from 25 repositories (TypeScript, Python, Go,

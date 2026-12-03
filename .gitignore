@@ -7,3 +7,5 @@ runs_codex_*.log
 __pycache__/
 *.pyc
 !work/page_template.html
+!work/human_sample_10.md
+!work/codex_added_45.md
