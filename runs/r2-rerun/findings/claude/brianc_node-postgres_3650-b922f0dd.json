@@ -1,0 +1,94 @@
+{
+  "pr": {
+    "repo": "https://github.com/brianc/node-postgres",
+    "pr_number": 3650,
+    "base": "c6028a875f953eff9e8e403622b0aac127d1b4a6",
+    "head": "b922f0ddfa3914cc7b05387cd12fc606bc658dc4"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/package.json",
+      "start_line": 46,
+      "end_line": 49,
+      "message": "pg-pool/index.js now does require('./diagnostics'), but the package's \"files\" whitelist only contains \"index.js\" and \"esm\". The new packages/pg-pool/diagnostics.js will not be included in the published npm tarball, so the released pg-pool throws MODULE_NOT_FOUND on require (works in the monorepo/tests only). diagnostics.js must be added to \"files\"."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 650,
+      "end_line": 679,
+      "message": "Query read-timeout breaks the trace. The query_timeout wrapper captures `queryCallback` (the un-traced original) before the tracing wrapper is installed; on timeout it calls `queryCallback(error)` directly and then overwrites `query.callback = () => {}`, discarding the tracedCb. So for a timed-out query the pg:query channel publishes start/end but never asyncStart/asyncEnd/error: subscribers (APM spans) leak and the timeout error is never reported. Tracing should wrap the outermost user callback before the timeout logic (or the timeout path should invoke the traced callback)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 709,
+      "end_line": 709,
+      "message": "Tracing is gated on `query.callback`, so any query submitted without a callback is silently untraced: Submittable/event-emitter style queries (`client.query(new Query(...))` with 'row'/'end' listeners, pg-cursor, pg-query-stream). These are exactly the long-running queries users want to observe, and the gap is undocumented. For such submittables `query.text`/`query.name`/`_rowMode` may also not exist, so the context shape is unreliable too."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 689,
+      "end_line": 701,
+      "message": "The early-return paths (`!this._queryable` and `this._ending`) return before the tracing block, so queries that fail with 'Client has encountered a connection error and is not queryable' / 'Client was closed and is not queryable' emit no pg:query start or error events at all. Failed queries are invisible to subscribers while equivalent failures later in the lifecycle are traced; the tracing wrapper should be installed before these checks."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 27,
+      "end_line": 29,
+      "message": "`shouldTrace` returns true when `hasSubscribers` is undefined, so on Node 18 (TracingChannel present, aggregated getter absent) every query, connect and pool.connect allocates a context object and extra closures and goes through traceCallback even with zero subscribers \u2014 a permanent hot-path cost for all Node 18 users. Worse, the tests are explicitly skipped on those versions because TracingChannel 'has internal bugs' there, so the code path that runs unconditionally in production on Node 18 is the one with no test coverage. Either check the individual sub-channels' hasSubscribers (start/end/asyncStart/asyncEnd/error) or disable tracing on versions lacking the getter. Same logic is duplicated in packages/pg-pool/diagnostics.js."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/diagnostics.js",
+      "start_line": 10,
+      "end_line": 14,
+      "message": "The fallback `require('diagnostics_channel')` is a static require of a Node built-in. The try/catch only protects at runtime; bundlers (webpack/esbuild/rollup for Cloudflare Workers, browsers, edge runtimes \u2014 which pg explicitly supports via pg-cloudflare) resolve it at build time and fail or need a polyfill/externals config. This introduces a new build-breaking dependency for non-Node targets in both pg and pg-pool (same code in packages/pg-pool/diagnostics.js)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/native/client.js",
+      "start_line": 131,
+      "end_line": 146,
+      "message": "The native client (pg.native / `require('pg').native`) has its own connect() and query() implementations which were not instrumented. pg:query and pg:connection events are never published when the native bindings are used, while pg-pool still publishes pg:pool:* for the same clients. The feature silently works for only one of the two client implementations, with no docs or tests noting it."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/lib/client.js",
+      "start_line": 710,
+      "end_line": 724,
+      "message": "Context contents are misleading/incomplete: (1) the trace starts when the query is enqueued, not when it is sent, so the measured span includes time waiting in the client's query queue behind other queries with no way to distinguish queue time from execution time; (2) `client.processID` is captured at enqueue time and is null/undefined for queries issued before the connection is established; (3) for multi-statement queries `res` is an array of Results, so `res.rowCount`/`res.command` are undefined and `context.result` is `{rowCount: undefined, command: undefined}`; (4) parameter `values` are omitted while raw `text` (which may contain inlined literals/secrets) is exposed. None of this is documented."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 204,
+      "end_line": 227,
+      "message": "pg:pool:connect context is a one-time snapshot taken before the request is queued (`totalCount`, `idleCount`, `waitingCount` exclude this very request and are stale by asyncEnd), and `reused: !!client._poolUseCount` infers reuse from the use counter rather than from whether the client came from the idle list \u2014 it is false for a client created and immediately handed out, but also depends on _poolUseCount being incremented only in _release. In addition this wraps every pool.connect()/pool.query() in an extra closure + traceCallback, on top of the nested pg:connection and pg:query traces, so a single pool.query produces three traced operations per call when subscribed (unconditionally on Node 18)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg-pool/index.js",
+      "start_line": 182,
+      "end_line": 184,
+      "message": "pg:pool:remove is published before `client.end()` completes (the 'remove' EventEmitter event fires after end's callback), so the channel and the existing event disagree on ordering, and the message carries only `processID` \u2014 no reason (error, idle timeout, maxUses, maxLifetime, pool ending) and no pool reference, so subscribers with more than one Pool cannot tell which pool the event belongs to. Same for pg:pool:release (line 421-423), which also forwards non-Error values such as `release(true)` as `error: true`. Client failures to connect in newClient() drop the client from `_clients` without any remove event."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/pg/test/unit/client/diagnostics-tests.js",
+      "start_line": 165,
+      "end_line": 204,
+      "message": "Test coverage is thin for the new public surface: no test for promise-style client.connect() (the path most recently changed to preserve the custom Promise type), no connect-failure/error event test for pg:connection, no test for query_timeout, non-queryable/ending clients, Submittable queries without callbacks, the no-subscriber fast path, or pool connect errors/timeouts and `reused`. All tracing tests are skipped on Node 18 where tracing runs unconditionally. There is also no documentation of the channel names and context shapes, which become a de-facto public API contract once shipped."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 71358,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

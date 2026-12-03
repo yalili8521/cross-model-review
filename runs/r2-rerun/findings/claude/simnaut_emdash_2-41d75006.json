@@ -1,0 +1,129 @@
+{
+  "pr": {
+    "repo": "https://github.com/simnaut/emdash",
+    "pr_number": 2,
+    "base": "5beb0ddc334deb862ba90cedbf03f052b58e4974",
+    "head": "41d750067fc7a39eb29f6a530cf0d4ae0f8bdb41"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 125,
+      "end_line": 168,
+      "message": "First-user/admin gate is still a TOCTOU race despite the comment claiming otherwise. `setup_complete` is read once, then the user is created and only afterwards `finalizeSetup()` sets the flag; nothing is atomic. Two concurrent callbacks during setup both see `isFirstUser === true` and both get Role.ADMIN. Worse, because the first user uses the shared setup-wizard email with `emailVerified: true`, a second concurrent callback from a *different* DID hits the email auto-link branch of findOrCreateOAuthUser and gets its DID linked to the already-created admin account. Also, any atproto identity that completes the public /auth/atproto/login flow before setup finishes becomes admin (the gate is not tied to the handle submitted to /setup/atproto-admin or to the OAuth state). Needs an atomic claim (e.g. conditional insert/compare-and-set of the flag, or bind the setup flow to the state)."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider]/callback.ts",
+      "start_line": 137,
+      "end_line": 194,
+      "message": "While `emdash:setup_complete` is unset, canSelfSignup now returns ADMIN for any GitHub/Google account, bypassing the allowed_domains check entirely. The OAuth routes are injected by injectBuiltinAuthRoutes regardless of whether github()/google() are listed in authProviders, so on any deployment with OAuth env credentials that has not finished setup, any internet user who hits /_emdash/api/auth/oauth/github becomes admin. The check is also not atomic (flag read in canSelfSignup, written later by finalizeSetup), so the 'avoids TOCTOU' comment is wrong: concurrent callbacks each create an admin. `isFirstUser` is derived only from the flag, not from whether a user was actually created."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 41,
+      "end_line": 59,
+      "message": "The OAuth client base URL is taken from `new URL(request.url).origin` instead of `getPublicOrigin(url, emdash.config)`, which this same PR introduces and uses for GitHub/Google. Behind a TLS-terminating reverse proxy (siteUrl / EMDASH_SITE_URL set) the client_id and redirect_uri become the internal http origin, so the PDS rejects the client or redirects to the wrong host, and the login/callback singleton check may not match. Same problem in routes/login.ts:27-28, routes/setup-admin.ts:55-56 and routes/client-metadata.ts:13. It also makes client_id/redirect_uri depend on the attacker-controllable Host header."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/client-metadata.ts",
+      "start_line": 13,
+      "end_line": 34,
+      "message": "Client metadata is built from the request Host/origin and served with `Cache-Control: public, max-age=3600`. Behind a proxy the document advertises the internal origin (client_id will not equal the URL the PDS fetched, so authorization fails), and a request with a spoofed Host header can poison shared caches with attacker-controlled redirect_uris. Should use the configured public origin (siteUrl / env) rather than request.url."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 160,
+      "end_line": 180,
+      "message": "Requests scope `atproto transition:generic`, which grants broad read/write access to the user's whole AT Protocol account, although EmDash only needs to identify the user (the `atproto` scope alone suffices; handle can be resolved from the DID document). Combined with the DB-backed session store, the resulting DPoP-bound access and refresh tokens are persisted in plaintext in `_plugin_storage` for every user who logs in (including users later rejected by the allowlist) and are never revoked or deleted after the callback. A DB leak therefore exposes working tokens for users' Bluesky accounts. Scope should be minimal and the atproto session should be revoked/deleted once identity is established."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/oauth-client.ts",
+      "start_line": 56,
+      "end_line": 109,
+      "message": "Module-level mutable singleton (`_client`, `_clientBaseUrl`, `_currentStorage`) is shared by all concurrent requests in an isolate. `_currentStorage` is overwritten by every request, so request A's in-flight store read/write can execute against request B's request-scoped DB handle (on Workers/D1 with per-request sessions this crosses request I/O contexts and can throw or read with the wrong session). The client is also keyed on the request origin, so requests arriving on different hosts (or with spoofed Host headers) repeatedly rebuild/replace the client for everyone; and when storage is null it silently falls back to MemoryStore in production, where state will not survive across instances and callbacks fail."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/db-store.ts",
+      "start_line": 38,
+      "end_line": 53,
+      "message": "TTL is only enforced lazily on `get`; expired entries are never purged. Every unauthenticated POST to /auth/atproto/login writes a new OAuth state row that is never read again if the flow is abandoned, so the `_plugin_storage` table grows without bound (trivial storage DoS). The expiry also assumes `value.expiresAt` exists and is in seconds (`* 1000`) without validating against the atcute Store contract; if the unit differs, entries either never expire or expire immediately. StoredSession entries have no top-level expiresAt and so never expire at all."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/login.ts",
+      "start_line": 16,
+      "end_line": 39,
+      "message": "Public, unauthenticated endpoint with no rate limiting and no handle/DID format validation (`atprotoLoginBody` is just `z.string().trim().min(1)` cast to ActorIdentifier). Each call makes the server perform DoH lookups and fetch `https://<user-supplied-host>/.well-known/atproto-did`, did:web documents, PDS/authorization-server metadata and a PAR request to attacker-chosen hosts (SSRF / request amplification), plus a DB write for the state. handleError may also surface resolver error details. Validate the identifier syntax, restrict targets, and rate-limit."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 45,
+      "end_line": 52,
+      "message": "`error_description` from the query string is reflected verbatim into the login page `message` parameter, which LoginPage renders as the error banner. Anyone can craft a link to the callback that makes the genuine admin login page display arbitrary attacker text (content-spoofing/phishing). The GitHub/Google callback deliberately maps codes to fixed messages ('never expose raw error.message'); this route should do the same."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 133,
+      "end_line": 162,
+      "message": "Account-model problems: (1) the first user is created with `emailVerified: true` using the email typed into the setup wizard, which was never verified by anyone, and that flag also enables email auto-linking in findOrCreateOAuthUser; (2) all other users get a synthetic `did-\u2026@atproto.invalid` address, so they can never be linked to an existing EmDash user (invites, passkey/GitHub accounts) and email-based features (magic link, recovery, notifications) silently fail for them; (3) with no allowlist configured, signup returns null so AT Protocol login is unusable for anyone except the setup admin, which the docs/README for `atproto()` do not state ('adds AT Protocol as a login option')."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 164,
+      "end_line": 181,
+      "message": "Ordering: `finalizeSetup` and `adapter.updateUser(name)` run before the `user.disabled` check, so a disabled account still has its profile mutated on each attempt, and the atproto OAuth session/tokens have already been persisted for users who are then rejected (allowlist or disabled). The disabled/allowlist checks should happen before any writes, and the stored session should be cleaned up on rejection."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/admin/src/components/LoginPage.tsx",
+      "start_line": 207,
+      "end_line": 207,
+      "message": "Behavior regression: the GitHub and Google buttons used to be rendered unconditionally (hard-coded OAUTH_PROVIDERS) and are now shown only when `github()`/`google()` are added to the new `authProviders` config. Existing sites that configured OAuth via env vars lose their login buttons on upgrade with no migration note/changeset, while the OAuth routes themselves stay injected and reachable regardless of `authProviders` (the descriptors declare no routes), so the config is UI-only and omitting a provider does not actually disable it. The provider-form view also hardcodes untranslated 'Back to login' and the atproto-specific help text 'Enter your handle to sign in.' (line 325) for any provider with a LoginForm."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/core/src/astro/routes/api/auth/oauth/[provider].ts",
+      "start_line": 74,
+      "end_line": 78,
+      "message": "Error redirect target is chosen from the Referer header (`referer.includes(\"/setup\")`), which is unreliable (often stripped by Referrer-Policy, and matches any URL containing '/setup'). The callback route does not apply the same logic and always redirects errors to /_emdash/admin/login, so an OAuth failure during the setup wizard lands on the login page (which bounces back to setup and drops the error) and the new SetupWizard `urlError` banner is never shown for callback failures. The provider_not_configured message also leaks expected env var names to unauthenticated visitors."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/core/src/astro/middleware.ts",
+      "start_line": 191,
+      "end_line": 201,
+      "message": "The fast path lets any route an auth provider declares outside /_emdash bypass runtime init and the entire EmDash middleware chain (auth, CSRF, setup checks) for all HTTP methods, purely on exact pattern string equality. This silently grants providers unauthenticated, CSRF-unchecked routes anywhere on the site, breaks for parameterised patterns (compared literally), and means `locals.emdash` is undefined in those handlers so they cannot use config.siteUrl. It should be limited to GET and to an explicit opt-in, and documented in AuthRouteDescriptor."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/admin.tsx",
+      "start_line": 116,
+      "end_line": 122,
+      "message": "`SetupStep` accepts the `onComplete` contract from AuthProviderAdminExports but explicitly discards it (`void onComplete`); completion is actually signalled by a server redirect to /_emdash/admin. The interface is misleading for other provider authors, and the email/name collected in the wizard's Account step is only used if the passkey options request already wrote setup_state. `LoginButton` (line 26) has no handler of its own and relies on the host wrapping it in a clickable <div>, so it is not keyboard/semantically wired and breaks if rendered anywhere else."
+    },
+    {
+      "producer": "claude",
+      "file": "packages/auth-atproto/src/routes/callback.ts",
+      "start_line": 31,
+      "end_line": 214,
+      "message": "No tests cover the security-critical callback logic: allowlist evaluation (DID vs. verified handle, wildcard matching), first-user admin promotion, self-signup denial without allowlists, disabled users, or the modified GitHub/Google setup-time admin path. The package's tests only cover the descriptor, client construction and handle resolver, so regressions in who gets admin would go unnoticed."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 175397,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

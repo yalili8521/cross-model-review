@@ -1,0 +1,185 @@
+{
+  "pr": {
+    "repo": "https://github.com/gagneurlab/PROTRIDER",
+    "pr_number": 10,
+    "base": "22740c695315543a1064915930f806abf5b058ce",
+    "head": "b462b109b630dd1e1a9a78088b18429d2baaae9b"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 444,
+      "end_line": 452,
+      "message": "Checkpoint loading is not actually opt-in. When checkpoint_path is unset the code falls back to out_dir/model.pt and loads it if present, so commenting out checkpoint_path in config.yaml changes nothing: any rerun into the same out_dir silently reuses the stale model and skips training, even if the input data, covariates, find_q_method, n_epochs, lr, n_layers or seed changed. Nothing in the checkpoint (data hash, config) is validated against the current run, so users get results from an old model without warning. Default should be no loading (or save-only) unless checkpoint_path is given explicitly."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 509,
+      "end_line": 510,
+      "message": "model_was_loaded is computed as `checkpoint_path.exists() and q is not None`, but q is always non-None at this point because find_latent_dim sets it when loading failed. If a checkpoint file exists but load_model fails (shape mismatch, corrupted file, different covariates/proteins; it swallows all exceptions and returns (None, None)), the pipeline builds a fresh PCA-initialised model and then skips training entirely, logging 'using loaded model from checkpoint'. Results come from an untrained model, and the bad checkpoint is never overwritten, so every later run repeats this. Track a real flag (model loaded is not None) instead."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 72,
+      "end_line": 84,
+      "message": "load_model rebuilds the architecture from current config/dataset rather than from the checkpoint: h_dim comes from config (not saved), prot_means is hard-coded to None, and in_dim/n_cov come from the current dataset. A model trained with init_pca=False has an encoder without bias and subtracts prot_means (a plain attribute, not in the state_dict), so load_state_dict fails with a key mismatch or the centering is lost; a changed h_dim, covariate set or protein filter also mismatches. save_model does not persist h_dim, n_cov, in_dim, prot_means or protein/sample IDs, so checkpoints are not self-describing and same-shaped but different protein sets load silently with wrong weights."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 89,
+      "end_line": 91,
+      "message": "The broad `except Exception` turns every checkpoint load failure into a warning and a (None, None) return. For a checkpoint the user asked for explicitly via checkpoint_path, this silently falls back to another code path (and, combined with the model_was_loaded logic, to an untrained model) instead of failing loudly."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 62,
+      "end_line": 62,
+      "message": "torch.load(..., weights_only=False) unpickles arbitrary objects from a path that is user-configurable and also auto-discovered in out_dir, which allows arbitrary code execution from an untrusted or shared checkpoint. The checkpoint holds only tensors and primitives, so weights_only=True would work and is the safe choice."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 445,
+      "end_line": 448,
+      "message": "`Path(config.out_dir) / 'model.pt'` raises TypeError when out_dir is None, which ProtriderConfig allows (Optional, default None) for Python API use. run() previously worked without an output directory; now it crashes unless checkpoint_path is set, and otherwise it always writes a model.pt as a side effect that callers cannot disable."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 546,
+      "end_line": 549,
+      "message": "When the model comes from a checkpoint, ModelInfo and outputs are misleading: train_losses is empty (no train_losses.csv, so `protrider plot all` / training_loss plotting fails or reads a stale file), n_epochs and learning_rate report the current config rather than what the model was trained with, and gs_result is None so no grid search results are written. Callers that unpack the four return values also get None for gs_result on this path but a GridSearchResult otherwise, which is an inconsistent API."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 490,
+      "end_line": 496,
+      "message": "The model is built with presence_absence forced to False when n_layers != 1, but MSEBCELoss (and find_latent_dim) still receive config.presence_absence=True. The criterion then indexes x_hat[1] and x_hat[0] on a non-stacked output, treating the first two sample rows as the presence and intensity predictions; this gives a wrong loss or a shape error rather than cleanly disabling presence/absence. The same mismatch occurs when a loaded checkpoint's presence_absence differs from the config."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 73,
+      "end_line": 86,
+      "message": "In train_and_eval_q, the non-finite-loss branch assigns `auc_prec_rec = np.nan` but the function returns `auprc`, which is undefined on that path, so a diverged training run raises UnboundLocalError and aborts the whole grid/binary search instead of recording NaN. If NaN were returned, the cache check `existing is not None` and `max(enc2auprc, key=enc2auprc.get)` / the `fv > best_f` comparisons would also mishandle NaN."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 123,
+      "end_line": 161,
+      "message": "Binary search logic is flawed. (1) After the 'mid is best' shrink block there is no continue/elif, so execution falls through to the shift block and always moves M toward L, discarding the best midpoint and spending extra trainings. (2) best_q/best_f are only updated at the start of each iteration, so points evaluated in the last iteration are never considered and the returned q can be worse than an evaluated one. (3) R = int(q*3) is not bounded by min(n_samples, n_proteins) (k_max is computed but unused), so latent dims larger than the available PCA components are tried and PCA init is silently skipped. (4) The loop variable `q` shadows the OHT q. With max_iters=6 this can cost about 15 full trainings without converging on the optimum."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 44,
+      "end_line": 45,
+      "message": "find_latent_dim now runs perform_svd() and find_enc_dim_optht() unconditionally, even when the latent dimension is a fixed user-supplied integer, and the 'gs' branch repeats both calls (lines 92-93). This adds a full SVD for no benefit on large datasets and makes the fixed-q path depend on OHT succeeding."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model_helper.py",
+      "start_line": 187,
+      "end_line": 195,
+      "message": "_get_gs_params now sets the lower bound a = max(a, oht_q//2), so grid search can no longer explore latent dims below half the OHT estimate, and when oht_q//2 exceeds b = min(shape)/2 the log-spaced range is inverted/degenerate. A leftover debug print(data_shape) also writes to stdout on every grid search."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/plots.py",
+      "start_line": 96,
+      "end_line": 107,
+      "message": "Grid search output was renamed without updating the consumer: results are now written by GridSearchResult.to_csv as grid_search_results.csv with columns enc_dim/auprc, but plot_encoding_dim still reads grid_search.csv with columns encod_dim/aucpr. `protrider plot encoding_dim` and `plot all` with find_q_method='gs' now fail with FileNotFoundError (or plot a stale file from an older run). The function also has no handling for the new 'bs' method, and find_latent_dim's out_dir parameter is now unused."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/cli.py",
+      "start_line": 258,
+      "end_line": 262,
+      "message": "Grid search results are written only by the CLI after the full pipeline completes, where previously find_latent_dim wrote them as soon as the search finished, so a crash in later training loses an expensive search. For OHT or integer q an empty grid_search_results.csv is written, and for a checkpoint-loaded run nothing is written, leaving stale files in out_dir. Python API users no longer get the file at all."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/stats.py",
+      "start_line": 214,
+      "end_line": 229,
+      "message": "The per-protein degrees-of-freedom branch (use_common_df=False) is statistically inconsistent. The fallback df0 is recomputed inside the loop from the partially filled df array, so it depends on column order: the first 10 non-converged proteins get 10, later ones get a median over only the earlier columns, including previously imputed values. Worse, df is replaced by df0 or clamped to >=3 while mu and sigma are kept from the original unconstrained/non-converged fit, so the (mu, sigma, df) triple is not a fitted distribution and p-values/z-scores are miscalibrated. Compute the median over all converged fits first and refit mu/sigma with the final df, as the common-df branch does. With use_common_df=True the first-pass results are also still computed and then thrown away as before, while the t-fit per protein with free df is unstable for small sample sizes."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model.py",
+      "start_line": 240,
+      "end_line": 271,
+      "message": "Early stopping and LR scheduling use the training loss with an absolute min_delta of 1e-4, and there is no validation set since CV was removed. Training loss on an autoencoder keeps decreasing as it overfits to outliers, so this stops on optimisation plateaus rather than on generalisation; an absolute delta is scale dependent (log vs log2 vs log10 data, or lambda_bce) and can stop almost immediately on small-loss data. train() also restores the best weights but returns the last epoch's running_loss/mse/bce, so the loss logged and used by the grid search finiteness check does not correspond to the returned model, and train_losses length no longer equals n_epochs reported in ModelInfo. A state_dict deepcopy on every improving epoch adds overhead for large models."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/model/model.py",
+      "start_line": 104,
+      "end_line": 116,
+      "message": "The architecture changed in ways that affect all multi-layer results without tests or a changelog note: ReLU became GELU, the default h_dim now equals latent dim for the encoder and latent+n_cov for the decoder, and PCA init is applied to n_layers>1 by setting only the first encoder layer and last decoder layer while intermediate layers stay random, so the initial model is not a PCA reconstruction as the log message claims. If h_dim is set explicitly, initialize_wPCA only warns and skips, leaving a random init while the decoder bias is not set to protein means because prot_means=None was passed for init_wPCA=True."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/datasets/protein_intensities.py",
+      "start_line": 32,
+      "end_line": 32,
+      "message": "The parquet fix forces engine='fastparquet'. This is a behaviour change from pandas' default (pyarrow, also a declared dependency): fastparquet cannot read some pyarrow-written files (nested/extension types, some encodings), is in maintenance mode, and restores a stored pandas index, so set_index(index_col) raises KeyError when the protein ID column was saved as the index. Dropping the invalid index=False was right, but hard-coding the engine reduces compatibility, and there is no test for parquet input."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/config.py",
+      "start_line": 77,
+      "end_line": 77,
+      "message": "common_degrees_freedom defaults to True in ProtriderConfig and find_latent_dim/fit_residuals, but the shipped config.yaml sets it to False, so CLI users following the template and Python API users get different statistics for the same data. The comment 'more stable for small datasets' does not say which value is the stable one. The new field also has no validation, like patience/min_delta (patience=0 or negative stops immediately) and gs_epochs, which is annotated int but defaults to None."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/config.py",
+      "start_line": 112,
+      "end_line": 113,
+      "message": "Validation accepts 'bs' but still calls self.find_q_method.isdigit(), so an integer given in YAML (find_q_method: 20, which the README describes as 'or an integer') raises AttributeError instead of being accepted or giving a clear error, and 'oht' is rejected although find_latent_dim accepts it. Removing the cross_val/n_folds/early_stopping_* fields also makes existing config files fail with 'Invalid configuration: unexpected keyword argument' with no deprecation path."
+    },
+    {
+      "producer": "claude",
+      "file": "config.yaml",
+      "start_line": 67,
+      "end_line": 72,
+      "message": "The checkpoint comments are wrong and stale. 'If None: saves to out_dir/model.pt' omits that an existing out_dir/model.pt is also loaded and training skipped, so the commented-out line gives a false impression of opt-in behaviour, and the reference to 'model_fold_N.pt for CV' describes cross-validation, which this PR removes."
+    },
+    {
+      "producer": "claude",
+      "file": "README.md",
+      "start_line": 134,
+      "end_line": 144,
+      "message": "The README says PROTRIDER automatically reuses out_dir/model.pt and skips retraining, which contradicts the PR's stated goal of making checkpointing opt-in, and it does not warn that the checkpoint is reused even when data or hyperparameters change, or that a checkpoint that fails to load leads to an untrained model. The documented output list and the encoding_dim plot also do not match the renamed grid_search_results.csv, and wandb usage (optional extra, use_wandb) is undocumented."
+    },
+    {
+      "producer": "claude",
+      "file": "src/protrider/pipeline.py",
+      "start_line": 513,
+      "end_line": 545,
+      "message": "wandb integration is fragile: wandb is only an optional extra, so use_wandb=True without it raises a bare ImportError mid-run after the latent dimension search; wandb.finish() is not in a try/finally, so an exception during training or save leaves the run open; and nothing is logged when a checkpoint is loaded. wandb.log is also called without a step/epoch and logs bce_loss as 0 when presence/absence is off."
+    },
+    {
+      "producer": "claude",
+      "file": "tests/test_model_save_load.py",
+      "start_line": 131,
+      "end_line": 185,
+      "message": "The checkpoint tests do not verify the behaviour they describe. The second run only asserts that q matches, which is trivially true because find_q_method='5' is fixed, so nothing checks that training was skipped, that weights were loaded, or that results are identical. There are no tests for a mismatched or corrupt checkpoint (the untrained-model path), for init_pca=False or n_layers>1 or presence_absence checkpoints, for out_dir=None, or for changed data. Fixtures use cwd-relative 'sample_data/...' paths instead of the shared fixtures, so tests fail when run from another directory. The new 'bs' search, early stopping, GridSearchResult/FitParameters CSV output and parquet reading are also untested, while the CV tests were deleted."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 130412,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "pr": {
+    "repo": "https://github.com/allan-mobley-jr/gimmes",
+    "pr_number": 468,
+    "base": "08efd0bbc34fd29de2a4077f07d24f3dc02a63b6",
+    "head": "e1477f8b3f18c1de6ff87dbca9465a7b106dc193"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 79,
+      "end_line": 82,
+      "message": "The new `has_volume = volume >= volume_floor` (floor 10) check makes the staleness filter effectively dead code in the only production call path. `scan` in cli.py calls `filter_markets` first, which already drops every market whose `volume_24h`/`volume` is below `config.scanner.min_volume` (default 100, same volume expression). Every candidate reaching `check_staleness` therefore has volume >= 100 >= 10, so `has_volume` is always True, `new_count` is always reset to 0 and no market is ever skipped unless the user sets min_volume below 10. The PR silently disables staleness filtering rather than fixing it; `staleness_cycles` no longer does anything at default config. The floor is also hard-coded: cli.py does not pass it and it is not tied to or validated against `min_volume`."
+    },
+    {
+      "producer": "claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 72,
+      "end_line": 79,
+      "message": "The volume used as the 'activity' signal is an absolute level, not activity since the previous scan. `volume_24h` is a rolling 24h total, so a single burst of >=10 contracts keeps the market 'active' for every scan cycle in the next 24h even if nothing traded between scans. Worse, when `volume_24h` is 0 it falls back to `m.volume`, the lifetime cumulative volume, which is exactly the case of a market with no trading in the last 24h, and that market is then treated as active forever because lifetime volume >= 10. The stored `entry[\"volume\"]` is no longer read at all; the check should compare a delta against the previous cycle (e.g. change in cumulative volume) rather than a level against a floor."
+    },
+    {
+      "producer": "claude",
+      "file": "src/gimmes/strategy/staleness.py",
+      "start_line": 80,
+      "end_line": 80,
+      "message": "Backward compatibility with the existing scan_staleness.json: entries written before this change have no `open_interest`, so `entry.get(\"open_interest\", 0)` compares 0 against the real OI. Since `filter_markets` requires OI >= min_open_interest (default 50), `oi_changed` is True for every existing entry and every accumulated stale count is wiped on the first scan after upgrade, so markets already skipped as stale get re-surfaced. A missing key should be treated as 'unknown/unchanged', not as 0. The new test `test_old_entry_missing_open_interest` codifies this reset as intended behaviour."
+    },
+    {
+      "producer": "claude",
+      "file": "tests/unit/test_staleness.py",
+      "start_line": 77,
+      "end_line": 97,
+      "message": "The tests only exercise `check_staleness` with hand-built markets at volume 0 or 9, values that can never reach it in production because `filter_markets` removes anything below `min_volume` (default 100) beforehand. No test covers the real scan pipeline (filter_markets followed by check_staleness) or the `volume_24h == 0` fallback to lifetime `volume`, so the suite passes while the filter can never fire with default config. `test_stable_price_with_volume_not_stale` also only asserts that a level of 500 resets the count, not that there was any new trading since the previous cycle (stored volume is 500 too)."
+    },
+    {
+      "producer": "claude",
+      "file": "src/gimmes/config.py",
+      "start_line": 627,
+      "end_line": 634,
+      "message": "The `staleness_cycles` description is misleading relative to the implementation. It says markets are skipped after N scans with 'no volume, no OI change, no price change', but 'no volume' actually means a rolling 24h volume (or lifetime volume fallback) below a hidden hard-coded floor of 10 contracts, which is not documented or configurable. It also cannot occur for scan candidates that already passed `min_volume`. Users reading this will believe the setting filters quiet markets when at default settings it filters nothing."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 32070,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

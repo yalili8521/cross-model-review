@@ -137,6 +137,15 @@ What changed and why, in the order it happened:
   precision ((matched_tp + novel_tp) / findings), not grounded precision (matched_tp / matched). Grounded
   precision, 24 PRs, Sonnet judge: codex 94.6%, codex+claude-add 88.4%, codex+claude-filter 87.9%,
   claude 80.4%, claude+codex-add 81.6%, claude+codex-filter 83.5%. `compare.py` now prints both.
+- **Rerun of the Claude-alone arm (2026-12-02), post hoc.** Prompted by r/ClaudeAI reviewer ianreboot
+  (one pass per arm cannot separate a 1.5-point move from rerun variance). Same CLI 2.1.332, same pinned
+  model claude-fable-5-2 (preflight in `runs/r2-rerun/preflight.json`), same prompt, same tools, same 25
+  PRs; judged once by Sonnet 5 (one PR's matcher returned invalid JSON on the first attempt and was
+  re-judged from the checkpoint). Result: 284 findings vs 312; 150 at the same file and line; golden
+  recall 52.9% vs 56.4% (−3.5 pts); grounded precision 77.9% vs 80.2%; golden issues covered by both
+  runs 163, only the first 30, only the rerun 26; per PR the covered count moved by −4 to +2 (10 PRs
+  down, 5 up, 10 unchanged). The original r2 arm files are unchanged; the rerun is reported as a
+  separate variance sample, not averaged in. Not pre-registered.
 - Unchanged: primary metric (grounded recall), the +5pp bar for -add arms and no-precision-loss bar for
   -filter arms, one pass per arm, failed PRs reported not dropped (emdash: 24-PR intersection, see
   `runs/r2/compare-sonnet.md`).

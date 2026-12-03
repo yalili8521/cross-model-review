@@ -1,0 +1,59 @@
+{
+  "pr": {
+    "repo": "https://github.com/ardevd/jadx-collaboration",
+    "pr_number": 3,
+    "base": "a9627c7cd6695e2389a68033c3985a0809f2978e",
+    "head": "853179dcb73aed6afab52d11324ea3ff3eac8b8a"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "The PR title promises pull/push are serialized on a shared background executor, but every menu click or key press spawns a fresh unsynchronized `kotlin.concurrent.thread`. There is no single-thread executor, lock or in-progress guard. Now that the UI is no longer blocked, the user can trigger Pull/Push again (or Pull and Push together) while one is running, so several operations run concurrently: they interleave reads and writes of the same `.local` and remote repository files (truncated or corrupt JSON, lost updates), run the pre-pull/post-push scripts in parallel (e.g. concurrent git operations), and race on `codeData`. Use one shared single-thread executor or reject re-entry while an operation is running."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "The background threads have no exception handling. Anything thrown inside pull()/push() off the EDT \u2014 `ProcessBuilder.start()` IOException when the script is missing or not executable, InterruptedException from `waitFor`, the `!!`/cast failures, a throwing conflict resolver \u2014 just kills the anonymous thread with a stack trace on stderr. The user gets no \"Pull/Push failed\" dialog and the operation appears to do nothing. Wrap the body in try/catch and report through showError."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 44,
+      "end_line": 54,
+      "message": "Threads are created as non-daemon (the `kotlin.concurrent.thread` default) and `runScript` calls `process.waitFor()` with no timeout. A hanging pre-pull/post-push script (e.g. git waiting for credentials) previously froze the UI visibly; now it silently leaks a thread that keeps the JVM alive after the JADX window is closed. There is also no progress indication, cancellation or disabling of the actions while the operation runs, which invites re-triggering."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 572,
+      "end_line": 575,
+      "message": "Lost-update window introduced by going async. The project's renames/comments are snapshotted at the start (`projectToLocalRepository`), then slow scripts and file I/O run in the background while the UI stays interactive, and finally `localRepositoryToProject` on the EDT calls `setProjectRenames`/`setProjectComments` with the stale merged snapshot. Any rename or comment the user makes in between is silently overwritten in the project (and on a later sync is treated as a deletion). The same applies in push() at lines 645-648. The deferred block also uses `context!!` and the current `codeData`, so if the project was closed or switched meanwhile it is applied to the wrong project. Previously the EDT was blocked, so this could not happen."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/kotlin/uk/oshawk/jadx/collaboration/Plugin.kt",
+      "start_line": 123,
+      "end_line": 143,
+      "message": "`getProjectRenames()`/`getProjectComments()` (via `projectToLocalRepository` at lines 550 and 589) now read the mutable `JadxCodeData` lists from a background thread while the EDT can concurrently mutate or replace them when the user renames or comments. There is no synchronization or hand-off to the EDT, so this is a data race that can yield an inconsistent snapshot or a ConcurrentModificationException (which, being uncaught on the worker thread, fails silently). The project state should be snapshotted on the EDT before the work is moved off it."
+    },
+    {
+      "producer": "claude",
+      "file": "src/test/kotlin/uk/oshawk/jadx/collaboration/PluginTest.kt",
+      "start_line": 126,
+      "end_line": 146,
+      "message": "Tests now call `plugin.pull()`/`plugin.push()` directly and synchronously on the test thread (with `uiRun` mocked to run inline), bypassing the registered menu and key-binding actions. The behaviour this PR actually changes \u2014 the background threading, the EDT hand-off, the off-EDT `invokeAndWait` path in `dialogConflictResolver` and its exception handling, and overlapping pull/push \u2014 has no test coverage. The captured `pull`/`push` Runnables in PluginMockery are left as dead code, and pull()/push() were widened from private to internal only to make the tests pass synchronously."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 41163,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "pr": {
+    "repo": "https://github.com/sdsykes/fastimage",
+    "pr_number": 165,
+    "base": "7a0dcf780e6d8cd7686520a3a1f57e7cd85b0b46",
+    "head": "8fc7cd32904240c2c841e70aef2ba5c3bb659ffd"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 474,
+      "end_line": 489,
+      "message": "parse_packets treats a nil parser result as a failure and raises CannotParseImage. For :resolution, nil is the normal, documented outcome for a valid image with no resolution metadata (PNG without pHYs, BMP core header or 0/0 ppm, JPEG without JFIF/EXIF density, and every format using the ImageBase default: GIF, WebP, SVG, HEIC, etc.). With raise_on_failure: true, FastImage.resolution / #resolution therefore raises CannotParseImage for perfectly valid images instead of returning nil as the doc comment promises. 'No resolution info' is indistinguishable from 'corrupt image', and no test covers resolution with raise_on_failure."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 258,
+      "end_line": 267,
+      "message": "Memoization is broken for the nil case. @resolution is only assigned when a resolution is found (nil result raises before instance_variable_set), so `defined?(@resolution)` stays false and every call to #resolution re-fetches the image (a new HTTP request / file read). #resolution_units also calls resolution again when @resolution is undefined, so `fi.resolution; fi.resolution_units` on an image without resolution (or on a failed fetch) performs two full fetches. For non-rewindable IO sources the second fetch may also read from a consumed stream. @resolution/@resolution_units should be set to nil after a completed attempt."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 31,
+      "end_line": 44,
+      "message": "JFIF APP0 always wins and returns immediately, even when it carries no real resolution: units == 0 (aspect ratio only, typically 1:1) or zero densities. Many camera/Photoshop JPEGs have a JFIF header with units 0 and density 1x1 plus an EXIF APP1 with the real XResolution/YResolution (e.g. 72 or 300 dpi); since APP0 precedes APP1, the EXIF data is never read and the method returns [[1, 1], :no_units] (the test3.jpg fixture expectation bakes this in). Conversely, if EXIF comes first and JFIF later, JFIF silently overrides the already parsed EXIF value. The precedence should prefer a source with real units and only fall back to an aspect-ratio-only JFIF, and a 0 density should not be reported as a resolution."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/jpeg.rb",
+      "start_line": 34,
+      "end_line": 36,
+      "message": "No length validation of the APP0 segment before indexing. If a segment starts with \"JFIF\\0\" but is shorter than 12 bytes (truncated or malicious file), data[7] is nil and `.ord` raises NoMethodError (or unpack returns nils). NoMethodError is not in the rescue list of #fetch, so it escapes to the caller even with raise_on_failure: false, instead of returning nil / raising CannotParseImage. Untrusted remote images can therefore crash the caller. The same applies if read_int returns a length < 2 (negative read length)."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 91,
+      "end_line": 112,
+      "message": "read_rational_resolution can only seek forward: `next if skip_amount < 0` silently drops any rational whose offset lies before the current stream position. In TIFF it is legal and common for the IFD to be at the end of the file with the out-of-line values (XResolution/YResolution rationals) stored before it; in that case resolution is silently reported as nil even though the file has it. The same happens when XResolution and YResolution point at the same offset (shared rational): the second one is skipped so y stays nil and the whole resolution is dropped. Additionally, the offset is taken from untrusted data with no bounds check, so for a remote TIFF a large offset makes the stream skip (i.e. download) the whole file up to that offset, defeating FastImage's 'fetch only what is needed' goal; and for the StringIO-backed JPEG path a read past the end returns nil/short data so `.unpack`/`den > 0` raises NoMethodError, which is only hidden by the blanket `rescue nil` in jpeg.rb."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 54,
+      "end_line": 76,
+      "message": "Tag parsing is too strict about data types and ignores the count field. ResolutionUnit is only captured in the SHORT/else branch; if a writer stores it as LONG (type 4) it is ignored and the unit silently defaults to :inches, which is wrong for a centimeter file. X/YResolution are only honored for type RATIONAL (5); SRATIONAL or other encodings are ignored. The 4-byte count is discarded (`@stream.read(4)`), so a malformed count is never validated. A denominator of 0 yields nil and silently discards the whole resolution. Also, when the unit tag is absent, an EXIF/TIFF resolution_unit of nil or any unknown value is reported as :inches, so garbage unit values are presented as inches."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/exif.rb",
+      "start_line": 19,
+      "end_line": 19,
+      "message": "Compatibility: the gemspec declares required_ruby_version >= 1.9.2, but this change introduces required keyword arguments syntax (`parse_resolution: false`, Ruby 2.0+) and the safe navigation operator `exif&.x_resolution` in jpeg.rb line 51 (Ruby 2.3+). These are syntax errors on older Rubies, so merely requiring fastimage breaks for all features, not only resolution. Either raise required_ruby_version or avoid the newer syntax (the last commit in this PR explicitly tries to keep pre-2.6 support)."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage.rb",
+      "start_line": 198,
+      "end_line": 203,
+      "message": "API design is inconsistent and unnormalized. The class method returns [[x, y], units] while the instance method #resolution returns only [x, y] (unlike size/type/animated where class and instance methods return the same shape), which is easy to misuse. The numeric types depend on the source: EXIF/TIFF returns Floats ([72.0, 72.0]) while JFIF/PNG/BMP return Integers ([72, 72]) for the same logical value, as the test expectations show for test.jpg vs test2.jpg. Units are not normalized either (PNG/BMP in pixels per meter, JPEG in inches/cm, :no_units for aspect ratios), so callers must special-case every format to obtain DPI; :no_units results are aspect ratios rather than resolutions but are returned through the same API."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/bmp.rb",
+      "start_line": 17,
+      "end_line": 25,
+      "message": "BMP resolution edge cases: (1) it unconditionally reads 46 bytes before checking the header size, so a small valid BITMAPCOREHEADER image (26-byte header plus a few pixel bytes, < 46 bytes total) raises CannotParseImage via FiberStream instead of returning nil. (2) The ppm fields are unpacked as signed and returned as-is, so negative/garbage values are reported as a resolution; and only the both-zero case is treated as absent, so [2835, 0] or [0, 2835] is returned as a valid resolution."
+    },
+    {
+      "producer": "claude",
+      "file": "lib/fastimage/fastimage_parsing/png.rb",
+      "start_line": 16,
+      "end_line": 21,
+      "message": "PNG pHYs handling does not validate the chunk: the declared chunk length is ignored (9 bytes are read regardless), zero values (x_ppu/y_ppu == 0) are returned as a resolution, and any unit byte other than 1 is mapped to :no_units. A pHYs chunk with unit 0 expresses only a pixel aspect ratio, yet it is returned from a method named resolution as [[1, 1], :no_units], which callers will likely misread as 1 pixel per unit."
+    },
+    {
+      "producer": "claude",
+      "file": "test/test.rb",
+      "start_line": 125,
+      "end_line": 134,
+      "message": "Test coverage gaps for the new feature: no tests for raise_on_failure with resolution (which currently raises for images lacking resolution), for calling resolution together with size/type on the same instance, for repeated calls (caching/refetch), for malformed or truncated inputs (short JFIF APP0, bad EXIF offsets, truncated pHYs) or BadFixtures, for data: URIs, for a centimeter-unit JPEG/TIFF, for a JPEG with both JFIF (units 0) and EXIF resolution, or for a TIFF whose IFD follows its rational data. test.dng expecting nil likely encodes the backward-seek limitation as expected behaviour rather than verifying it is correct."
+    },
+    {
+      "producer": "claude",
+      "file": "README.md",
+      "start_line": 75,
+      "end_line": 82,
+      "message": "README examples reference https://switchstep.com/images/photo.jpg and photo.png, which do not appear to be real hosted fixtures like the other examples, so the documented outputs cannot be reproduced. The docs also do not explain that units vary by format (PNG/BMP are pixels per meter, not DPI), that :no_units means aspect ratio only, that values may be Float or Integer depending on the metadata source, or that the instance method returns a different shape than the class method."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 83692,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

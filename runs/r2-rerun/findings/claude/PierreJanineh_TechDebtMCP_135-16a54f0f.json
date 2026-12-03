@@ -1,0 +1,80 @@
+{
+  "pr": {
+    "repo": "https://github.com/PierreJanineh/TechDebtMCP",
+    "pr_number": 135,
+    "base": "ea0385c7349bbaee04456c57bf0ec3f217d63532",
+    "head": "16a54f0f85a9091f220418850eac6b4122782be5"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 262,
+      "end_line": 276,
+      "message": "The PR claims to guard against/prevent ReDoS, but only pattern length (<=1000) and flag characters are checked. Catastrophic backtracking does not need a long pattern or exotic flags: a 6-character pattern such as `(a+)+$` or `(.*a){20}` passes validatePattern and, run against a single long line (inline code may be up to 500,000 chars, and matching is per line with no line-length cap), blocks the single-threaded Node event loop effectively forever. There is no nested-quantifier/complexity check, no safe-regex/RE2 engine, no timeout or worker isolation. The flag allowlist adds no ReDoS protection at all (invalid flags already threw in `new RegExp`). The core vulnerability from issue #127 remains exploitable, and the CHANGELOG statement \"preventing ReDoS attacks\" is misleading."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 138,
+      "end_line": 146,
+      "message": "Execution-time oversized-pattern guard silently drops the rule: it returns [] and only reports via onRuleError, but the only production engine (handlers.ts `new CustomRulesEngine()`) is constructed without an onRuleError callback. An oversized rule that reaches the engine is therefore skipped with no signal and execute_custom_rules reports \"No custom rule violations found\" \u2014 a false clean result. Same silent-swallow applies to the catch block; the guard should surface the skipped rule to the caller."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 148,
+      "end_line": 152,
+      "message": "Flag handling is inconsistent between validation and execution, and the normalization is duplicated verbatim in two places (here and validatePattern lines 266-270), so they can drift. validatePattern rejects disallowed characters, yet execution silently strips them and falls back to 'g', changing rule semantics instead of failing (e.g. a config rule with flags 'v' or 'd' silently runs with different semantics; flags 'x' becomes global matching). Duplicate flags such as 'gg' pass ALLOWED_FLAGS_RE and are silently deduped rather than rejected (they were an error before), and in validatePattern the strip step is dead code for any pattern that ends up valid, since disallowed flags already pushed an error. Should be one shared helper with a single policy (reject or normalize)."
+    },
+    {
+      "producer": "claude",
+      "file": "src/core/customRulesEngine.ts",
+      "start_line": 32,
+      "end_line": 32,
+      "message": "The allowlist permits the sticky flag `y` (and `gy`), which interacts badly with the per-line matching loop: lastIndex is reset to 0 for every line, so a sticky rule only ever matches at column 0 of each line (and with `gy` stops at the first non-contiguous position). Users get silently missing matches. Either reject `y` or document/handle it; conversely the valid modern flags `d`/`v` are rejected while docs describe the list as the JS flag set."
+    },
+    {
+      "producer": "claude",
+      "file": "src/server/handlers.ts",
+      "start_line": 441,
+      "end_line": 454,
+      "message": "File size guard is bypassable/unreliable: it relies on stat().size without checking `stats.isFile()`. Directories, FIFOs, character devices (/dev/zero, /dev/stdin) and /proc files report size 0 (or a small size) and pass the check, after which readFile reads unbounded data or blocks forever. There is also a TOCTOU window between fileExists/stat and readFile (file can grow or be swapped for a symlink), so the cap is not actually enforced on what is read; reading with a bounded length (or checking the resulting string length against MAX_CODE_LENGTH) would enforce it. The path is still passed to fs without path.isAbsolute()/path.resolve() validation as the project's security rules require, so the tool can stat/read arbitrary files."
+    },
+    {
+      "producer": "claude",
+      "file": "src/server/handlers.ts",
+      "start_line": 443,
+      "end_line": 446,
+      "message": "New error message interpolates the raw user-supplied path (`Could not read file stats for: ${path}`), contradicting the repo security rule (Issue #129) to use getRelativePath() and never echo absolute filesystem paths back to clients. It also reports a server-side stat failure (permissions, race after fileExists) as InvalidParams. The fileExists + getFileStats double call is redundant \u2014 a single stat covers both and removes one race."
+    },
+    {
+      "producer": "claude",
+      "file": "src/server/handlers.ts",
+      "start_line": 488,
+      "end_line": 498,
+      "message": "validate_custom_pattern still does not accept or forward `flags` (the tool schema has no flags property and the CustomPattern is built without it), so the newly introduced flag allowlist cannot be validated up front and the pattern is always compiled with the default 'g'. A pattern reported valid here can be rejected by add_custom_rule (invalid flags, or a pattern that is a syntax error only under `u`, e.g. `\\-` or `{`), which defeats the purpose of the tool and contradicts docs saying it enforces the same checks as add_custom_rule."
+    },
+    {
+      "producer": "claude",
+      "file": "src/server/__tests__/handlers.test.ts",
+      "start_line": 64,
+      "end_line": 102,
+      "message": "Tests for the file-size guard are weak. The reject case only asserts `rejects.toThrow(McpError)` without checking the message, so it passes for any McpError (e.g. file-not-found or unknown tool) and would not catch removal of the size check. The new `!stats` (null stats) branch has no test, there is no assertion that readFile is NOT called for oversized files, and the 'accepts' case only checks `resolves.toBeDefined()` against a fully mocked engine. The setRequestHandler capture condition (`schema?.method === 'tools/call' || typeof handler === 'function'`) is always true and is then overwritten in the nested beforeEach, leaving dead, misleading test code. No test covers a short catastrophic-backtracking pattern, which is the actual subject of the PR."
+    },
+    {
+      "producer": "claude",
+      "file": "README.md",
+      "start_line": 257,
+      "end_line": 259,
+      "message": "Docs overstate/misdescribe the behaviour: README/CHANGELOG/ARCHITECTURE present the length cap and flag allowlist as ReDoS prevention, and the note says stripping exists for rules that 'bypass normal validation', but no code path loads rules into the engine other than add_custom_rule (config customPatterns are only validated, never executed), so the described path does not exist. The documented 500,000-character code limit and 500,000-byte file limit are also different units (UTF-16 code units vs bytes) presented as equivalent, and `flags` is documented as rejecting anything else while duplicates like 'gg' are silently accepted."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 53885,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

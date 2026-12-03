@@ -12,6 +12,7 @@ Judges are discovered from runs/r2/scoring: <arm>.json = Sonnet 5 (ReviewBench d
 <arm>.<provider>-<model>.r1.json for any other judge. Nothing on the page is typed in by hand.
 """
 import datetime
+import glob
 import json
 import pathlib
 import re
@@ -144,7 +145,26 @@ def main():
             if u.get("time_in_ms"):
                 ts.append(u["time_in_ms"] / 1000)
         a["median_s"] = (("+" if a["second"] else "") + f"{statistics.median(ts):.0f} s") if ts else "–"
-    summary = {"arms": ARMS, "judges": judges, "prs": prs, "categories": cats, "golden_total": golden_total,
+    # rerun of the Claude-alone arm (runs/r2-rerun), if judged: reviewer-side run-to-run variance
+    rerun = None
+    rr = HERE / "runs" / "r2-rerun" / "scoring" / "claude.json"
+    if rr.exists() and (SCORING / "claude.json").exists():
+        def pool(path):
+            per = {r["pr_key"]: r["metrics"]["overall"] for r in json.load(open(path, encoding="utf-8"))["per_pr"]}
+            cov = sum(m["golden_covered_count"] for m in per.values()); gold = sum(m["golden_tp_count"] for m in per.values())
+            mtp = sum(m["matched_tp_count"] for m in per.values()); mat = sum(m["matched_count"] for m in per.values())
+            return cov / gold, (mtp / mat if mat else 0), sum(m["candidate_count"] for m in per.values())
+        r1, p1, n1 = pool(SCORING / "claude.json"); r2, p2, n2 = pool(rr)
+        same = 0
+        for f in glob.glob(str(HERE / "runs" / "r2" / "findings" / "claude" / "*.json")):
+            g = HERE / "runs" / "r2-rerun" / "findings" / "claude" / pathlib.Path(f).name
+            if not g.exists():
+                continue
+            a = {(x["file"], str(x["start_line"])) for x in json.load(open(f, encoding="utf-8"))["findings"]}
+            b = {(x["file"], str(x["start_line"])) for x in json.load(open(g, encoding="utf-8"))["findings"]}
+            same += len(a & b)
+        rerun = {"recall1": r1, "recall2": r2, "prec1": p1, "prec2": p2, "n1": n1, "n2": n2, "same": same}
+    summary = {"rerun": rerun, "arms": ARMS, "judges": judges, "prs": prs, "categories": cats, "golden_total": golden_total,
                "golden_by_severity": golden_by_sev, "golden_by_category": golden_by_cat, "default_judge": "sonnet", "agreement": agreement, "veto": veto}
     (out_dir / "data.json").write_text(json.dumps(data), encoding="utf-8")
 

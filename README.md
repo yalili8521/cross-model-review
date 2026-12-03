@@ -43,7 +43,7 @@ Three things the table says:
    Claude's 312. The judge accepted 42 of them as real issues: 7 covered golden issues Claude had not
    already found, and the other 35 were valid issues outside the golden set, a verdict from the judge
    alone with no human label behind it. Golden recall moved 1.5 points, inside the judge-to-judge
-   disagreement measured below.
+   disagreement and well inside the run-to-run variance measured below.
 3. **Giving the weaker reviewer a veto is a net loss.** Codex vetoed 35 of Claude's findings. Finding
    by finding, the judge had marked 27 of the 35 as real (15 covered golden issues, 12 were valid issues
    outside the golden set) and 8 as false positives; Hydrogen's verdicts on the same 35 are 24 real and
@@ -105,6 +105,30 @@ findings hold under either judge:
 Under both judges, Codex's additions move recall by less than the judge-to-judge gap on the same arm,
 and the veto costs more than it saves.
 
+### How much does a rerun move?
+
+Added 2026-12-02 after a reviewer on r/ClaudeAI pointed out that one pass per arm cannot separate a
+1.5-point move from the same arm landing somewhere else on a rerun. The Claude-alone arm was run a
+second time on the same 25 PRs with the same CLI (2.1.332), the same pinned model (`claude-fable-5-2`,
+preflight-verified), the same prompt and tools, and judged by Sonnet 5 (`runs/r2-rerun/`):
+
+| | First run | Rerun | Gap |
+|---|---:|---:|---:|
+| Findings | 312 | 284 | |
+| Findings at the same file and line in both runs | 150 | 150 | 48% / 53% |
+| Golden recall | 56.4% | 52.9% | −3.5 pts |
+| Grounded precision | 80.2% | 77.9% | −2.3 pts |
+| Golden issues covered by both runs / only the first / only the rerun | 163 / 30 / 26 | | |
+
+So the reviewer's own run-to-run variance (3.5 points of recall on this set) is larger than the
+judge-to-judge gap (1 to 2 points), and only about half of the findings land in the same place twice.
+What this does and does not change: the three comparisons above are paired, each second-opinion arm
+starts from the same first-reviewer findings, so run-to-run variance does not enter them directly; but
+it says what size of effect would survive a rerun. +23 points does. +1.5 is a fifth of the rerun gap.
+The veto's −4.1 is about the same size as the rerun gap, so its generalization rests on the mechanism
+(15 of the 35 vetoed findings covered golden issues, by the judge's own verdicts) rather than on the
+point estimate. One rerun is one sample of the variance; `work/compare_rerun.py` prints the comparison.
+
 ## Method
 
 - **Corpus.** The ReviewBench `test` set: 25 real PRs from 25 repositories (TypeScript, Python, Go,
@@ -125,7 +149,8 @@ and the veto costs more than it saves.
   adapter (`ReviewBench/scripts/lib/agy-session.ts`, provider `agy`); the transport differences are
   listed in [PLAN.md](PLAN.md#amendment-2026-11-28). Per-finding judge decisions are in
   `runs/r2/scoring/*.details.json`.
-- **One pass per arm, failed PRs reported.** No reruns to pick a better score. The 14.6k-line
+- **One pass per arm, failed PRs reported.** No reruns to pick a better score (the 2026-12-02 rerun of
+  the Claude-alone arm is reported separately above and does not replace the original). The 14.6k-line
   `simnaut/emdash` PR exhausted a ChatGPT Plus usage window three times under Codex; it completed on
   2026-11-28 after the account moved to ChatGPT Pro, and its Sonnet judgments were merged into the
   arm files with `ReviewBench/scripts/eval/merge-pr.ts` (24-PR originals kept in
@@ -155,6 +180,8 @@ most of a five-hour quota window per arm. The full six-arm Hydrogen pass ran fro
 - Offline judging, not the leaderboard: reviewers had network access and the repositories were not
   frozen by the portal. Raw transcripts are kept locally for audit (`runs/r2/raw/`, not committed).
 - The judge is an LLM; a second judge bounds but does not remove its noise.
+- The reviewers are not deterministic either: one rerun of the Claude-alone arm moved recall 3.5 points.
+  No arm was rerun more than once, so that is a single sample of the variance, not an estimate of it.
 
 ## Reproduce
 

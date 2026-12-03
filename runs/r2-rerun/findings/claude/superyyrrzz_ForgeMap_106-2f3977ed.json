@@ -1,0 +1,87 @@
+{
+  "pr": {
+    "repo": "https://github.com/superyyrrzz/ForgeMap",
+    "pr_number": 106,
+    "base": "2ce83d91f981fc579ec53baf9bce4957fdc240fc",
+    "head": "2f3977edabcb8fdf5f947704e727d798a46fe96f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": ".github/workflows/docs.yml",
+      "start_line": 25,
+      "end_line": 27,
+      "message": "Concurrency now sets cancel-in-progress: true for every ref, including main. The group covers the whole workflow, so a second push to main (or a workflow_dispatch on main) cancels a run that is already in the `deploy` job, aborting a GitHub Pages deployment mid-flight. GitHub's Pages guidance is to never cancel in-progress production deployments; an interrupted deploy-pages can leave a failed/stuck deployment and the site stale if the newer run then fails. Cancel only for PRs, e.g. `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, or keep a separate non-cancelling group for the deploy job."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 232,
+      "end_line": 239,
+      "message": "In light theme, code blocks are forced to a dark background (#1e2530 !important) but only the base `pre code` colour is overridden. DocFX's modern template still applies the light highlight.js theme (github) in light mode, so the token spans (.hljs-keyword, .hljs-string, .hljs-title, etc.) keep dark colours meant for a white background and render dark-on-dark. Syntax-highlighted C#/bash samples become hard to read or unreadable. Either keep a light pre background in light mode or override the hljs token colours for the dark surface."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 159,
+      "end_line": 170,
+      "message": "The header is always dark (`--forge-anvil` is #141a22 in both themes), but the search box is styled with theme-dependent variables that invert in dark mode: `--forge-steel-light` becomes #c0bbb4 and `--forge-ash` becomes #1a1f28. In dark theme the search input therefore turns into a light grey box with dark text inside the dark navbar, and the placeholder (`--forge-smoke` #6b7280 on #c0bbb4) has roughly 3:1 contrast. Always-dark chrome should use fixed colours or dedicated non-inverting variables."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 124,
+      "end_line": 145,
+      "message": "Navbar links, header buttons/icons and footer text use `--forge-smoke` on the fixed dark `--forge-anvil` background. In dark theme `--forge-smoke` is redefined to #6b7280, giving about 3.5:1 contrast on #141a22 for small 0.85\u20130.875rem text, below WCAG AA 4.5:1. The same variable is reused for footer text at lines 379\u2013390. Because header and footer do not change with the theme, their foreground colours should not be driven by variables that get darker in dark mode."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 365,
+      "end_line": 369,
+      "message": "Links have their underline removed globally (`a { text-decoration: none }`) and the light-theme link colour is #e8760a on #faf9f7, about 3:1 contrast. Body links are therefore distinguished by colour alone (WCAG 1.4.1) and fail the AA 4.5:1 text contrast requirement (1.4.3). The same low-contrast ember is used for inline code (`--bs-code-color` on `--forge-ash`), landing h3 headings and `td strong`. Darken the light-theme ember for text or keep underlines in article content."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 9,
+      "end_line": 9,
+      "message": "Three font families are loaded from Google Fonts through a CSS `@import` inside main.css. `@import` is render-blocking and only discovered after main.css has been downloaded, so it serialises requests and delays first paint. It also adds a third-party runtime dependency: visitor IPs are sent to Google (a GDPR concern), and the site falls back to system fonts when offline or under a strict CSP. Prefer self-hosting the fonts in the template, or `<link rel=preconnect>` plus a stylesheet link in the head partial."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 184,
+      "end_line": 193,
+      "message": "The landing h1 is made visible only through a background gradient clipped to text with `-webkit-text-fill-color: transparent`. When backgrounds are not painted (browser print with background graphics off, which is the default) the title is invisible. There is no `@supports (background-clip: text)` guard, no solid colour fallback and no `@media print` reset."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 246,
+      "end_line": 255,
+      "message": "`pre::before` is absolutely positioned inside `pre`, which is itself the scroll container (`overflow: auto; position: relative`). The 2px ember accent bar scrolls away with the content and, with `left: 0; right: 0`, spans only the initial viewport width, so on horizontally scrolled long code lines it is cut off or disappears. Use a `border-top` or `border-image`, or put the accent on a non-scrolling wrapper."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 325,
+      "end_line": 344,
+      "message": "The sidebar styles target `.toc .nav-link` and `.toc .nav-link.active`, but the DocFX modern template renders the TOC as plain `<ul><li><a>` with the `active` class on the `<li>` and no `.nav-link` class. These rules most likely match nothing, so the sidebar and its active item are not themed as the PR describes. The same dead selector is repeated in the transition list and the reduced-motion list. Verify against the generated _site HTML and target `.toc li > a` / `.toc li.active > a`."
+    },
+    {
+      "producer": "claude",
+      "file": "docfx/templates/forgemap/public/main.css",
+      "start_line": 279,
+      "end_line": 312,
+      "message": "Table rules use bare element selectors (`table`, `thead th`, `tbody td`, `tbody tr:hover`) with `!important`, so they apply to every table on the site, including generated API reference tables, not just markdown content. `table { overflow: hidden; width: 100% }` with `border-collapse: separate` clips anything that overflows the rounded box and forces narrow tables to full width. `tbody tr:hover { background }` has little effect on Bootstrap `.table` cells, which paint their own background via `--bs-table-bg`. Scope these to `article table` and set the Bootstrap table variables instead."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 65003,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

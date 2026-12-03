@@ -1,0 +1,18 @@
+{
+  "when": "2026-12-02 14:09:49",
+  "run": "r2-rerun",
+  "claude": {
+    "cli": "2.1.332 (Claude Code)",
+    "requested": "claude-fable-5-2",
+    "resolved": [
+      "claude-fable-5-2"
+    ],
+    "error": null
+  },
+  "codex": {
+    "cli": "codex-cli 0.172.0",
+    "config_model": "gpt-6-astra",
+    "effort": "high (harness -c override)"
+  },
+  "judge": "google/gemini-3.1-pro-preview x3 majority; control anthropic/claude-sonnet-5"
+}

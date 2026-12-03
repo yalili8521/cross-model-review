@@ -1,0 +1,52 @@
+{
+  "pr": {
+    "repo": "https://github.com/k1LoW/gh-copilot-review",
+    "pr_number": 9,
+    "base": "5f3765a9ef25d9c5a57699418bed105d9ac54691",
+    "head": "f98281938e63acd1d2df9b89d6af98dcf58c9fa8"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "cmd/root.go",
+      "start_line": 47,
+      "end_line": 80,
+      "message": "The freshness check runs after MinimizeCopilotComments, which unconditionally minimizes every non-minimized Copilot review as OUTDATED. When the review is deemed fresh, the tool has already hidden that up-to-date review and then exits without requesting a new one, so the PR is left with its only current Copilot review collapsed as outdated. The freshness check must run before minimizing (or minimizing must skip the latest review when it is fresh)."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 84,
+      "end_line": 91,
+      "message": "The PR commits endpoint is paginated (default 30 per page, no per_page or pagination handling), so commits[len(commits)-1] is the 30th commit, not the head commit, on PRs with more than 30 commits. lastCommitDate is then too old, so any Copilot review submitted after the 30th commit is reported as fresh and the request is wrongly skipped even though newer commits were never reviewed. The endpoint also caps at 250 commits. Use the PR head SHA/commit (e.g. pulls/{n} head.sha) instead of listing commits."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 91,
+      "end_line": 116,
+      "message": "Freshness is decided by comparing the review's submitted_at with the last commit's committer date, which is a client-set timestamp of when the commit was created, not when it was pushed. A commit created locally before Copilot reviewed the previous head but pushed afterwards (or a cherry-pick/rebase keeping old dates, a force-push to older commits, or clock skew) has a committer date older than the review, so the review is reported fresh although it never covered the current head and the request is skipped. The last listed commit is also not guaranteed to have the newest date. The robust check is to compare the review's commit_id against the PR head SHA."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/github/github.go",
+      "start_line": 100,
+      "end_line": 114,
+      "message": "The reviews list is fetched without pagination (default 30 per page, oldest first). On PRs with more than 30 reviews the latest Copilot review is not on the first page, so latestCopilotReview is stale or zero and the freshness check silently stops working (a review is re-requested every run). It is also a second fetch of the same endpoint already called by HasCopilotPendingReview, adding an extra API round trip per run that could be shared."
+    },
+    {
+      "producer": "claude",
+      "file": "cmd/root.go",
+      "start_line": 73,
+      "end_line": 80,
+      "message": "The new skip is unconditional with no opt-out (e.g. a --force flag). Users can no longer intentionally re-request a Copilot review without pushing a new commit, for example after changing the PR description, the base branch, or Copilot custom instructions, or after a previous review that errored or was dismissed. This is a behavior change for the tool's core purpose, and it is not reflected in the README ('What it does' / duplicate prevention sections), nor covered by any tests."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 29724,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

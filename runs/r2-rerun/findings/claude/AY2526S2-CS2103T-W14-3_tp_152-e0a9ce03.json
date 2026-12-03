@@ -1,0 +1,59 @@
+{
+  "pr": {
+    "repo": "https://github.com/AY2526S2-CS2103T-W14-3/tp",
+    "pr_number": 152,
+    "base": "a27b3e40d94f92f229b9301a8a9d5207d9a5b0bb",
+    "head": "e0a9ce03c8c1cc839eaf409e2677b9abf2017b1f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/main/java/seedu/address/logic/commands/DeleteNoteCommand.java",
+      "start_line": 35,
+      "end_line": 38,
+      "message": "Notes are now really stored and persisted, but `note d-/DATE` is still a no-op: DeleteNoteCommand.execute only returns \"Delete note request received\" and never touches the model. AddressBook.removeNote was added but is not exposed on Model/ModelManager and is never called from production code. Once a note is recorded the user has no way to remove it (short of `clear`, or undo immediately after), while the User Guide advertises deleting a note by date. The command is also not state-mutating, so nothing would be saved or undoable."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/java/seedu/address/logic/commands/NoteCommand.java",
+      "start_line": 41,
+      "end_line": 44,
+      "message": "model.setNote does a plain Map.put, so recording a note for a date that already has one silently overwrites the old note, yet the user is told \"New note recorded\". There is no warning, no append, and no duplicate check, so earlier note text is lost without notice (only recoverable by the single-level undo). The replace behaviour is not documented in MESSAGE_USAGE or the User Guide, and no test covers overwriting an existing date."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 69,
+      "end_line": 85,
+      "message": "Loading notes is fragile. VisitDate.of(dateKey) is called on raw JSON keys, so one bad or hand-edited key throws IllegalValueException and the whole data file (all locations too) is discarded as corrupt, with a generic date-format message that does not say the notes section is at fault. Different spellings that normalise to the same VisitDate (e.g. \"2026-03-24\" and \"24/3/2026\", or \"e-tuesday\" and \"every tuesday\") silently overwrite each other with no duplicate detection, unlike locations. No tests cover invalid date keys, null/blank note values, or a JSON file containing a notes section (only a model round-trip is tested)."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/java/seedu/address/storage/JsonSerializableAddressBook.java",
+      "start_line": 29,
+      "end_line": 29,
+      "message": "The JSON adapter keeps notes in a HashMap while AddressBook deliberately uses a LinkedHashMap for insertion order. Order is lost on every save and load, so when several notes apply to one planned date (e.g. an `everyday` note, an `every Tuesday` note and a one-time note) the merged note in the planner can appear in a different order after a restart, and the notes section of the saved file is reordered arbitrarily. Use a LinkedHashMap (or a list of adapted note entries) to keep order stable."
+    },
+    {
+      "producer": "claude",
+      "file": "src/main/java/seedu/address/model/ModelManager.java",
+      "start_line": 267,
+      "end_line": 278,
+      "message": "All notes whose VisitDate matches the planned date are concatenated with \"\\n\\n\" into one synthetic NoteContent and shown as a single note card. The user cannot tell which note comes from which date key (one-time, weekly, yearly, everyday) and so cannot know which date to target to edit or delete a given note. NoteContent.VALIDATION_REGEX had to be loosened to DOTALL just to allow this merged display value, which also makes multi-line note content valid for stored notes in the data file. Exposing a list of (date, note) entries would avoid misusing the value class."
+    },
+    {
+      "producer": "claude",
+      "file": "docs/UserGuide.md",
+      "start_line": 335,
+      "end_line": 337,
+      "message": "The User Guide still says the note \"will be persisted in future milestones. Currently, it validates syntax via CLI and confirms receipt\", which is now wrong: this PR stores the note, saves it to the data file, shows it in the planner and makes it undoable. The docs also omit the new behaviour users need to know: one note per date (a new note replaces the old one), recurring dates such as `every Tuesday` or `everyday` are accepted and merged in the planner, and the note only appears when that date is planned with `plan`. The `note d-/DATE` section claims it deletes a note although it does nothing."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 59667,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

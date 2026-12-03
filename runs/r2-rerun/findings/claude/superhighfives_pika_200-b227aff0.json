@@ -1,0 +1,115 @@
+{
+  "pr": {
+    "repo": "https://github.com/superhighfives/pika",
+    "pr_number": 200,
+    "base": "bdda75cbeeb8cd72a2cb197f93623c3e197cf49c",
+    "head": "b227aff048155b8d2a8426b4d84bcec4504e7c01"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 284,
+      "end_line": 292,
+      "message": "deletePalette only resets activePaletteIndex when it falls out of range. Deleting a palette whose index is lower than the active one (e.g. palettes [History, A, B, C], active = B at index 2, delete A) leaves the index unchanged, so the selection silently jumps to a different palette (C). Later '+' / delete-key / swap actions then modify the wrong palette. Deleting the active palette also leaves activeHistoryID stale (restoreAutoHistorySelection is not called when falling back to 0). The index should be decremented when index < active, or selection should be tracked by palette id. The same index-based fragility applies to renamingIndex in PaletteTabBar."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 236,
+      "end_line": 244,
+      "message": "applyEntry calls recordHistory() whenever the global activePaletteIndex != 0, regardless of where the pair came from. (1) undo()/redo() go through applyRestoredSnapshot -> applyHistoryEntry -> applyEntry, so with a named palette tab selected (even with the drawer hidden) undo can immediately push a new auto-history entry and call pushUndo(), which clears the redo stack and re-mutates the snapshot that was just restored, so undo/redo is corrupted. (2) Every arrow-key step or chip click in a palette inserts a new entry into the auto history (capped at 20) and pushes an undo snapshot, so browsing a palette floods and evicts the real pick history. (3) lastAutoHistoryID is set from activeHistoryID even when recordHistory() returned early on its dedupe path, in which case it holds a palette chip id rather than a history id."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 81,
+      "end_line": 103,
+      "message": "swap() still calls pushUndo() (a snapshot of auto history only) but now mutates the pair in the active palette. When a named palette is active, the swapped chip is not covered by the undo snapshot: undo restores an identical auto-history snapshot and applies its first entry, so the colours jump to an unrelated history entry while the palette chip stays swapped. If activeHistoryID is not in the active palette (e.g. just switched tabs, or the current colours came from a pick), the swap is recorded nowhere, whereas before the history entry was always updated; the auto-history entry now goes out of sync with the displayed colours. More generally, palette mutations (add/delete chip, rename, delete palette) have no undo, while the undo stack is still pushed."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 153,
+      "end_line": 160,
+      "message": "The .savePalette listener lives on PaletteTabBar, which only exists inside ColorHistoryDrawer, and ContentView only renders that when historyDrawerVisible is true. When the drawer is hidden, the 'New palette\u2026' menu item posts a notification nobody receives and does nothing; the `if !historyDrawerVisible { historyDrawerVisible = true }` branch is dead code. The listener needs to live in ContentView (or another always-mounted view) and hand the 'show new field' state to the tab bar."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ColorPreview.swift",
+      "start_line": 109,
+      "end_line": 111,
+      "message": "Double rotation of the swap icon: the swap button's action already does `onSwap(); angle -= 180`, and onSwap sends AppDelegate.triggerSwap, which posts .triggerSwap; the new onReceive subtracts another 180. Clicking the button now rotates the icon by 360\u00b0 (a full spin back to the same orientation) instead of a half-turn; only the keyboard/menu path gets the intended 180\u00b0. Remove the `angle -= 180` from the button action or do not rotate on the notification for button-originated swaps."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/AppDelegate.swift",
+      "start_line": 132,
+      "end_line": 138,
+      "message": "The migration unconditionally overwrites Defaults[.palettes] with a single history palette whenever the legacy colorHistory key is non-empty. If palettes already exist (the user ran this version, went back to an older build that writes colorHistory, then upgraded again; or defaults were restored/synced), all named palettes are silently destroyed. It should merge into or replace only palettes[0], or be gated by an explicit 'migrated' flag. activePaletteIndex is not reset either, and there are no tests for the migration."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/NavigationMenu.swift",
+      "start_line": 100,
+      "end_line": 103,
+      "message": "This adds another modifier-less single-key shortcut ('c'), alongside the existing 'h', 'p' and 'x', in the same PR that introduces a text field (PaletteNameField) in the main window. The local key monitor was patched to skip arrows/delete while a text field is first responder, but these SwiftUI keyboardShortcut(modifiers: []) buttons are not gated; if they take precedence over the field editor (not verified here, needs a run), typing a palette name containing c/h/p/x would toggle compliance/preview, swap colours or hide the drawer (destroying the field) instead of inserting the character. The shortcuts should be disabled while a name field is being edited. Separately, the ternary on line 45 (`showCompliance ? \"checkmark.shield\" : \"checkmark.shield\"`) has identical branches, so the icon never reflects the off state."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 143,
+      "end_line": 153,
+      "message": "Export issues: (1) `try? json.write(...)` swallows write failures (permission denied, disk full), so the user gets no feedback that the export failed. (2) The filename is derived from the user-entered palette name with only spaces replaced; names containing '/', ':' or a leading '.' produce invalid or unexpected nameFieldStringValue values. (3) A modal runModal() is run synchronously inside an onReceive handler during a SwiftUI update. (4) When the index is out of range, it silently falls back to exporting the history palette instead of doing nothing."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Eyedroppers.swift",
+      "start_line": 154,
+      "end_line": 165,
+      "message": "deleteCurrentEntry in a named palette: if activeHistoryID is not a chip of this palette (the usual state right after switching to a palette tab, when the id still refers to an auto-history entry), pressing Delete removes nothing but still applies the first chip, changing the current colours and recording a history entry. When a chip is deleted, the selection always jumps to the first chip rather than the neighbour (inconsistent with history behaviour), and the deletion cannot be undone. A missing or foreign selection should be a no-op."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Assets/en.lproj/Localizable.strings",
+      "start_line": 397,
+      "end_line": 443,
+      "message": "The new keys (compliance.toggle, palette.*, history.export, history.clear.confirm) are added only to en.lproj; de/es/fr/hr/pl/zh-Hans/zh-Hant are not updated, so users in those locales will see raw keys such as 'palette.new' in menus and tooltips. 'history.toggle' is renamed to 'Toggle palettes' in English only. The alert buttons \"Clear\"/\"Cancel\" (ColorHistoryDrawer.swift:310-313) and the exported \"Color History\" name are hard-coded and not localised. textPaletteNamePrompt and textPaletteRemoveChip are defined but unused (palette chips still show 'Remove from history')."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Constants/Defaults.swift",
+      "start_line": 70,
+      "end_line": 73,
+      "message": "The palette model relies on the implicit invariant that palettes[0] is the auto-history palette, with selection persisted as a positional activePaletteIndex. The default value creates a Palette with a fresh UUID()/Date() on each process launch until something is written. The Eyedroppers.autoHistory setter silently drops writes if the array is ever empty. A persisted activePaletteIndex that is out of range makes the drawer show history (activePalette falls back to first) while isAutoHistory is false, so it renders a '+' button that no-ops and routes removals to deleteChipFromPalette, which no-ops. Every pick also rewrites the entire palettes array to UserDefaults. Persisting the active palette by id, plus a dedicated history flag, would be more robust."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ColorHistoryDrawer.swift",
+      "start_line": 201,
+      "end_line": 203,
+      "message": "'Delete palette' removes a whole user-curated palette immediately, with no confirmation and no undo, while clearing the auto-generated history (far less valuable and undoable) now requires a confirmation alert. This is an inconsistent destructive-action design that makes accidental data loss easy from the context menu."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Services/Exporter.swift",
+      "start_line": 73,
+      "end_line": 99,
+      "message": "paletteToJSON allocates a new ISO8601DateFormatter per pair (expensive; should be hoisted), returns \"{}\" on serialisation failure, which the caller then writes to disk as a successful export, and uses name == nil to decide the schema (date only for history), so the two exports have different shapes. The added `import Defaults` is unused. No tests cover the new export format or any of the new palette logic (migration, deletePalette index handling, undo interaction)."
+    },
+    {
+      "producer": "claude",
+      "file": "Pika/Views/ContentView.swift",
+      "start_line": 65,
+      "end_line": 69,
+      "message": "When showCompliance is false the Footer is removed but the Divider above it remains, and ColorHistoryDrawer starts with its own Divider, so two dividers stack up. The window minHeight/idealHeight was also raised to 280 (WindowCoordinator) regardless of whether the compliance footer is shown, so hiding it does not let the window shrink. The 'C' shortcut and toggle are added to HelpView and the SwiftUI menu, but there is no main-menu item for it, unlike the other toggles."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 121129,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

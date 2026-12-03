@@ -1,0 +1,73 @@
+{
+  "pr": {
+    "repo": "https://github.com/PaulStSmith/figlet-comment-generator",
+    "pr_number": 32,
+    "base": "3750acad624b6b38b768aa8b9aa3ba1573e2f63e",
+    "head": "1d0b6642fcf5ca31fc308c3d603b19ab02ea249e"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 209,
+      "end_line": 243,
+      "message": "The schema header is emitted from a PowerShell double-quoted string: \"# yaml-language-server: $schema=https://aka.ms/...\". PowerShell interpolates `$schema` as an (undefined) variable, so the generated manifests contain `# yaml-language-server: =https://...` with the literal `$schema` missing. This affects all three manifests (lines 209, 222, 243) and defeats the stated purpose of the change (the winget-pkgs pipeline requires the exact `$schema=` header). Escape it as `` `$schema `` or use single-quoted strings."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figprint.yml",
+      "start_line": 251,
+      "end_line": 262,
+      "message": "The rewritten installer manifest drops `PortableCommandAlias: figprint` from NestedInstallerFiles (the old manifest had it at root level). The changelog entry (ChangeLog-2026.md line 64) claims the alias is still defined. Without it winget falls back to the exe file name for the alias, and the documented behaviour/changelog are now wrong. The stray blank line inside the array at line 255 suggests the alias line was deleted accidentally."
+    },
+    {
+      "producer": "claude",
+      "file": ".github/workflows/publish-figlet-nuget.yml",
+      "start_line": 8,
+      "end_line": 8,
+      "message": "Publish path filters were narrowed to source-file extensions only (`FIGLet/**/*.cs`, `FIGLet.Python/**/*.py`, `FIGLet.TS/**/*.ts(x)`, `FIGPrint/**/*.cs`, `FIGLet.VisualStudioExtension/**/*.cs`, `FIGLet.VSCodeExtension/**/*.ts(x)`) across all six publish workflows, and the workflow file itself was removed from the filter. PRs that only change version/manifest/packaging or resource files \u2014 `.csproj` (version bumps, target frameworks), `pyproject.toml`, `package.json` (e.g. VS Code `contributes`/commands/settings), embedded `.flf` fonts, `.xaml`/`.vsct`/`.vsixmanifest`, readmes shipped in packages, or the workflow itself \u2014 will no longer trigger a release, so shipped artifacts silently go stale. A version bump alone (the normal way to release) no longer publishes."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/src/BannerUtils.ts",
+      "start_line": 60,
+      "end_line": 76,
+      "message": "insertBanner no longer replaces a non-empty selection: the `editor.selection.isEmpty`/`replace` branch was removed and the banner is always inserted at column 0 of the active line. Users who select text to be replaced by the banner now keep the selected text, and with a multi-line selection the banner lands at the selection's active end (possibly in the middle of the selected block), with indentation taken from that line. This is an undocumented behaviour regression unrelated to the PR's stated purpose and has no test coverage."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/src/LanguageCommentStyles.ts",
+      "start_line": 75,
+      "end_line": 75,
+      "message": "The new enum member is named `BATCHFile`, inconsistent with every other member (PascalCase) and with the static property `BatchFile` and the changelog, which says `BatchFile` was added to the `CommentStyle` enum. In addition the C# counterpart (FIGLet.VisualStudioExtension/LanguageCommentStyles.cs) was not updated and still uses `CommentStyle.Custom` for dos/batch, although the project requires language/comment-style changes to be mirrored in both implementations, so the two APIs now diverge."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/src/FigletPanel.ts",
+      "start_line": 227,
+      "end_line": 227,
+      "message": "`lastFontUsed` is persisted with the raw `msg.font` from the webview before the font is validated or the banner rendered/inserted. If the name does not resolve (line 219-220 silently falls back to the default font) or render/insert throws, a bogus or unused font name is still stored as the last used font. Persist only after a successful insert and only the font actually resolved. There are also no tests for the new globalState-based font memory."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/package.json",
+      "start_line": 106,
+      "end_line": 112,
+      "message": "The `figlet.defaultFont` setting and `figlet.selectDefaultFont` command are removed with no migration: an existing user's configured default font is silently ignored (the panel falls back to `small` until a banner is inserted), stale `figlet.defaultFont` entries in settings.json become unknown settings, and any keybinding to the removed command breaks. The first `lastFontUsed` read should fall back to the legacy `defaultFont` value. Docs are also left stale (CLAUDE.md still documents `defaultFont`), and this breaking change is bundled into a PR titled as a link bug fix."
+    },
+    {
+      "producer": "claude",
+      "file": "FIGLet.VSCodeExtension/src/webview/SettingsApp.tsx",
+      "start_line": 264,
+      "end_line": 266,
+      "message": "After removing `defaultFont`, the settings panel's font table is still selectable but selecting a row now only changes the local preview; nothing is saved and the selection no longer initialises from any stored value (always starts at 'small'). The UI still looks like a font chooser in a Settings dialog with a Save button, which misleads users into thinking they are picking the font to use. The selection should either seed/persist `lastFontUsed` or the UI should be made clearly preview-only."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 62776,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

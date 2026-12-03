@@ -1,0 +1,45 @@
+{
+  "pr": {
+    "repo": "https://github.com/Marvell-Consulting/statswales-frontend",
+    "pr_number": 626,
+    "base": "c1707c79a5a947cf7c6912af3ad00848c42a28e0",
+    "head": "30ba27a5f20318f12fe74f26059d8b62d62874e9"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "src/consumer/services/consumer-api.ts",
+      "start_line": 227,
+      "end_line": 241,
+      "message": "`language` is cast with `as Locale` and passed as `lang` to fetch(), which now puts it into the `Accept-Language` request header as well as the `lang` query param. On the GET download route the value comes straight from `req.query.download_language` (consumer.ts:353) with no validation (downloadLanguageValidator only checks the POST body). Previously an arbitrary value was only URL-encoded into the query string (and in fact overwritten); now a crafted value such as one containing CR/LF or non-Latin1 characters makes fetch throw a TypeError for an invalid header value (500 error), and any arbitrary string is forwarded to the backend as both header and cache-key `lang`. The GET handler should validate/whitelist download_language against Locale (fallback to req.language) and the method parameter should be typed `Locale` instead of `string` + cast, which hides this."
+    },
+    {
+      "producer": "claude",
+      "file": "src/publisher/services/publisher-api.ts",
+      "start_line": 928,
+      "end_line": 932,
+      "message": "Same issue in the publisher preview download: `language: string` is cast `as Locale` and now flows into the `Accept-Language` header. publish.ts:761 takes it from the unvalidated `req.query.download_language` on the GET redirect target, so a malformed value now throws inside fetch (invalid header value -> 500) or is forwarded verbatim to the backend. Validate against Locale values before use and type the parameter as Locale rather than casting."
+    },
+    {
+      "producer": "claude",
+      "file": "tests-e2e/consumer/dataset-download.spec.ts",
+      "start_line": 172,
+      "end_line": 206,
+      "message": "The new test only covers the consumer non-pivot CSV path (downloadPublishedData). The PR changes three code paths; the pivot download (downloadPublishedPivotData) and the publisher preview download (downloadDatasetPreview) have no test, and there is no unit test on the API clients asserting the outgoing `lang` param/Accept-Language equals the selected download language rather than the UI language. A regression in the other two paths (the same bug of fetch() overwriting `lang` with this.lang) would go undetected. The test also always runs with the UI in en-GB, so it never exercises the reverse case (Welsh UI, English download) which is the other half of the bug."
+    },
+    {
+      "producer": "claude",
+      "file": "tests-e2e/consumer/dataset-download.spec.ts",
+      "start_line": 187,
+      "end_line": 205,
+      "message": "The assertion is brittle and tightly coupled to fixture data created by another suite: it hard-codes the ' - CY' suffix that publish/helpers/publishing-steps.ts appends to translations, so it fails if the consumer fixture dataset was seeded differently or the suffix changes. It also assumes the header row is language-dependent even though the consumer download requests `use_raw_column_names: true`, and compares `split('\\n')[0]` without stripping a BOM/CRLF. Asserting on a known translated value (or sharing the suffix constant) and checking data cells would make the test robust."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 40267,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

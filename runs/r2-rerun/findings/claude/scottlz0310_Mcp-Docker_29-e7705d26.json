@@ -1,0 +1,129 @@
+{
+  "pr": {
+    "repo": "https://github.com/scottlz0310/Mcp-Docker",
+    "pr_number": 29,
+    "base": "63baf3dbbc10d271710706f56150dd8425dd4b4a",
+    "head": "e7705d269ea374d49e7999bdb8bc42e9480a6b37"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 77,
+      "end_line": 96,
+      "message": "Callback is replayable and not bound to the browser/user that started the flow. The session is not consumed at /callback (only at /token), HasSession+CompleteCallback are separate non-atomic steps, and CompleteCallback overwrites sess.AccessToken/InternalCode on every call while leaving the previously issued internal code in s.codes pointing at the same Session. An attacker who knows or guesses a pending `state` can hit /callback?code=<attacker's GitHub code>&state=<victim state> and replace the stored token, so the victim's client receives the attacker's GitHub token (login CSRF / token mix-up); an older internal code also now redeems the newer token. The session should be marked completed/single-use at callback and the flow tied to the initiating browser (cookie) or a server-generated state."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 111,
+      "end_line": 117,
+      "message": "The client-supplied `state` is used verbatim as the server-side session key and forwarded as the state to GitHub. SaveSession blindly overwrites any existing entry, so two concurrent flows with the same state (or an attacker who reuses a known/low-entropy state) clobber each other's redirect_uri and code_challenge \u2014 an attacker can replace the victim's PKCE challenge and redirect target with their own. The fa\u00e7ade should generate its own random state for the GitHub leg and map it to the client's state, and reject duplicates."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 90,
+      "end_line": 94,
+      "message": "PKCE is optional: if code_challenge is omitted (even when code_challenge_method=S256 is sent) the session is stored with an empty challenge and ExchangeCode skips verification entirely. Because /token performs no client authentication and never checks client_id, any party that intercepts the internal code on the localhost redirect (any local process/any port is an allowed redirect) can redeem it for the GitHub token. Discovery advertises S256 and MCP's authorization spec requires PKCE for public clients; code_challenge should be mandatory."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 130,
+      "end_line": 133,
+      "message": "GitHub error callbacks are not handled. When the user denies consent or GitHub returns an error, it redirects to /callback?error=access_denied&state=... with no `code`, so this returns a bare 400 \"missing code or state\" in the browser. The error is never relayed to the MCP client's redirect_uri (as RFC 6749 \u00a74.1.2.1 requires), so the client waits until timeout, and the session is left pending. The same applies to the token-exchange failure path below (502 to the browser, nothing to the client)."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 231,
+      "end_line": 236,
+      "message": "Every non-200, non-5xx response from GitHub /user is treated as an invalid token and surfaced as 401. GitHub signals primary/secondary rate limiting and abuse detection with 403/429, so when the server's IP is throttled legitimate users are told their token is invalid (prompting needless re-auth) instead of receiving 503. Combined with no negative caching and no rate limit in the middleware, an unauthenticated caller can send random bearer tokens, forcing one outbound GitHub call per request, exhausting the rate limit / triggering GitHub's failed-auth lockout and locking everyone out."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 216,
+      "end_line": 251,
+      "message": "ValidateToken accepts any token for which GitHub /user returns 200: there is no check that the token was issued by this fa\u00e7ade/this OAuth app (e.g. via the applications/{client_id}/token check or by tracking issued tokens) and no allowlist of permitted logins/orgs. Any GitHub user's PAT or a token minted for a different OAuth app authenticates to /mcp, so the OAuth flow provides authentication of 'some GitHub account' but no authorization. Revoked tokens also remain valid for the cache TTL."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 57,
+      "end_line": 66,
+      "message": "Unbounded in-memory session growth from an unauthenticated endpoint. Each GET /authorize with a new state allocates a Session holding attacker-controlled state, redirect_uri and code_challenge strings (no length limits, URL can be up to ~1MB by default) that lives for SESSION_TTL (default 10 min); there is no cap on the number of sessions or per-client rate limit. Inside a 256M-limited container this is an easy memory-exhaustion DoS."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 99,
+      "end_line": 123,
+      "message": "The authorization code is only invalidated on a fully successful exchange. A request with a wrong redirect_uri or failing PKCE verifier returns an error but leaves the code (and the stored GitHub token) redeemable until session expiry, allowing unlimited retries; RFC 6749 \u00a74.1.2/\u00a710.5 expects codes to be single-use and revoked on a failed/suspicious redemption attempt. Comparisons of redirect_uri/challenge are also non-constant-time. In addition, the code's lifetime is the session's remaining TTL from /authorize (up to 10 min by default) rather than a short dedicated code lifetime, and the plaintext GitHub token sits in memory for that whole window."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 59,
+      "end_line": 70,
+      "message": "The discovery/authorization surface is incomplete for real MCP clients: the metadata has no registration_endpoint (no Dynamic Client Registration) and omits scopes_supported / token_endpoint_auth_methods_supported (clients default to client_secret_basic, while this server is a public-client 'none' endpoint); there is no /.well-known/oauth-protected-resource document, and the middleware's 401 WWW-Authenticate header carries no resource_metadata/error parameters. Spec-compliant MCP clients (which rely on DCR or protected-resource metadata to discover the AS) cannot complete the flow without out-of-band configuration."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 174,
+      "end_line": 178,
+      "message": "Misleading doc comment / API design: the comment claims the client_id presented by MCP clients is the GitHub OAuth App Client ID and is 'validated by GitHub during the code-exchange step'. In fact neither /authorize nor /token ever reads client_id; the fa\u00e7ade always uses its own configured GitHubClientID/secret with GitHub, so nothing validates the caller's client_id. Any website or local process can drive the flow as this OAuth app and have a repo-scoped token delivered to any localhost port/path (redirect_uri is validated only by hostname, no registered URI/port)."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/handler.go",
+      "start_line": 49,
+      "end_line": 51,
+      "message": "AllowedRedirectHosts is never populated from configuration (main.go does not set it and there is no env var), so the allowlist is permanently [\"localhost\",\"127.0.0.1\"]. The comparison is an exact, case-sensitive string match, so IPv6 loopback redirect URIs (http://[::1]:port/..., used by some native clients) and differently cased hosts are rejected, and any deployment with a non-loopback BASE_URL/client (which BASE_URL being configurable implies) cannot work. The config field is effectively dead."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/cmd/server/main.go",
+      "start_line": 113,
+      "end_line": 120,
+      "message": "Config parsing silently swallows bad values: a non-numeric SESSION_TTL_MIN/TOKEN_CACHE_TTL_MIN falls back to the default with no log, and 0 or negative values are accepted, making every session expire immediately (all /callback requests fail with 'invalid state') or disabling the token cache so every /mcp request hits the GitHub API. BASE_URL is likewise not validated as an absolute URL, and MCP_PORT is not validated. Invalid values should fail fast or at least be logged."
+    },
+    {
+      "producer": "claude",
+      "file": "docker-compose.yml",
+      "start_line": 55,
+      "end_line": 65,
+      "message": "Compose wiring problems: (1) GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET are passed through with no default and the binary os.Exit(1)s when they are empty, so every existing user who runs `docker compose up` without the new variables gets a crash-looping container (restart: unless-stopped) \u2014 there is no profile gating, and no .env example/README documents the new variables or the required GitHub OAuth App callback URL. (2) BASE_URL defaults to http://localhost:8083 independently of COPILOT_REVIEW_MCP_PORT, so changing the port silently breaks the issuer, discovery endpoints and the GitHub callback redirect_uri. (3) Generic names BASE_URL, LOG_LEVEL, SESSION_TTL_MIN are taken from the shared .env and can collide with other services. (4) Default scope 'repo,user' grants full read/write on all private repos and profile write, far broader than a review-reading tool needs."
+    },
+    {
+      "producer": "claude",
+      "file": "docker-compose.yml",
+      "start_line": 70,
+      "end_line": 72,
+      "message": "The healthcheck is disabled with a comment that health is 'validated host-side', but nothing in the change does so. The service exposes /health, yet Docker cannot detect a hung process and dependents cannot use service_healthy. A distroless image can still be health-checked by adding a `-healthcheck` flag/subcommand to the Go binary and using it as the exec-form test."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/cmd/server/main.go",
+      "start_line": 47,
+      "end_line": 54,
+      "message": "The protected MCP surface only registers `GET /mcp`; MCP Streamable HTTP uses POST /mcp (and the mounted /mcp/ subtree has no routes), so authenticated clients get 405/404. The GET handler also returns a hand-written JSON-RPC result with no id, which is not a valid response. In addition the server-wide WriteTimeout of 30s (line 63) will cut off any SSE/streaming MCP response once real tools are added, and there is no graceful shutdown on SIGTERM, so in-flight OAuth flows are dropped on container stop."
+    },
+    {
+      "producer": "claude",
+      "file": "services/copilot-review-mcp/internal/auth/session.go",
+      "start_line": 1,
+      "end_line": 206,
+      "message": "No tests are included for security-critical code: PKCE verification (verifier charset/length, S256 comparison), session lifecycle (expiry, one-time code use, redirect_uri match, callback replay), redirect_uri allowlist validation, bearer extraction and the 401/503 mapping in the middleware. The design also hinders testing: GitHub URLs and the http client are hardcoded package globals, and NewStore starts a janitor goroutine with a ticker that can never be stopped (goroutine/ticker leak per Store)."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 90500,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

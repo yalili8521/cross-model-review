@@ -1,0 +1,52 @@
+{
+  "pr": {
+    "repo": "https://github.com/AA-Factory/aafactory-prototype",
+    "pr_number": 17,
+    "base": "e7f558c7360abac335af2df22f4ed376992b30ab",
+    "head": "a1978cb75950a879df8805e4a5f373eb6678f6f9"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 41,
+      "end_line": 44,
+      "message": "The test never exercises production code: it awaits the mocked `chat_interface.send_request_to_open_ai` directly (not `send_request_to_llm`) and then asserts the values its own side_effect returned/appended. The assertions are tautological (testing the mock), so the test passes regardless of what `send_request_to_llm` does. It also calls `send_request_to_open_ai` with the 10-arg signature of `send_request_to_llm`, whereas the real function takes a `messages` list and returns a text string, not a (msg, history, video) tuple. It should call `chat_interface.send_request_to_llm(...)` with `send_request_to_open_ai` mocked to return a string."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 19,
+      "end_line": 22,
+      "message": "The mock's side_effect appends to CHAT_HISTORY and returns a tuple, which misrepresents the real contract (send_request_to_open_ai returns text; send_request_to_llm is what appends to CHAT_HISTORY). If the test were fixed to call send_request_to_llm, this would produce a double append and a tuple as the text response. The CHAT_HISTORY assertions (lines 50-51) only verify the mock's own mutation."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 31,
+      "end_line": 39,
+      "message": "`_load_avatar_infos_for_chat` is imported by name at module top (line 8) before `mocker.patch(\"aafactory.chat.interface._load_avatar_infos_for_chat\")` replaces the module attribute, so the call on line 39 invokes the real, unpatched function. It opens the real TinyDB at DB_PATH and, on a clean/CI environment where the settings row doesn't exist, `avatar_page_settings` is None and `.get` raises AttributeError; otherwise the test depends on local DB content (the result is non-hermetic and the values passed are not the mocked ones). Should call `chat_interface._load_avatar_infos_for_chat()` or just use the tuple directly."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 5,
+      "end_line": 6,
+      "message": "The test relies on `pytest.mark.asyncio` (pytest-asyncio) and the `mocker` fixture (pytest-mock), but neither is declared in pyproject.toml (only pytest and pytest-cov are). On a fresh install the test errors with \"fixture 'mocker' not found\" / the async test is not run (unknown mark, coroutine skipped). The dependencies need to be added in this PR."
+    },
+    {
+      "producer": "claude",
+      "file": "aafactory/src/tests/test_chat/test_mock_chat.py",
+      "start_line": 6,
+      "end_line": 17,
+      "message": "The PR claims to mock-test avatar interaction with elevenlabs and zonos, but neither `send_request_to_elevenlabs` nor `send_request_to_zonos` is mocked or asserted, and there is no zonos case at all. The voice-model branching in send_request_to_llm (including the unhandled case where voice_model is neither value, leaving `audio_response` unbound) and the history-concatenation path are untested. If the test were corrected to call send_request_to_llm, the unmocked elevenlabs call would hit the real network API. The `send_request_to_generate_video` mock is also never used/asserted. The test name `test_send_request_to_llm` is misleading since that function is never called."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 25632,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

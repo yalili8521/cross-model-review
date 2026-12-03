@@ -1,0 +1,122 @@
+{
+  "pr": {
+    "repo": "https://github.com/vanyastaff/nebula",
+    "pr_number": 224,
+    "base": "c4879eb1c460e45c11ce28e3e8a305194023b64e",
+    "head": "d5ba86dd1014b79e263d93a1e324eeec0d0b306c"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 130,
+      "end_line": 152,
+      "message": "Lazy rotation in get() writes the re-encrypted record back with CompareAndSwap, which bumps the inner store's version (and updated_at), but get() then returns the pre-write `credential` with the OLD version. Any caller that does read-modify-write with CAS using the returned version (e.g. CredentialResolver::perform_refresh, which uses stored.version) hits a guaranteed spurious VersionConflict on the first read after a key rotation; callers without a retry loop simply fail. The result of inner.put (new version/updated_at) should be propagated into the returned credential. A read also now silently mutates version/updated_at, which is surprising for a get()."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 137,
+      "end_line": 149,
+      "message": "A read fails if the opportunistic rotation write-back fails: after successful decryption, any error other than VersionConflict from inner.put (NotFound from a concurrent delete, read-only replica, transient backend error, permission error) is returned from get(), even though the plaintext is available. Lazy re-encryption is best-effort and should not turn a successful read into an error (log and return the credential). It also turns every read of old-key data into a write, with no bulk/eager rotation path, so records that are never read are never rotated and there is no way to know when an old key can be retired."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 86,
+      "end_line": 102,
+      "message": "with_keys() panics via assert! in library code (project rule: no panics in libraries; should return Result) and validates too little: it accepts an empty current_key_id (\"\" present in the map passes the assert, but then every put() fails because encrypt_with_key_id rejects empty key_id), silently collapses duplicate key ids (last wins via HashMap collect), and unlike new() does not register the \"\" alias. As a result, switching an existing deployment from EncryptionLayer::new to with_keys for rotation makes all pre-rotation records (key_id absent, deserialized as \"\") unreadable with \"encryption key '' not found\" unless the caller knows to add an undocumented \"\" entry."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/crypto.rs",
+      "start_line": 78,
+      "end_line": 83,
+      "message": "Doc on EncryptedData::key_id is wrong/misleading: it says the encryption layer rejects empty key IDs at runtime and that a migration must re-encrypt all records before upgrading, but EncryptionLayer::new() deliberately registers an empty-string alias and transparently decrypts and re-encrypts records with empty key_id. Behaviour actually differs between new() (accepts \"\") and with_keys() (rejects \"\"), and operators cannot tell from the docs whether a migration is needed. Also key_id is not authenticated (not part of AAD), so the envelope's key selector can be changed by anyone with store write access."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 201,
+      "end_line": 223,
+      "message": "The no-AAD legacy decryption fallback was removed with no migration path or tooling: any record previously written without AAD binding now fails get() permanently with an opaque StoreError::Backend(DecryptionFailed), indistinguishable from a wrong key or tampering. This is a data-loss-on-upgrade hard cutover that is only mentioned in a module doc comment; there is no migration utility, no distinct error, and no feature/flag to read legacy data once for re-encryption."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/credentials/mod.rs",
+      "start_line": 26,
+      "end_line": 27,
+      "message": "Persisted state identifiers and shapes were changed with no migration and without bumping the state version: state_kind \"bearer\" -> \"secret_token\" and \"basic_auth\" -> \"identity_password\" (still version 1), and BasicAuth's serialized field `username` became IdentityPassword's `identity`. Existing stored credentials now fail load_and_verify with KindMismatch (and basic-auth data would fail deserialization even if the kind were patched). The \"database_auth\" and \"header\" state kinds and DatabaseCredential/HeaderAuthCredential are deleted outright with no replacement built-in credential, so stored credentials of those types become unresolvable and sdk::prelude consumers break."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/snapshot.rs",
+      "start_line": 152,
+      "end_line": 171,
+      "message": "Scheme identity was replaced by a coarse AuthPattern rendered through Debug (`format!(\"{:?}\", S::pattern())`). Patterns are not unique per scheme type (every plugin scheme can be `Custom`, several types can share `SecretToken`), so a failed downcast now produces a useless/misleading error such as \"scheme mismatch: expected pattern `SecretToken`, got `SecretToken`\" or `Custom` vs `Custom`. scheme_pattern() can no longer identify the concrete scheme as scheme_kind() did, and a public string contract now depends on the derive(Debug) output of a #[non_exhaustive] enum (renaming a variant silently changes it). The String is also allocated on every project() error path and on every snapshot construction instead of using a &'static str."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/context.rs",
+      "start_line": 203,
+      "end_line": 217,
+      "message": "resolve_credential now passes the Debug string of the AuthPattern as the `expected_kind` argument of CredentialResolverRef::resolve_scheme. The trait's parameter is still named/documented as a kind, but its meaning changed from a unique scheme KIND (\"bearer\") to a non-unique category (\"SecretToken\"), so resolver implementations can no longer use it to pick or verify the concrete scheme type; two different schemes with the same pattern pass the check and only fail at the downcast, where the error reports `actual: \"unknown\"`. The format! allocation also happens before the resolver-presence check on every call."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 127,
+      "end_line": 136,
+      "message": "The new Zeroizing<Vec<u8>> return of decrypt is immediately defeated: get() moves the plaintext out with mem::take into a plain Vec in StoredCredential, and the rotation path does `..credential.clone()`, creating an extra full copy of the plaintext secret that is dropped un-zeroized (its data field is replaced by re_encrypted). put() likewise clones plaintext_data. The security-hardening claim (plaintext wiped from memory) does not hold for the main read path, and the public signature change of crypto::decrypt/decrypt_with_aad is a breaking change with little real benefit."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/scheme/signing_key.rs",
+      "start_line": 24,
+      "end_line": 28,
+      "message": "SigningKey is documented as covering AWS SigV4 and replaces the deleted AwsAuth/HmacSecret, but it only holds a single secret plus a free-form algorithm string. SigV4 needs access key id, secret access key, optional session token and region, none of which can be represented, so AWS credentials can no longer be expressed with built-in schemes. The same loss applies to other removed types: SshAuth/DatabaseAuth/LdapAuth host, port, username, ssl_mode etc. are gone, and the replacements (ChallengeSecret.protocol, SigningKey.algorithm, OtpSeed.algorithm, InstanceBinding.provider) are unvalidated stringly-typed fields (OtpSeed.digits accepts any u8, including 0), contrary to the project's own type-design rules."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/credential.rs",
+      "start_line": 125,
+      "end_line": 199,
+      "message": "Credential::test() now returns Result<Option<TestResult>> where Ok(None) means not testable, but the `TESTABLE` associated const is kept. There are now two independent sources of truth that can disagree (TESTABLE = true with the default Ok(None), or TESTABLE = false with an overriding test()), and callers have no guidance on which to trust. Removing TestResult::Untestable from a public enum and changing the trait method signature is also an undocumented breaking change for every Credential implementor."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/description.rs",
+      "start_line": 62,
+      "end_line": 63,
+      "message": "CredentialDescription gains a required `pattern` field with no #[serde(default)]: any previously serialized description (persisted or sent by an older client/plugin) fails to deserialize, and CredentialDescriptionBuilder::build() now fails with \"pattern is required\" for all existing callers. The value is also specified by hand in each Credential::description() rather than derived from `<Self::Scheme as AuthScheme>::pattern()`, so it can silently disagree with the actual scheme (the updated example labels a Postgres credential IdentityPassword while the docs elsewhere model it as ConnectionUri)."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/macros/src/auth_scheme.rs",
+      "start_line": 32,
+      "end_line": 39,
+      "message": "#[derive(AuthScheme)] expands to hard-coded `::nebula_core::AuthScheme` / `::nebula_core::AuthPattern` paths although the derive is re-exported from nebula_credential (and the doc example imports it from there). Any plugin crate that depends only on nebula-credential gets an unresolved `::nebula_core` compile error; nebula_credential already re-exports both items, so the macro should use that path. The derive also cannot express expires_at(), and an invalid pattern name is reported by rustc at the generated code rather than as a spanned macro diagnostic, contrary to the macro's `# Errors` docs."
+    },
+    {
+      "producer": "claude",
+      "file": "crates/credential/src/layer/encryption.rs",
+      "start_line": 353,
+      "end_line": 442,
+      "message": "Missing tests for the risky new behaviour: nothing covers the pre-rotation path that new() explicitly supports (AAD-encrypted record with absent/empty key_id being read and re-encrypted as \"default\"), the version returned by get() after a lazy rotation or a follow-up CAS put with it, the VersionConflict / non-conflict error branches of the write-back, unknown key_id, with_keys() panicking on a missing current key or accepting an empty one, and encrypt_with_key_id rejecting an empty key_id."
+    },
+    {
+      "producer": "claude",
+      "file": ".claude/crates/credential.md",
+      "start_line": 23,
+      "end_line": 27,
+      "message": "The crate context file was gutted: the list of still-open known bugs (e.g. B1 SecretString serialize redaction, B3 unbounded circuit-breaker map, B13, B16) and most traps/invariants were deleted even though active-work.md still lists 'Credential bugs B1-B9' as next up, so that knowledge is lost. The new trap also states that the CAS retry tests race when run in parallel and require --test-threads=1, i.e. the PR knowingly leaves flaky tests in a suite that CI runs in parallel with nextest instead of fixing the race."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 118996,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

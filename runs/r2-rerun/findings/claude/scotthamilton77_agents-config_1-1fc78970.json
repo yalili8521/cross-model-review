@@ -1,0 +1,80 @@
+{
+  "pr": {
+    "repo": "https://github.com/scotthamilton77/agents-config",
+    "pr_number": 1,
+    "base": "3776d9195827d79efec978fb900573f3a5a53339",
+    "head": "1fc789709ae044579908fed58c8c14638d0db095"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "README.md",
+      "start_line": 96,
+      "end_line": 127,
+      "message": "README was not updated for the new layout. It still describes the installer as syncing only into ~/.claude/ and its manual-install commands copy from paths this PR moved away (src/user/.claude/agents, src/user/.claude/skills, src/user/.claude/AGENT-PERSONA.md.template, USER-PERSONA.md.template), so those cp commands now fail. It also omits the new required INSTRUCTIONS.md and CLAUDE-EXTENSIONS.md, so a manual install produces an AGENTS.md with dangling @ references. No mention of Codex/Gemini or --tools."
+    },
+    {
+      "producer": "claude",
+      "file": "src/user/.codex/AGENTS.md.template",
+      "start_line": 6,
+      "end_line": 11,
+      "message": "The Codex AGENTS.md is only a stub of `@FILE.md` references (AGENT-PERSONA, USER-PERSONA, INSTRUCTIONS, CODEX-EXTENSIONS). Codex CLI does not expand @-imports in AGENTS.md the way Claude Code does; it loads the file as plain text. Unless the model chooses to open those files (relative to an unstated directory, ~/.codex), the shared laws, constraints and workflow never reach Codex, so the install is effectively a no-op for it. Content should be inlined/concatenated at install time for Codex, or use absolute paths with an explicit read instruction."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 492,
+      "end_line": 496,
+      "message": "Shared agents and skills are copied verbatim into every tool (~/.codex/agents, ~/.gemini/agents, ~/.<tool>/skills) although the content is Claude-specific. Agent files use Claude Code subagent frontmatter (model: sonnet|opus, color), which Codex does not consume from ~/.codex/agents and which does not match Gemini's format. The moved files also hardcode Claude paths (tech-lead.md scans `.claude/agents/*`; self-improving-agent and optimize-agents-md write to `~/.claude/AGENTS.md`, `~/.claude/projects/*/memory`), and the shared INSTRUCTIONS.md references Claude-only concepts (plan mode, beads, superpowers `verification-before-completion`, context7). Codex/Gemini get dead or misleading files; there is no per-tool filtering or transformation."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 504,
+      "end_line": 508,
+      "message": "Shared and tool-specific phases sync into the same destination (~/.<tool>/skills, ~/.<tool>/agents, and the same top-level dir for templates) with no collision handling. If a tool-specific item shares a name with a shared item (the header comment calls these \"overrides\"), phase 2/3 installs the shared copy and phase 5 then sees a diff and prompts to replace it; on the next run phase 2 sees the tool version as changed and prompts to revert it. The install never converges, always reports updates, and with --yes rewrites both every run; in non-interactive mode the override is never applied. The same applies to sync_templates (phase 1 vs 4) and shared vs tool settings files."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 331,
+      "end_line": 339,
+      "message": "The \"exists in dest but not in source\" check compares the destination against only the one source currently being synced. Because shared and tool-specific sources now both feed the same dest dir, a tool-specific skills/ or agents/ directory would cause every shared item to be warned as \"not in <tool>-specific source (keeping)\" and vice versa, on every run. This yields false orphan warnings and hides real orphans (e.g. items removed from the repo). The check should run once against the union of sources."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 554,
+      "end_line": 566,
+      "message": "The summary prints \"(not detected, skipped)\" for every tool not in TOOLS, including tools the user deliberately excluded via --tools=. E.g. `--tools=codex` with ~/.claude present reports \"claude (not detected, skipped)\", which is false. Related: per the earlier commit, SKIPPED_TOOLS tracking was removed, so there is no distinction between \"excluded by override\" and \"directory missing\"."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 128,
+      "end_line": 143,
+      "message": "--tools parsing is fragile. `--tools=` (empty value) silently falls back to auto-detect instead of erroring, so a scripted empty variable installs into every detected tool. Duplicates (`--tools=claude,claude`) are not de-duplicated, so the tool is installed twice and listed twice in the summary. Whitespace (`claude, codex`) and the common space form `--tools claude` are rejected with an unhelpful \"Unknown tool\"/\"Unknown option: claude\". Input should be trimmed, de-duplicated and an empty list rejected."
+    },
+    {
+      "producer": "claude",
+      "file": "scripts/install.sh",
+      "start_line": 145,
+      "end_line": 151,
+      "message": "Detection is asymmetric and based only on directory existence: claude is always installed (creating ~/.claude even if Claude Code is not installed), while codex/gemini are detected only by ~/.<tool> existing, not by the CLI being on PATH. It also ignores config-dir overrides such as CODEX_HOME and CLAUDE_CONFIG_DIR, so users with relocated config get files written to a directory the tool never reads, or get the tool silently skipped. Since dest is hardcoded as $HOME/.$tool in install_tool, there is no way to redirect it."
+    },
+    {
+      "producer": "claude",
+      "file": "src/user/.claude/CLAUDE-EXTENSIONS.md.template",
+      "start_line": 3,
+      "end_line": 4,
+      "message": "The descriptive prose contains a live `@INSTRUCTIONS.md` import token. AGENTS.md.template already imports @INSTRUCTIONS.md, so Claude Code processes the import twice (nested import from the extensions file), duplicating or re-resolving the shared instructions in context. Refer to it in backticks or without the @ if it is only meant as a mention."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 66990,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}

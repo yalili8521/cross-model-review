@@ -358,7 +358,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--mute
       any = true;
       tb.insertAdjacentHTML("beforeend", `<tr><td>${esc(a.label)}</td><td class="num">${ag.n}</td><td class="num"><b>${pct(ag.agree / ag.n)}</b> <span class="dim">${ag.agree}</span></td><td class="num">${pct(ag.r1)}</td><td class="num">${pct(ag.r2)}</td><td class="num">${pct(ag.p1)}</td><td class="num">${pct(ag.p2)}</td></tr>`);
     }
-    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. Both judges have scored all six arms.` : "";
+    $("#agree-note").textContent = any ? `Arm-to-arm differences smaller than the judge-to-judge gap on the same arm are reported as within noise. Both judges have scored all six arms.${S.rerun ? ` Run-to-run variance of the reviewer itself: a second run of the Claude-alone arm (same CLI, model, prompt and PRs; Sonnet judge) produced ${S.rerun.n2} findings against ${S.rerun.n1}, ${S.rerun.same} at the same file and line, golden recall ${pct(S.rerun.recall2)} against ${pct(S.rerun.recall1)} (${(100 * (S.rerun.recall2 - S.rerun.recall1)).toFixed(1)} points), precision ${pct(S.rerun.prec2)} against ${pct(S.rerun.prec1)}. The original run is the one scored above; the rerun is a variance sample.` : ""}` : "";
   }
 
   // ---------- per PR ----------

@@ -1,0 +1,12 @@
+{
+  "run": "r2-rerun",
+  "set": "test (25 PRs)",
+  "started": "2026-12-02 14:10 PT",
+  "why": "Reviewer-side noise floor: rerun the Claude single arm once more on the same 25 PRs with the same CLI (2.1.332), model (claude-fable-5-2, pinned and preflight-verified), prompt and tools as runs/r2, then judge with Sonnet 5 and diff the finding sets against runs/r2/findings/claude. Requested after r/ClaudeAI reviewer ianreboot pointed out that one pass per arm cannot separate a 1.5 point move from rerun variance.",
+  "claude": {
+    "cli": "2.1.332 (Claude Code)",
+    "model": "claude-fable-5-2",
+    "permission_mode": "dontAsk"
+  },
+  "judge": "anthropic/claude-sonnet-5 x1 (same as r2 control)"
+}

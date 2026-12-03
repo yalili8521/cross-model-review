@@ -1,0 +1,73 @@
+{
+  "pr": {
+    "repo": "https://github.com/brexhq/CrabTrap",
+    "pr_number": 15,
+    "base": "b29930e93765700608313c0f0d32c4818734e158",
+    "head": "5ef0884c59b3ee1d5a986dd02686a8232570c80f"
+  },
+  "agent": "claude",
+  "findings": [
+    {
+      "producer": "claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 105,
+      "end_line": 113,
+      "message": "The expanded row now depends entirely on GET /admin/audit/{id} for headers and bodies, but that route is served by handleAuditLabelAction (internal/admin/api.go ~1046), which returns 503 \"Eval store not configured\" whenever a.evalStore is nil, before it even looks at the method. On deployments without an eval store the list used to show request/response payloads and now every expand shows an error and empty headers/bodies. The plain GET by id should not be gated on evalStore (it only needs a.reader.GetEntry), and there is no test covering that configuration."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/api.go",
+      "start_line": 325,
+      "end_line": 329,
+      "message": "Every list request now runs an extra unbounded SELECT COUNT(*) over audit_log with the same filters. With no filter, or a wide time range, that is a full scan of a large append-only table on every page load, every filter change and every \"load more\", which works against the stated goal of making the list endpoint lighter. It is also a new hard failure mode: a count error returns 500 for the whole list even though the page query could succeed. Consider fetching limit+1 rows to derive has_more, caching or estimating the total, or making the count optional."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/api.go",
+      "start_line": 331,
+      "end_line": 341,
+      "message": "Count and QuerySummaries are two separate, non-transactional queries, and QuerySummaries swallows all errors (query() returns nil on a pool.Query error, skips rows on scan errors, never checks rows.Err()) and uses context.Background() instead of r.Context(). If the page query fails or is cut short, the handler still returns 200 with entries=[] or a short page, total=N and has_more=true, so the client sees a successful empty page that claims more data exists, and a \"load more\" loop will keep requesting and never advance. Concurrent inserts between the two queries also make total/has_more inconsistent with the returned page. The new summary path should return an error and the handler should surface it."
+    },
+    {
+      "producer": "claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 97,
+      "end_line": 126,
+      "message": "The fetched details are cached in entryDetails for the lifetime of the component and never invalidated: once an id is cached, re-expanding it never refetches. Audit rows are mutated after insert by UpdateResponse (streamed responses fill in response_status, duration, headers, body and error when the stream finishes), so expanding an in-flight entry caches an empty or partial response permanently, even after list refreshes or filter changes, until a full page reload. The three maps also grow without bound and hold full bodies for every row ever expanded. In addition, the detail entry replaces the list entry for all expanded fields (status, error, llm_reason), so the expanded panel can disagree with the collapsed row."
+    },
+    {
+      "producer": "claude",
+      "file": "web/src/components/AuditTrail.tsx",
+      "start_line": 473,
+      "end_line": 480,
+      "message": "While the detail request is in flight, and after it fails, the expanded panel still renders the Request/Response sections from the summary entry, which has no headers or bodies. The user sees empty headers and an empty body next to a small \"Loading\u2026\" or error line, which reads as \"this request had no body or headers\" rather than \"not loaded\". The payload sections should be hidden or replaced with a placeholder until entryDetails[detailKey] exists. There is also no retry affordance other than collapsing and re-expanding the row."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/api.go",
+      "start_line": 309,
+      "end_line": 317,
+      "message": "Silent behaviour change in the limit contract: limit=0, a negative or an unparsable limit used to fall through to the reader default of 1000 rows and now yields 100, and any limit above 500 is silently clamped instead of rejected with a 400. Together with the removal of request/response headers and bodies from list entries, this is a breaking change for any API consumer or script that pages or exports via GET /admin/audit, and DESIGN.md and web/README.md are not updated to say the list returns summaries, that payloads need GET /admin/audit/{id}, or what the limit cap is. A client that ignores the echoed limit and advances its offset by the limit it requested will skip rows."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/audit_integration_test.go",
+      "start_line": 148,
+      "end_line": 220,
+      "message": "Test coverage for the new behaviour is thin. The only new test is a DB-backed integration test that is skipped when no test database is available, and it covers a single row with has_more=false. Nothing exercises has_more=true or offset pagination, total under filters, the default limit, the clamp to maxAuditLogLimit, limit<=0, the Count error path returning 500, or the new deterministic ordering by timestamp and id. The stub and capturing readers in api_auth_test.go could cover the handler logic without a database, but no unit test was added, and there are no frontend tests for the lazy detail loading."
+    },
+    {
+      "producer": "claude",
+      "file": "internal/admin/pg_audit_reader.go",
+      "start_line": 307,
+      "end_line": 314,
+      "message": "The summary column list is a hand-maintained copy of auditSelectCols with placeholder literals ('{}'::jsonb, ''::text) that must stay positionally aligned with scanAuditEntry, so any future column added to one list and not the other will break scans or silently shift fields, and the scanAuditEntry comment still says it reads auditSelectCols only. The summary path also still unmarshals two dummy JSON header blobs per row, still selects al.error and al.url in full, and still LEFT JOINs llm_responses to fetch lr.reason (free-form LLM text) for every row, so list responses are not actually free of large text columns. Note the live SSE audit_entry events still carry full headers and bodies, so entries added to the same list live are not lightened and have no id."
+    }
+  ],
+  "usage": {
+    "time_in_ms": 71430,
+    "models_used": [
+      "claude-fable-5-2"
+    ]
+  }
+}
