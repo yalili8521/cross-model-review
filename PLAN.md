@@ -141,8 +141,9 @@ What changed and why, in the order it happened:
   (one pass per arm cannot separate a 1.5-point move from rerun variance). Same CLI 2.1.332, same pinned
   model claude-fable-5-2 (preflight in `runs/r2-rerun/preflight.json`), same prompt, same tools, same 25
   PRs; judged once by Sonnet 5 (one PR's matcher returned invalid JSON on the first attempt and was
-  re-judged from the checkpoint). Result: 284 findings vs 312; 150 at the same file and line; golden
-  recall 52.9% vs 56.4% (−3.5 pts); grounded precision 77.9% vs 80.2%; golden issues covered by both
+  re-judged from the checkpoint) and once by Gemini 4 Hydrogen through Antigravity. Result: 284 findings
+  vs 312; 150 at the same file and line; golden recall 52.9% vs 56.4% under Sonnet (−3.5 pts) and 51.2%
+  vs 54.7% under Hydrogen (−3.5 pts); grounded precision 77.9% vs 80.2% (Sonnet), 82.4% vs 83.4% (Hydrogen); golden issues covered by both
   runs 163, only the first 30, only the rerun 26; per PR the covered count moved by −4 to +2 (10 PRs
   down, 5 up, 10 unchanged). The original r2 arm files are unchanged; the rerun is reported as a
   separate variance sample, not averaged in. Not pre-registered.

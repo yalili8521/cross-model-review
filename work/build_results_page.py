@@ -164,6 +164,10 @@ def main():
             b = {(x["file"], str(x["start_line"])) for x in json.load(open(g, encoding="utf-8"))["findings"]}
             same += len(a & b)
         rerun = {"recall1": r1, "recall2": r2, "prec1": p1, "prec2": p2, "n1": n1, "n2": n2, "same": same}
+        hy1 = SCORING / "claude.agy-gemini-4-hydrogen.r1.json"; hy2 = HERE / "runs" / "r2-rerun" / "scoring" / "claude.agy-gemini-4-hydrogen.r1.json"
+        if hy1.exists() and hy2.exists():
+            h1, _, _ = pool(hy1); h2, _, _ = pool(hy2)
+            rerun.update({"hy_recall1": h1, "hy_recall2": h2})
     summary = {"rerun": rerun, "arms": ARMS, "judges": judges, "prs": prs, "categories": cats, "golden_total": golden_total,
                "golden_by_severity": golden_by_sev, "golden_by_category": golden_by_cat, "default_judge": "sonnet", "agreement": agreement, "veto": veto}
     (out_dir / "data.json").write_text(json.dumps(data), encoding="utf-8")

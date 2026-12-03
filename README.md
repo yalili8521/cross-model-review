@@ -110,18 +110,20 @@ and the veto costs more than it saves.
 Added 2026-12-02 after a reviewer on r/ClaudeAI pointed out that one pass per arm cannot separate a
 1.5-point move from the same arm landing somewhere else on a rerun. The Claude-alone arm was run a
 second time on the same 25 PRs with the same CLI (2.1.332), the same pinned model (`claude-fable-5-2`,
-preflight-verified), the same prompt and tools, and judged by Sonnet 5 (`runs/r2-rerun/`):
+preflight-verified), the same prompt and tools, and judged by both judges (`runs/r2-rerun/`):
 
 | | First run | Rerun | Gap |
 |---|---:|---:|---:|
 | Findings | 312 | 284 | |
 | Findings at the same file and line in both runs | 150 | 150 | 48% / 53% |
-| Golden recall | 56.4% | 52.9% | −3.5 pts |
-| Grounded precision | 80.2% | 77.9% | −2.3 pts |
-| Golden issues covered by both runs / only the first / only the rerun | 163 / 30 / 26 | | |
+| Golden recall, Sonnet judge | 56.4% | 52.9% | −3.5 pts |
+| Golden recall, Hydrogen judge | 54.7% | 51.2% | −3.5 pts |
+| Grounded precision, Sonnet / Hydrogen | 80.2% / 83.4% | 77.9% / 82.4% | −2.3 / −1.0 pts |
+| Golden issues covered by both runs / only the first / only the rerun (Sonnet) | 163 / 30 / 26 | | |
 
-So the reviewer's own run-to-run variance (3.5 points of recall on this set) is larger than the
-judge-to-judge gap (1 to 2 points), and only about half of the findings land in the same place twice.
+So the reviewer's own run-to-run variance (3.5 points of recall on this set, the same under either judge)
+is larger than the judge-to-judge gap (1 to 2 points), and only about half of the findings land in the
+same place twice.
 What this does and does not change: the three comparisons above are paired, each second-opinion arm
 starts from the same first-reviewer findings, so run-to-run variance does not enter them directly; but
 it says what size of effect would survive a rerun. +23 points does. +1.5 is a fifth of the rerun gap.
